@@ -1,0 +1,1657 @@
+[
+ {
+  "name": "茶娘芸姐",
+  "kind": "qh_0",
+  "height": 1.59,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    84.56,
+    0.72,
+    0
+   ]
+  ],
+  "words": [
+   "新煎的野茶，喝一碗再过桥吧。",
+   "门楼那边挂灯笼，便是赶集的日子。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "挑夫石大",
+  "kind": "qh_1",
+  "height": 1.728,
+  "dir": "front",
+  "speed": 0.74,
+  "route": [
+   [
+    87.12,
+    4.16,
+    1
+   ],
+   [
+    92.02000000000001,
+    4.16,
+    1.8
+   ]
+  ],
+  "words": [
+   "水涨得急，过桥别挨着边儿走。",
+   "我从青溪村赶来，还没歇过脚。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "船娘春水",
+  "kind": "qh_2",
+  "height": 1.6460000000000001,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    99.97,
+    5.13,
+    0
+   ]
+  ],
+  "words": [
+   "下游就是渡口。",
+   "我家的船系在东边木桩上。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "桥头翁",
+  "kind": "qh_3",
+  "height": 1.784,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    88.36,
+    1.15,
+    0
+   ]
+  ],
+  "words": [
+   "这石桥比我年岁还大。",
+   "岸上那棵树是我小时候栽的。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "巡丁韩武",
+  "kind": "qh_4",
+  "height": 1.7,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    106.4,
+    1.35,
+    0
+   ]
+  ],
+  "words": [
+   "过了牌坊沿街往东，塔就在广场北面。",
+   "今天测灵，家家都把孩子带来了。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "小满",
+  "kind": "qh_5",
+  "height": 1.208,
+  "dir": "front",
+  "speed": 0.55,
+  "route": [
+   [
+    107,
+    4.8,
+    1
+   ],
+   [
+    113,
+    5.1,
+    1.8
+   ]
+  ],
+  "words": [
+   "你也来看仙师吗？",
+   "你听，塔上的铃声！"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "货郎高福",
+  "kind": "qh_6",
+  "height": 1.756,
+  "dir": "front",
+  "speed": 0.74,
+  "route": [
+   [
+    107.5,
+    1.9,
+    1
+   ],
+   [
+    114,
+    2.4,
+    1.8
+   ]
+  ],
+  "words": [
+   "青溪的谷子刚到！",
+   "来买香囊还是发簪？"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "杏娘",
+  "kind": "qh_7",
+  "height": 1.6740000000000002,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    112,
+    1,
+    0
+   ]
+  ],
+  "words": [
+   "山里摘的果子，脆得很。",
+   "给我娘捎几个回去。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "阿雀",
+  "kind": "qh_8",
+  "height": 1.18,
+  "dir": "front",
+  "speed": 1.12,
+  "route": [
+   [
+    177,
+    3,
+    1
+   ],
+   [
+    174,
+    6,
+    1.8
+   ]
+  ],
+  "words": [
+   "师兄说灵根像树根，我想亲眼看看。",
+   "塔上那颗珠子会发光！"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "陆掌柜",
+  "kind": "qh_9",
+  "height": 1.728,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    123,
+    -0.5,
+    0
+   ]
+  ],
+  "words": [
+   "客房都住满了，只剩一间临街的。",
+   "楼上坐着几位远道来的客官。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "方药师",
+  "kind": "qh_10",
+  "height": 1.756,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    136,
+    1.2,
+    0
+   ]
+  ],
+  "words": [
+   "这把草药，还得再晒半天。",
+   "青溪山里有好药材。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "绣娘玉檀",
+  "kind": "qh_11",
+  "height": 1.6740000000000002,
+  "dir": "front",
+  "speed": 0.74,
+  "route": [
+   [
+    121,
+    8,
+    1
+   ],
+   [
+    127,
+    8,
+    1.8
+   ]
+  ],
+  "words": [
+   "这匹云锦是从府城来的。",
+   "我在等南来的货船。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "陈夫子",
+  "kind": "qh_12",
+  "height": 1.7,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    147,
+    -42,
+    0
+   ]
+  ],
+  "words": [
+   "求仙先学识字，来日才读得懂典籍。",
+   "我带了两个学生来应试。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "小砚",
+  "kind": "qh_13",
+  "height": 1.208,
+  "dir": "front",
+  "speed": 1.12,
+  "route": [
+   [
+    147,
+    -40,
+    1
+   ],
+   [
+    156,
+    -40,
+    1.8
+   ]
+  ],
+  "words": [
+   "赶集的钱还剩两文，够买块糖。",
+   "夫子叫我别走远。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "桂姨",
+  "kind": "qh_14",
+  "height": 1.756,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    148,
+    11,
+    0
+   ]
+  ],
+  "words": [
+   "往北望，那飞檐下面就是问仙塔。",
+   "我那孙女还在排队呢。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "孟行舟",
+  "kind": "qh_15",
+  "height": 1.784,
+  "dir": "front",
+  "speed": 0.55,
+  "route": [
+   [
+    181,
+    -37,
+    1
+   ],
+   [
+    181,
+    -59,
+    1.8
+   ]
+  ],
+  "words": [
+   "一年才开一次山门，别误了时辰。",
+   "我昨天从山那边赶过来。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "卫执事",
+  "kind": "qh_16",
+  "height": 1.7,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    181,
+    -2.3,
+    0
+   ]
+  ],
+  "words": [
+   "问仙塔前，先登记，再候钟。",
+   "测灵大殿尚未开门，先在广场稍候。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "苏师姐",
+  "kind": "qh_17",
+  "height": 1.618,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    184,
+    -2.15,
+    0
+   ]
+  ],
+  "words": [
+   "灵石有五光，待钟鸣才会显现。",
+   "别怕，届时把手轻放在石上便好。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "林小竹",
+  "kind": "qh_18",
+  "height": 1.236,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    180.5,
+    -0.4,
+    0
+   ]
+  ],
+  "words": [
+   "我娘说静下心就不会怕。",
+   "我想跟山上的姐姐学剑。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "赵屠户",
+  "kind": "qh_19",
+  "height": 1.784,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    177.5,
+    0.7,
+    0
+   ]
+  ],
+  "words": [
+   "孩子进去，我在这守着。",
+   "要是真选上了，真舍不得。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "余生",
+  "kind": "qh_20",
+  "height": 1.18,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    180.2,
+    1.6,
+    0
+   ]
+  ],
+  "words": [
+   "我从没见过这么高的塔。",
+   "数过了，一共七层。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "严婆婆",
+  "kind": "qh_21",
+  "height": 1.728,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    187.3,
+    0.3,
+    0
+   ]
+  ],
+  "words": [
+   "我活了这么多年，见过三回仙人。",
+   "听说有灵根的人，万里挑一。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "陶桃",
+  "kind": "qh_22",
+  "height": 1.236,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    186,
+    2,
+    0
+   ]
+  ],
+  "words": [
+   "昨晚我梦见自己会飞了！",
+   "等我测完，也去买串糖。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "楚棠",
+  "kind": "qh_23",
+  "height": 1.6740000000000002,
+  "dir": "front",
+  "speed": 1.12,
+  "route": [
+   [
+    179,
+    38,
+    1
+   ],
+   [
+    185,
+    38,
+    1.8
+   ]
+  ],
+  "words": [
+   "这水面倒映着整座塔呢。",
+   "我家就在东街尽头。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "铜匠周铁",
+  "kind": "qh_24",
+  "height": 1.7,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    207,
+    -3.6,
+    0
+   ]
+  ],
+  "words": [
+   "炉火正旺，来打剑么？",
+   "塔檐的铜铃，也是我师父做的。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "舟子阿榆",
+  "kind": "qh_25",
+  "height": 1.728,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    182,
+    69.2,
+    0
+   ]
+  ],
+  "words": [
+   "等潮水落下再开船。",
+   "这条河一路向南。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "卖伞人",
+  "kind": "qh_26",
+  "height": 1.6460000000000001,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    226,
+    -2.5,
+    0
+   ]
+  ],
+  "words": [
+   "油纸伞，挡雨也遮阳。",
+   "姑娘们最爱青竹纹。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "渔家小弟",
+  "kind": "qh_27",
+  "height": 1.264,
+  "dir": "front",
+  "speed": 0.93,
+  "route": [
+   [
+    132,
+    57.6,
+    1
+   ],
+   [
+    141,
+    57.6,
+    1.8
+   ]
+  ],
+  "words": [
+   "我爹今天捞到一条金鳞鱼。",
+   "等会儿给你瞧瞧。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "许老板",
+  "kind": "qh_28",
+  "height": 1.7,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    243,
+    57.5,
+    0
+   ]
+  ],
+  "words": [
+   "码头刚卸了一批好货。",
+   "木船在街南头。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "青衫客",
+  "kind": "qh_29",
+  "height": 1.728,
+  "dir": "front",
+  "speed": 1.31,
+  "route": [
+   [
+    238,
+    1,
+    1
+   ],
+   [
+    254,
+    2.1,
+    1.8
+   ]
+  ],
+  "words": [
+   "前路还远，不急于一时。",
+   "小兄弟，且在此地歇脚。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "信使江川",
+  "kind": "qh_30",
+  "height": 1.756,
+  "dir": "front",
+  "speed": 0.55,
+  "route": [
+   [
+    167,
+    3.4,
+    1
+   ],
+   [
+    178,
+    3.4,
+    1.8
+   ]
+  ],
+  "words": [
+   "借过，给塔里的急信！",
+   "清河镇今日真热闹。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "陆兰",
+  "kind": "qh_31",
+  "height": 1.6740000000000002,
+  "dir": "front",
+  "speed": 0.74,
+  "route": [
+   [
+    181,
+    42,
+    1
+   ],
+   [
+    181,
+    53,
+    1.8
+   ]
+  ],
+  "words": [
+   "河岸的风吹得人心里舒坦。",
+   "若得了闲，去码头瞧瞧。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "法远先生",
+  "kind": "qh_32",
+  "height": 1.7,
+  "dir": "front",
+  "speed": 0.93,
+  "route": [
+   [
+    184,
+    5,
+    1
+   ],
+   [
+    188,
+    6,
+    1.8
+   ]
+  ],
+  "words": [
+   "你看石上的五行，环环相生。",
+   "入道之前，先问本心。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "小柿子",
+  "kind": "qh_33",
+  "height": 1.208,
+  "dir": "front",
+  "speed": 1.12,
+  "route": [
+   [
+    179,
+    26,
+    1
+   ],
+   [
+    182,
+    18,
+    1.8
+   ]
+  ],
+  "words": [
+   "哥哥，这里也能看见塔尖吗？",
+   "好多人呀。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "宋医官",
+  "kind": "qh_34",
+  "height": 1.756,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    189,
+    2,
+    0
+   ]
+  ],
+  "words": [
+   "排了半日队，累了过来坐。",
+   "镇上的病人，我都认得。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "顾二娘",
+  "kind": "qh_35",
+  "height": 1.6740000000000002,
+  "dir": "front",
+  "speed": 0.55,
+  "route": [
+   [
+    217,
+    2,
+    1
+   ],
+   [
+    226,
+    2,
+    1.8
+   ]
+  ],
+  "words": [
+   "听说有人踏剑过江。",
+   "这几天来赶集的人真不少。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "店小二",
+  "kind": "qh_36",
+  "height": 1.7,
+  "dir": "front",
+  "speed": 0.74,
+  "route": [
+   [
+    119,
+    1.4,
+    1
+   ],
+   [
+    121.2,
+    1.4,
+    1.8
+   ]
+  ],
+  "words": [
+   "客官靠里坐，窗边那桌还空着。",
+   "今早刚开了一坛桂花酿。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "苗嫂",
+  "kind": "qh_37",
+  "height": 1.618,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    125,
+    2.8,
+    0
+   ]
+  ],
+  "words": [
+   "新蒸的笋丁包，咬开当心烫。",
+   "蒸汽一上来，就快出笼啦。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "阿豆",
+  "kind": "qh_38",
+  "height": 1.236,
+  "dir": "front",
+  "speed": 1.12,
+  "route": [
+   [
+    117,
+    3.7,
+    1
+   ],
+   [
+    124,
+    3.7,
+    1.8
+   ]
+  ],
+  "words": [
+   "我在等爹吃完茶。",
+   "那边还有栗子糕呢。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "顾行商",
+  "kind": "qh_39",
+  "height": 1.784,
+  "dir": "front",
+  "speed": 1.31,
+  "route": [
+   [
+    128,
+    4.7,
+    1
+   ],
+   [
+    138,
+    4.7,
+    1.8
+   ]
+  ],
+  "words": [
+   "东门车多，咱们走南桥。",
+   "茶叶得赶在雨前送到。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "小药童",
+  "kind": "qh_40",
+  "height": 1.7,
+  "dir": "front",
+  "speed": 0.55,
+  "route": [
+   [
+    139,
+    2.1,
+    1
+   ],
+   [
+    140.8,
+    2.1,
+    1.8
+   ]
+  ],
+  "words": [
+   "筛子里的是紫苏叶。",
+   "晒到叶子一捻就碎，便能收了。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "江采莲",
+  "kind": "qh_41",
+  "height": 1.618,
+  "dir": "front",
+  "speed": 0.74,
+  "route": [
+   [
+    133,
+    6.9,
+    1
+   ],
+   [
+    137,
+    6.9,
+    1.8
+   ]
+  ],
+  "words": [
+   "别踩着地上的绣线。",
+   "这颜色用的是山里采的栀子。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "谭师傅",
+  "kind": "qh_42",
+  "height": 1.756,
+  "dir": "front",
+  "speed": 0.93,
+  "route": [
+   [
+    146,
+    6.8,
+    1
+   ],
+   [
+    152,
+    6.8,
+    1.8
+   ]
+  ],
+  "words": [
+   "这条街的匾额，多半是我写的。",
+   "写招牌，字得经得起远看。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "墨生",
+  "kind": "qh_43",
+  "height": 1.784,
+  "dir": "front",
+  "speed": 1.12,
+  "route": [
+   [
+    155,
+    2,
+    1
+   ],
+   [
+    162,
+    2,
+    1.8
+   ]
+  ],
+  "words": [
+   "我去书院送纸。",
+   "北边的坡，背着纸可不好爬。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "何镖头",
+  "kind": "qh_44",
+  "height": 1.7,
+  "dir": "front",
+  "speed": 1.31,
+  "route": [
+   [
+    199,
+    3.2,
+    1
+   ],
+   [
+    206,
+    3.2,
+    1.8
+   ]
+  ],
+  "words": [
+   "镖车让到路边了。",
+   "进镇就得把马牵稳。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "阿钰",
+  "kind": "qh_45",
+  "height": 1.618,
+  "dir": "front",
+  "speed": 0.55,
+  "route": [
+   [
+    212,
+    1.6,
+    1
+   ],
+   [
+    216,
+    1.6,
+    1.8
+   ]
+  ],
+  "words": [
+   "我替师父来取一把药锄。",
+   "老周认得我的记号。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "林铁匠",
+  "kind": "qh_46",
+  "height": 1.756,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    223,
+    -1.8,
+    0
+   ]
+  ],
+  "words": [
+   "这把剪子刚开过刃。",
+   "拿稳了，别碰刀口。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "丁木匠",
+  "kind": "qh_47",
+  "height": 1.784,
+  "dir": "front",
+  "speed": 0.93,
+  "route": [
+   [
+    243,
+    2,
+    1
+   ],
+   [
+    248,
+    2,
+    1.8
+   ]
+  ],
+  "words": [
+   "那艘乌篷船才换了新舵。",
+   "老木料耐水。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "东门卫",
+  "kind": "qh_48",
+  "height": 1.7,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    258,
+    1.86,
+    0
+   ]
+  ],
+  "words": [
+   "过了门，沿官道走。",
+   "天黑前要落闩。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "柳书生",
+  "kind": "qh_49",
+  "height": 1.728,
+  "dir": "front",
+  "speed": 1.31,
+  "route": [
+   [
+    174,
+    -35,
+    1
+   ],
+   [
+    180,
+    -35,
+    1.8
+   ]
+  ],
+  "words": [
+   "听见读书声了吗？",
+   "翻过坡就到书院。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "祝先生",
+  "kind": "qh_50",
+  "height": 1.756,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    153,
+    -43,
+    0
+   ]
+  ],
+  "words": [
+   "纸上的山，终究得亲自去看看。",
+   "今日读的是游记。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "小荞",
+  "kind": "qh_51",
+  "height": 1.264,
+  "dir": "front",
+  "speed": 0.74,
+  "route": [
+   [
+    129,
+    -34,
+    1
+   ],
+   [
+    136,
+    -34,
+    1.8
+   ]
+  ],
+  "words": [
+   "我在找一只白猫。",
+   "它喜欢趴在墙头。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "道姑云容",
+  "kind": "qh_52",
+  "height": 1.59,
+  "dir": "front",
+  "speed": 0.93,
+  "route": [
+   [
+    205,
+    -46,
+    1
+   ],
+   [
+    211,
+    -46,
+    1.8
+   ]
+  ],
+  "words": [
+   "院里的桂花开得早。",
+   "这几日香气最盛。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "值门弟子",
+  "kind": "qh_53",
+  "height": 1.728,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    180,
+    -63,
+    0
+   ]
+  ],
+  "words": [
+   "山里雾厚，师兄还没回来。",
+   "先在这里歇歇。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "杜老汉",
+  "kind": "qh_54",
+  "height": 1.756,
+  "dir": "front",
+  "speed": 1.31,
+  "route": [
+   [
+    117,
+    -14,
+    1
+   ],
+   [
+    126,
+    -14,
+    1.8
+   ]
+  ],
+  "words": [
+   "墙根的兰草是我栽的。",
+   "你瞧，又发新芽了。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "纸鸢儿",
+  "kind": "qh_55",
+  "height": 1.264,
+  "dir": "front",
+  "speed": 0.55,
+  "route": [
+   [
+    223,
+    -15,
+    1
+   ],
+   [
+    231,
+    -15,
+    1.8
+   ]
+  ],
+  "words": [
+   "风从东边来！",
+   "线再放长一点。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "余茶娘",
+  "kind": "qh_56",
+  "height": 1.59,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    191,
+    26,
+    0
+   ]
+  ],
+  "words": [
+   "茶汤要趁热喝。",
+   "檐下有空座。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "周戏倌",
+  "kind": "qh_57",
+  "height": 1.728,
+  "dir": "front",
+  "speed": 0.93,
+  "route": [
+   [
+    172,
+    23,
+    1
+   ],
+   [
+    178,
+    23,
+    1.8
+   ]
+  ],
+  "words": [
+   "今晚唱一出踏云归。",
+   "听见锣响就开场。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "染坊何娘",
+  "kind": "qh_58",
+  "height": 1.6460000000000001,
+  "dir": "front",
+  "speed": 1.12,
+  "route": [
+   [
+    123,
+    35,
+    1
+   ],
+   [
+    129,
+    35,
+    1.8
+   ]
+  ],
+  "words": [
+   "绸子得在背阴处晾。",
+   "水色清，染出来才透亮。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "赵船工",
+  "kind": "qh_59",
+  "height": 1.784,
+  "dir": "front",
+  "speed": 1.31,
+  "route": [
+   [
+    201,
+    37,
+    1
+   ],
+   [
+    212,
+    37,
+    1.8
+   ]
+  ],
+  "words": [
+   "小船吃水浅，过桥方便。",
+   "货多得用大船。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "卖鱼翁",
+  "kind": "qh_60",
+  "height": 1.7,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    141,
+    57,
+    0
+   ]
+  ],
+  "words": [
+   "鲫鱼还在篓里蹦呢。",
+   "这鱼拿来煨汤最好。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "江小渔",
+  "kind": "qh_61",
+  "height": 1.208,
+  "dir": "front",
+  "speed": 0.74,
+  "route": [
+   [
+    151,
+    55,
+    1
+   ],
+   [
+    158,
+    55,
+    1.8
+   ]
+  ],
+  "words": [
+   "我帮爷爷看鱼篓。",
+   "猫儿来过两回啦。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "秦脚夫",
+  "kind": "qh_62",
+  "height": 1.756,
+  "dir": "front",
+  "speed": 0.93,
+  "route": [
+   [
+    218,
+    57,
+    1
+   ],
+   [
+    226,
+    57,
+    1.8
+   ]
+  ],
+  "words": [
+   "担子沉，劳驾让一让。",
+   "这趟运的都是新茶。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "鲁掌柜",
+  "kind": "qh_63",
+  "height": 1.784,
+  "dir": "front",
+  "speed": 0,
+  "route": [
+   [
+    246,
+    58,
+    0
+   ]
+  ],
+  "words": [
+   "货单上还缺两箱布。",
+   "问过船家再付账。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "渔娘阿碧",
+  "kind": "qh_64",
+  "height": 1.59,
+  "dir": "front",
+  "speed": 1.31,
+  "route": [
+   [
+    184,
+    66,
+    1
+   ],
+   [
+    189,
+    66,
+    1.8
+   ]
+  ],
+  "words": [
+   "那条青篷船早上才回。",
+   "船上有新采的莲蓬。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "卖花婆",
+  "kind": "qh_65",
+  "height": 1.728,
+  "dir": "front",
+  "speed": 0.55,
+  "route": [
+   [
+    171,
+    56,
+    1
+   ],
+   [
+    177,
+    56,
+    1.8
+   ]
+  ],
+  "words": [
+   "折枝丹桂带回去吧。",
+   "放在窗下能香好几天。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "吴七",
+  "kind": "qh_66",
+  "height": 1.756,
+  "dir": "front",
+  "speed": 0.74,
+  "route": [
+   [
+    114,
+    22,
+    1
+   ],
+   [
+    122,
+    22,
+    1.8
+   ]
+  ],
+  "words": [
+   "南边有戏听。",
+   "再晚就没位置啦。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "石青",
+  "kind": "qh_67",
+  "height": 1.784,
+  "dir": "front",
+  "speed": 0.93,
+  "route": [
+   [
+    233,
+    20,
+    1
+   ],
+   [
+    241,
+    20,
+    1.8
+   ]
+  ],
+  "words": [
+   "今日轮我去买颜料。",
+   "画山水少不了石青。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "薛嫂",
+  "kind": "qh_68",
+  "height": 1.59,
+  "dir": "front",
+  "speed": 1.12,
+  "route": [
+   [
+    152,
+    21,
+    1
+   ],
+   [
+    159,
+    21,
+    1.8
+   ]
+  ],
+  "words": [
+   "我去接小女儿下学。",
+   "她喜欢绕路看戏。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "温砚",
+  "kind": "qh_69",
+  "height": 1.728,
+  "dir": "front",
+  "speed": 1.31,
+  "route": [
+   [
+    201,
+    -15,
+    1
+   ],
+   [
+    210,
+    -15,
+    1.8
+   ]
+  ],
+  "words": [
+   "师姐要的书已经找到了。",
+   "得赶在日落前送去。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "柳三叔",
+  "kind": "qh_70",
+  "height": 1.756,
+  "dir": "front",
+  "speed": 0.55,
+  "route": [
+   [
+    214,
+    -35,
+    1
+   ],
+   [
+    222,
+    -35,
+    1.8
+   ]
+  ],
+  "words": [
+   "山道的石头滑得很。",
+   "多亏有人铺了新路。"
+  ],
+  "outside": true,
+  "town": true
+ },
+ {
+  "name": "鹿儿",
+  "kind": "qh_71",
+  "height": 1.264,
+  "dir": "front",
+  "speed": 0.74,
+  "route": [
+   [
+    154,
+    -54,
+    1
+   ],
+   [
+    160,
+    -54,
+    1.8
+   ]
+  ],
+  "words": [
+   "先生说山顶能望到江。",
+   "等雾散了再去吧。"
+  ],
+  "outside": true,
+  "town": true
+ }
+]

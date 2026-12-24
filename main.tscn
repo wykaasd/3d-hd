@@ -1,0 +1,17 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://main.gd" id="1"]
+[ext_resource type="PackedScene" path="res://models/geometry.scn" id="2"]
+[ext_resource type="PackedScene" path="res://models/wangshan_pavilion.glb" id="3"]
+[ext_resource type="Script" path="res://qinghe.gd" id="5"]
+[node name="Qingxi" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Landscape" parent="." instance=ExtResource("2")]
+
+[node name="Pavilion" parent="." instance=ExtResource("3")]
+position = Vector3(73, 0, -0.96)
+rotation = Vector3(0, -0.065, 0)
+scale = Vector3(0.835, 0.835, 0.835)
+
+[node name="Qinghe" type="Node3D" parent="."]
+script = ExtResource("5")

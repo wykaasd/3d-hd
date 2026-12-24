@@ -1,0 +1,8 @@
+* text=auto
+*.cmd text eol=crlf
+*.scn binary
+*.glb binary
+*.blend binary
+*.png binary
+*.webp binary
+*.wav binary

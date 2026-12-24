@@ -1,0 +1,244 @@
+extends Node3D
+
+var sheet: Texture2D
+const DIRECTIONS := ["front", "frontRight", "right", "backRight", "back", "backLeft", "left", "frontLeft"]
+const FRAME_SIZE := Vector2i(156, 128)
+const PIXEL_SIZE := 0.016
+const WALK_SPEED := 3.2
+const RUN_SPEED := 5.35
+var blocks = []
+var village_grid = AStarGrid2D.new()
+var town_grid = AStarGrid2D.new()
+var heading = Vector2.DOWN
+var view_angle = 0.0
+var route = []
+var sprite: AnimatedSprite3D
+var facing := 0
+var current_action := "idle"
+var shadow_mesh: MeshInstance3D
+
+func _ready() -> void:
+	sprite = AnimatedSprite3D.new()
+	sprite.name = "HeroSprite"
+	dress({"衣装":"","兵器":"","背饰":""})
+	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	sprite.shaded = false
+	sprite.double_sided = true
+	sprite.pixel_size = PIXEL_SIZE
+	sprite.centered = true
+
+	sprite.position = Vector3(0.0, (116.0 - 64.0) * PIXEL_SIZE, 0.0)
+	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sprite)
+	_add_blob_shadow()
+	sprite.play("idle_front")
+
+func _add_blob_shadow() -> void:
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	gradient.colors = PackedColorArray([Color(0.05, 0.04, 0.03, 0.58), Color(0.05, 0.04, 0.03, 0.25), Color(0.05, 0.04, 0.03, 0.0)])
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	texture.width = 128
+	texture.height = 128
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = texture
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.8, 1.05)
+	shadow_mesh = MeshInstance3D.new()
+	shadow_mesh.name = "BlobShadow"
+	shadow_mesh.mesh = quad
+	shadow_mesh.material_override = material
+	shadow_mesh.rotation.x = -PI / 2.0
+	shadow_mesh.position = Vector3(0.0, 0.025, 0.0)
+	shadow_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(shadow_mesh)
+
+func _build_frames() -> SpriteFrames:
+	var frames := SpriteFrames.new()
+	if frames.has_animation("default"):
+		frames.remove_animation("default")
+	for direction_index in 8:
+		_add_animation(frames, "idle", direction_index, 4, 0, 3.0)
+		_add_animation(frames, "walk", direction_index, 8, 4, 16.0)
+		_add_animation(frames, "run", direction_index, 8, 12, 18.0)
+	return frames
+
+func _add_animation(frames: SpriteFrames, action_name: String, direction_index: int, count: int, start_column: int, fps: float) -> void:
+	var animation_name := "%s_%s" % [action_name, DIRECTIONS[direction_index]]
+	frames.add_animation(animation_name)
+	frames.set_animation_speed(animation_name, fps)
+	frames.set_animation_loop(animation_name, true)
+	for frame_index in count:
+		var atlas := AtlasTexture.new()
+		atlas.atlas = sheet
+		atlas.region = Rect2((start_column + frame_index) * FRAME_SIZE.x, direction_index * FRAME_SIZE.y, FRAME_SIZE.x, FRAME_SIZE.y)
+		atlas.filter_clip = true
+		frames.add_frame(animation_name, atlas)
+
+func dress(gear):
+	var clothes = gear["衣装"] if gear["衣装"] else "linen"
+	var weapon = gear["兵器"] if gear["兵器"] else "none"
+	var skin = load("res://art/%s_%s_%d.png" % [clothes,weapon,int(gear["背饰"]=="pack")])
+	if skin != sheet:
+		sheet = skin
+		sprite.sprite_frames = _build_frames()
+		sprite.play("idle_"+DIRECTIONS[facing])
+
+func floor_at(point):
+	var left = point.x
+	var depth = point.y
+	if left>78.6: return preload("res://qinghe.gd").elevation(point)
+	if left < -9.3 or depth < -6.6 or depth > 7.35: return -1
+	if left>11.3 and left<=15.6 and (depth < -2 or depth > 6.9): return -1
+	if left>15.6 and (depth<0.47 or depth>5.32): return -1
+	if left>15.6 and left<19.2 and (depth<1.89 or depth>4.36): return -1
+	if left>0.25 and left<6.75:
+		return 0.57*(1-pow((left-3.5)/3.25,2)) if abs(depth-3)<0.79 else -1
+	for wall in blocks:
+		if left>=wall[0] and left<=wall[1] and depth>=wall[2] and depth<=wall[3]: return -1
+	var offset = left+4
+	var side = abs(offset)
+	var forward = depth+2
+	if side>3.09 or forward< -2.14 or forward>3.61: return 0
+	if forward<=3.04 and (side>=2.68 or forward<= -1.74): return -1
+	if forward<2.16:
+		if forward>=1.74 and side>0.61: return -1
+		if offset<=-0.98 and forward<=0.64: return -1
+		if offset>=1.09 and forward<=0.06: return -1
+		return 0.34
+	if forward<2.68: return 0.34
+	if side>1.10: return -1 if forward<=3.04 or side<1.46 else 0
+	if forward<2.86: return 0.34
+	return (3-min(2,floor((forward-2.86)/0.25)))*0.085
+
+func here():
+	return Vector2(position.x,position.z)
+
+func warp(point):
+	position = Vector3(point.x,max(0,floor_at(point))+0.02,point.y)
+
+func clear_line(start,end):
+	var steps = maxi(1,ceili(start.distance_to(end)/0.045))
+	for index in range(1,steps+1):
+		if floor_at(start.lerp(end,float(index)/steps))<0: return false
+	return true
+
+func navigate(target):
+	route.clear()
+	if clear_line(here(),target):
+		route.append(target)
+		return
+	var start = here()
+	if (start.x<84)!=(target.x<84):
+		var junction = Vector2(84,3)
+		if not plan_segment(start,junction,start.x>=84):
+			route.clear()
+			return
+		start = junction
+	if not plan_segment(start,target,target.x>=84):
+		route.clear()
+
+func plan_segment(start,target,urban):
+	var grid = town_grid if urban else village_grid
+	var spacing = .5 if urban else .2
+	if not grid.region.has_area():
+		grid.region = Rect2i(157,-140,376,284) if urban else Rect2i(-47,-33,470,71)
+		grid.cell_size = Vector2.ONE*spacing
+		grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+		grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+		grid.update()
+		for column in range(grid.region.position.x,grid.region.end.x):
+			for row in range(grid.region.position.y,grid.region.end.y):
+				if floor_at(Vector2(column,row)*spacing)<0:
+					grid.set_point_solid(Vector2i(column,row))
+	var origin = nearest_cell(grid,start,spacing)
+	var goal = nearest_cell(grid,target,spacing)
+	if not grid.is_in_boundsv(goal) or not grid.is_in_boundsv(origin): return false
+	var points = grid.get_point_path(origin,goal)
+	if points.is_empty(): return false
+	var prev = start
+	var last = start
+	for index in points.size():
+		var point = points[index]
+		if index+1<points.size() and index>0 and (point-points[index-1]).is_equal_approx(points[index+1]-point): continue
+		if not clear_line(prev,point):
+			if not clear_line(last,point):
+				for corner in range(index-1,0,-1):
+					if points[corner]==last: break
+					if clear_line(prev,points[corner]) and clear_line(points[corner],point):
+						last=points[corner]
+						break
+				if not clear_line(last,point): return false
+			route.append(last)
+			prev = last
+		last = point
+	route.append(last)
+	if last!=target and clear_line(last,target): route.append(target)
+	return true
+
+func nearest_cell(grid,point,spacing):
+	var cell = Vector2i((point/spacing).round())
+	var chosen = Vector2i(999,999)
+	var best = 1.6
+	var reach = ceili(best/spacing)
+	for offset in range(-reach,reach+1):
+		for depth in range(-reach,reach+1):
+			var spot = cell+Vector2i(offset,depth)
+			var dist = point.distance_to(Vector2(spot)*spacing)
+			if dist<best and grid.is_in_boundsv(spot) and not grid.is_point_solid(spot):
+				chosen = spot
+				best = dist
+	return chosen
+
+func move(delta,input,running,yaw):
+	var distance = delta*(RUN_SPEED if running else WALK_SPEED)
+	var start = here()
+	if input.length()>0:
+		route.clear()
+		var step = input.normalized().rotated(-yaw)*distance
+		for axis in [Vector2(step.x,0),Vector2(0,step.y)]:
+			if floor_at(here()+axis)>=0: warp(here()+axis)
+	elif route:
+		var dest = here().move_toward(route[0],distance)
+		if floor_at(dest)<0:
+			route.clear()
+		else:
+			warp(dest)
+			if dest.distance_to(route[0])<0.001: route.pop_front()
+	var direction = input.rotated(-yaw) if input.length()>0 else here()-start
+	if direction.length()>0.00001: heading = direction.normalized()
+	orient(yaw)
+	if here().distance_to(start)<0.00001:
+		_set_action("idle")
+	else:
+		_set_action("run" if running else "walk")
+
+func _set_action(action_name: String) -> void:
+	current_action = action_name
+	var animation_name := "%s_%s" % [action_name, DIRECTIONS[facing]]
+	if sprite.animation != animation_name or not sprite.is_playing():
+		sprite.play(animation_name)
+
+func orient(yaw):
+	view_angle = yaw
+	var direction = heading.rotated(yaw)
+	var angle_index = posmod(roundi(atan2(direction.x,direction.y)*4/PI),8)
+	if facing!=angle_index:
+		facing = angle_index
+		_set_action(current_action)
+
+func face_towards(point: Vector3) -> void:
+	var direction := point - position
+	if direction.length() > 0.05:
+		heading = Vector2(direction.x,direction.z).normalized()
+		orient(view_angle)
+		_set_action("idle")

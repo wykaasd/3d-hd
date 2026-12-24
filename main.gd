@@ -1,0 +1,648 @@
+extends Node3D
+
+var data = JSON.parse_string(FileAccess.get_file_as_string("res://journey.json"))
+var hero = preload("res://hero.gd").new()
+@onready var land = $Landscape
+@onready var town = $Qinghe
+var in_town = false
+var overview = false
+var town_demo = OS.get_cmdline_user_args().has("--town")
+var checked_in = false
+var sunlight
+var town_env
+var focus_effect
+var reflected = SubViewport.new()
+var mirror = Camera3D.new()
+var motes = []
+var camera = Camera3D.new()
+var sky = TextureRect.new()
+var music = AudioStreamPlayer.new()
+var ui
+var meal
+var pack
+var actors = []
+var clock = 0.0
+var orbit = 0.0
+var zoom = 1.0
+var target = Vector3.ZERO
+var yaw = 0.0
+var inside = false
+var outside = false
+var muted = false
+var met = false
+var step_clock = 0.0
+var panorama = 0.0
+var info = ""
+var until = 0.0
+var toast = ""
+var hide_at = 0.0
+var press = null
+var drag = false
+var drag_button = 0
+var was_overview = false
+var checks = OS.get_cmdline_user_args().has("--check")
+var verifier
+var profile = {"slots":[],"claimed":[],"stage":0,"seen":["home"],"gear":{"衣装":"","兵器":"","背饰":""}}
+const SAVE = "user://qingxi_v1.json"
+const TARGETS = [Vector2(-2.08,-2.57),Vector2(-2.32,0.39),Vector2(3.5,3)]
+const ACTIONS = ["喝粥","取篓","远眺"]
+const TITLES = ["回屋吃粥","背上药篓","走到溪桥中央","过桥向东 · 秋收路"]
+const VISITS = [["yard",-7.5,3.1,1.96],["mill",0.83,-1.68,2.12],["well",13.62,0.28,1.85],["bridge",3.5,3,2.2],["willow",8.44,-2.52,2.06],["paddy",10.69,5.74,2.56],["wagon",28.5,2.9,4.2],["harvest",46,3,5.5],["pavilion",73,2.4,4.2]]
+const DISCOVERY = {"vista":"落霞岭","granny":"古竹林","boy":"白鹭滩","elder":"松风坳","aunt":"清河镇","farmer":"黑石山","girl":"东田","yard":"晒谷场","mill":"水车","well":"石井","paddy":"东田","willow":"柳树下","bridge":"溪桥","wagon":"牛车","harvest":"秋收田","pavilion":"望山亭"}
+
+func _ready():
+	profile.slots.resize(24)
+	if not checks and FileAccess.file_exists(SAVE):
+		restore(SAVE)
+	_setup_environment()
+	_build_world()
+	town.join_road(land)
+	data.actors.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://townsfolk.json")))
+	data.maps.append(town.map_sheet())
+	hero.blocks = data.blocks
+	add_child(hero)
+	camera.fov = 35
+	camera.current = true
+	add_child(camera)
+	_spawn()
+	reset(false)
+	if OS.get_cmdline_user_args().has("--market"):
+		hero.warp(Vector2(122,4.35))
+		orbit = -.32
+		hero.heading = Vector2.RIGHT
+		update_view(0,true)
+	elif town_demo:
+		hero.warp(Vector2(178,6))
+		orbit = -.48
+		hero.heading = Vector2.UP
+		update_view(0,true)
+	hero.dress(profile.gear)
+	add_child(music)
+	music.stream = load("res://audio/village.wav")
+	music.volume_db = -8
+	music.finished.connect(music.play)
+	music.play()
+	var focus_layer := CanvasLayer.new()
+	focus_layer.layer = 2
+	add_child(focus_layer)
+	var focus_rect := ColorRect.new()
+	focus_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	focus_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var focus_material := ShaderMaterial.new()
+	focus_material.shader = preload("res://focus.gdshader")
+	focus_rect.material = focus_material
+	focus_effect = focus_material
+	focus_layer.add_child(focus_rect)
+	ui = load("res://interface.gd").new()
+	ui.game = self
+	var layer = CanvasLayer.new()
+	layer.layer = 10
+	add_child(layer)
+	layer.add_child(ui)
+	if checks:
+		verifier = load("res://check.gd").new()
+		verifier.run(self)
+
+func reset(replay=true):
+	if replay:
+		profile.stage = 0
+		save_game()
+	hero.warp(Vector2(-3.48,2.66))
+	hero.route.clear()
+	hero.heading = Vector2.DOWN
+	clock = 0
+	orbit = 0
+	zoom = 1
+	until = 0
+	hide_at = 0
+	met = false
+	overview = false
+	checked_in = false
+	inside = false
+	outside = false
+	for actor in actors:
+		var start = actor.route[0]
+		actor.point = Vector2(start[0],start[1])
+		actor.wait = start[2]
+		actor.index = 0
+		actor.sentence = 0
+		actor.heading = actor.initial_heading
+		actor.talk = 0
+	update_view(0,true)
+	update_people(0.0)
+
+func restore(location):
+	var state = JSON.parse_string(FileAccess.get_file_as_string(location))
+	if state is Dictionary and state.get("slots",[]).size()==24 and state.get("gear") is Dictionary and state.has("seen") and state.has("claimed"):
+		profile = state
+		profile.stage = clampi(int(state.stage),0,3)
+
+func save_game():
+	hero.dress(profile.gear)
+	var file = FileAccess.open("user://check.json" if checks else SAVE,FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(profile))
+	else:
+		notice("存档写入失败")
+
+func sound(key):
+	if muted: return
+	var player = AudioStreamPlayer.new()
+	add_child(player)
+	player.stream = load("res://audio/"+key+".wav")
+	player.volume_db = -6
+	player.finished.connect(player.queue_free)
+	player.play()
+
+func mute():
+	muted = not muted
+	AudioServer.set_bus_mute(0,muted)
+	notice("已静音" if muted else "声音已开启")
+
+func _setup_environment() -> void:
+	var environment := Environment.new()
+	town_env = environment
+	environment.background_mode = Environment.BG_CANVAS
+	environment.background_canvas_max_layer = -1
+	environment.background_color = Color(0.58, 0.51, 0.39)
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.86, 0.79, 0.80)
+	environment.ambient_light_energy = 0.54
+	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	environment.tonemap_exposure = 0.92
+	environment.fog_enabled = true
+	environment.fog_light_color = Color(1.0, 0.83, 0.62)
+	environment.fog_light_energy = 1.0
+	environment.fog_mode = Environment.FOG_MODE_DEPTH
+	environment.fog_depth_begin = 18.8
+	environment.fog_depth_end = 34.0
+	environment.fog_density = 0.73
+	environment.adjustment_enabled = true
+	environment.adjustment_brightness = 1.0
+	environment.adjustment_contrast = 0.99
+	environment.adjustment_saturation = 0.98
+	var world_environment := WorldEnvironment.new()
+	world_environment.environment = environment
+	add_child(world_environment)
+
+	var sun := DirectionalLight3D.new()
+	sunlight = sun
+	sun.light_color = Color(1.0, 0.86, 0.70)
+	sun.light_energy = 0.62
+	sun.rotation_degrees = Vector3(-46.0, -32.0, 0.0)
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 48.0
+	sun.shadow_bias = 0.05
+	sun.shadow_normal_bias = 1.0
+	add_child(sun)
+
+	var fill := DirectionalLight3D.new()
+	fill.light_color = Color(0.72, 0.82, 1.0)
+	fill.light_energy = 0.14
+	fill.rotation_degrees = Vector3(-30.0, 120.0, 0.0)
+	fill.shadow_enabled = false
+	add_child(fill)
+
+func _build_world() -> void:
+	seed(7014)
+	var sky_layer := CanvasLayer.new()
+	sky_layer.layer = -10
+	add_child(sky_layer)
+	sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sky.size = Vector2(1810,1080)
+	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sky_layer.add_child(sky)
+	land.get_node("Mill").position = Vector3(0.83,1.08,-1.68)
+	meal = prop("food",-2.08,0.97,-2.57,0.67,0.35)
+	pack = prop("pack",-2.32,0.354,0.39,0.53,0.72)
+	prop("flowers",-5.41,0.34,0.38,0.55,0.59)
+	var lamp = OmniLight3D.new()
+	lamp.position = Vector3(-3.4,2.2,-2.8)
+	lamp.light_color = Color("ffbb72")
+	lamp.omni_range = 5
+	lamp.light_energy = 1.25
+	add_child(lamp)
+	var river = MeshInstance3D.new()
+	var plane = PlaneMesh.new()
+	plane.size = Vector2(6.52,29)
+	river.mesh = plane
+	river.position = Vector3(3.5,-0.41,0)
+	var water = ShaderMaterial.new()
+	water.shader = load("res://water.gdshader")
+	reflected.size = Vector2i(512,288)
+	reflected.disable_3d = false
+	reflected.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(reflected)
+	mirror.fov = 35
+	mirror.cull_mask = 1
+	mirror.environment = Environment.new()
+	mirror.environment.background_mode = Environment.BG_COLOR
+	mirror.environment.background_color = Color("95bdbe")
+	mirror.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	mirror.environment.ambient_light_color = Color("ddd5c9")
+	mirror.environment.ambient_light_energy = 0.5
+	reflected.add_child(mirror)
+	river.layers = 2
+	water.set_shader_parameter("reflection",reflected.get_texture())
+	river.material_override = water
+	add_child(river)
+	for index in 62:
+		var mote = Sprite3D.new()
+		mote.texture = load("res://art/map_18.png")
+		mote.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		mote.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mote)
+		motes.append(mote)
+
+func atmosphere():
+	for index in motes.size():
+		var mote = motes[index]
+		var phase = fposmod(clock*(0.135 if index<42 else 0.22)+index*0.153,1)
+		if index<42:
+			var origin = data.smoke[index%data.smoke.size()]
+			mote.visible = not (inside and index%data.smoke.size()==0)
+			mote.position = Vector3(origin[0]+phase*phase*1.9,origin[1]+phase*2.3,origin[2])
+			mote.modulate = Color(1,0.91,0.79,0.21*sin(phase*PI))
+			mote.pixel_size = (0.58+phase)/96
+		else:
+			mote.position = Vector3([-9.45,9.55,21,70.15][index%4]+sin(phase*6+index)+phase*1.5,5.4-5.38*phase,sin(index*0.87)*2)
+			mote.modulate = Color(1,0.42,0.08,sin(phase*PI))
+			mote.pixel_size = 0.0014
+			mote.scale.y = 0.56
+
+func prop(id,left,height,depth,width,tall):
+	var piece = Sprite3D.new()
+	piece.texture = load("res://art/"+id+".webp")
+	piece.pixel_size = tall/piece.texture.get_height()
+	piece.scale.x = width/(piece.pixel_size*piece.texture.get_width())
+	piece.position = Vector3(left,height+tall/2,depth)
+	piece.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	piece.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	add_child(piece)
+	return piece
+
+func _spawn():
+	for definition in data.actors:
+		var actor = definition.duplicate(true)
+		var sprite = Sprite3D.new()
+		sprite.texture = load("res://art/"+actor.kind+".png")
+		sprite.hframes = 8
+		sprite.vframes = 16
+		sprite.pixel_size = actor.height/72
+		sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED if actor.get("town",false) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(sprite)
+		var shadow = MeshInstance3D.new()
+		var plane = PlaneMesh.new()
+		plane.size = Vector2(actor.height*0.81,actor.height*0.48)
+		shadow.mesh = plane
+		var ink = StandardMaterial3D.new()
+		ink.albedo_texture = load("res://art/map_18.png")
+		ink.albedo_color = Color(0.09,0.04,0.01,0.62)
+		ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		shadow.material_override = ink
+		add_child(shadow)
+		actor.initial_heading = {"front":Vector2.DOWN,"right":Vector2.RIGHT,"left":Vector2.LEFT,"back":Vector2.UP}.get(actor.dir,Vector2.DOWN)
+		actor.shadow = shadow
+		actor.sprite = sprite
+		actor.phase = 0.0
+		actors.append(actor)
+
+func update_people(delta):
+	for actor in actors:
+		var route = actor.route
+		var close = hero.here().distance_to(actor.point)<1.44 and actor.name!=""
+		var mode = 0
+		var direction = Vector2.ZERO
+		if close or actor.talk>clock:
+			direction = hero.here()-actor.point
+			if actor.talk>clock: mode = 3
+		elif actor.wait>0:
+			actor.wait-=delta
+		elif actor.speed>0:
+			var next = (actor.index+1)%route.size()
+			var mark = route[next]
+			var dest = Vector2(mark[0],mark[1])
+			direction = dest-actor.point
+			actor.point = actor.point.move_toward(dest,delta*actor.speed)
+			actor.phase+=delta*actor.speed*1.24
+			mode = 1
+			if actor.point.distance_to(dest)<0.001:
+				actor.index = next
+				actor.wait = mark[2]
+		if direction.length()>0: actor.heading = direction.normalized()
+		direction = actor.heading.rotated(yaw)
+		if direction.length()>0:
+			if abs(direction.x)>abs(direction.y) or not actor.name:
+				actor.dir = "right" if direction.x>0 else "left"
+			else:
+				actor.dir = "front" if direction.y>0 else "back"
+		if not close and mode==0 and ((actor.get("outside") and actor.kind in ["farmer","aunt"]) or (not actor.name and sin(clock*1.7)>-0.45)): mode = 2
+		var frame = int(8*actor.phase if mode==1 else clock*4)%8
+		actor.sprite.frame = (["front","right","back","left"].find(actor.dir)*4+mode)*8+frame
+		var point = actor.point
+		var ground = max(hero.floor_at(point),0)
+		actor.shadow.position = Vector3(point.x,ground+0.017,point.y)
+		actor.sprite.position = actor.shadow.position+Vector3.UP*actor.height*0.46
+
+func update_view(delta,snap=false):
+	var point = hero.here()
+	var left = point.x
+	var depth = point.y
+	inside = abs(left+4)<2.82 and depth<0.72 and depth>=-3.85
+	outside = left>15.6
+	in_town = left>78.6
+	if not in_town: overview = false
+	town.visible = left>49
+	land.get_node("Roof").visible = not inside
+	land.get_node("Mill").rotation.z = -clock*0.35
+	meal.visible = profile.stage==0
+	pack.visible = profile.stage<2
+	var country = smoothstep(12,21,left)
+	yaw = camera_angle()
+	hero.orient(yaw)
+	hero.sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED if in_town else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var district = smoothstep(79,102,left)
+	var forward = Vector3(-sin(yaw),0,-cos(yaw))
+	var aim = Vector3(left+.5*(1-country),lerpf(1.07,1.72,country),depth)+forward*lerpf(1.86,.58,country)
+	if inside: aim = Vector3(-4,.91,-1.55)
+	var vista = profile.stage==3 and point.distance_to(TARGETS[2])<1.15 and hero.heading.dot(Vector2.UP)>.95
+	if vista: aim.y+=1.18
+	var slope = .71 if inside else lerpf(.355,.204,country)
+	if vista: slope-=.16
+	var distance = (8.8 if inside else 15.7)/zoom
+	if district>0:
+		aim = aim.lerp(hero.position+Vector3.UP*1.42+forward*1.55,district)
+		slope = lerpf(slope,.53,district)
+		distance += district*5.2/zoom
+	if overview:
+		aim = Vector3(182,2,4)
+		slope = .83
+		distance = (232+abs(sin(yaw))*23+abs(sin(2*yaw))*109)/zoom
+	if focus_effect:
+		focus_effect.set_shader_parameter("panorama",float(overview))
+		focus_effect.set_shader_parameter("urban",district)
+	town_env.fog_light_color=Color(1.0,.83,.62).lerp(Color(.72,.78,.84),district)
+	town_env.ambient_light_color=Color(.86,.79,.80).lerp(Color(.55,.66,.88),district)
+	town_env.ambient_light_energy=.54-.065*district
+	sunlight.light_energy=.62+.26*district
+	sunlight.rotation_degrees=Vector3(-46+10*district,-32-22*district,0)
+	sunlight.directional_shadow_max_distance=260 if overview else 48
+	var blend = 1.0 if snap or was_overview!=overview else 1-exp(-8.0*delta)
+	was_overview = overview
+	town_env.fog_depth_begin = distance-21 if overview else 18.8+district*6
+	town_env.fog_depth_end = distance+106 if overview else 34+district*17
+	target = target.lerp(aim,blend)
+	camera.position = target+(Vector3.UP*sin(slope)-forward*cos(slope))*distance
+	camera.look_at(target)
+	if town.visible: town.check_sight(camera.position,hero.position,overview)
+	reflected.render_target_update_mode = SubViewport.UPDATE_DISABLED if left>17 else SubViewport.UPDATE_ALWAYS
+	if left<=17:
+		mirror.position = Vector3(camera.position.x,-0.82-camera.position.y,camera.position.z)
+		mirror.look_at(Vector3(target.x,-0.82-target.y,target.z))
+	atmosphere()
+	sky.texture = preload("res://art/road.webp") if outside else preload("res://art/valley.webp")
+	sky.position = Vector2(-247+214*sin(orbit)-minf(left,80)*.64,0)
+
+func camera_angle():
+	return orbit+.17*(1-smoothstep(12,21,hero.position.x))*(.22 if inside else 1.0)
+
+func rotate_view(angle):
+	orbit = wrapf(orbit+angle,-PI,PI)
+
+func _process(delta):
+	if not ui: return
+	ui.queue_redraw()
+	if ui.mode:
+		press = null
+		return
+	clock+=delta
+	town.step(delta,hero.position.x)
+	rotate_view(delta*1.32*(int(Input.is_key_pressed(KEY_R))-int(Input.is_key_pressed(KEY_Q))))
+	var input = Vector2(int(held(KEY_D,KEY_RIGHT))-int(held(KEY_A,KEY_LEFT)),int(held(KEY_S,KEY_DOWN))-int(held(KEY_W,KEY_UP)))
+	var running = Input.is_key_pressed(KEY_SHIFT)
+	if input!=Vector2.ZERO: overview=false
+	var remain = min(delta,0.13)
+	while remain>0:
+		var span = min(remain,0.016)
+		hero.move(span,input,running,camera_angle())
+		remain-=span
+	if hero.current_action!="idle" and clock>step_clock:
+		sound("walk")
+		step_clock = clock+(0.19 if running else 0.31)
+	update_view(delta)
+	update_people(delta)
+	if in_town:
+		for district in town.districts:
+			if district[1] not in profile.seen and hero.here().distance_to(Vector2(district[2],district[3]))<6.0:
+				profile.seen.append(district[1])
+				if district[1]=="gate" and "aunt" not in profile.seen: profile.seen.append("aunt")
+				save_game()
+				notice("走访 · "+district[0])
+	for visit in VISITS:
+		if not visit[0] in profile.seen and hero.here().distance_to(Vector2(visit[1],visit[2]))<visit[3]:
+			learn(visit[0])
+
+func held(primary,other):
+	return Input.is_physical_key_pressed(primary) or Input.is_key_pressed(other)
+
+func learn(flag):
+	if flag in profile.seen or not DISCOVERY.has(flag): return
+	profile.seen.append(flag)
+	save_game()
+	notice("舆图 · "+DISCOVERY[flag])
+
+func notice(message):
+	toast = message
+	hide_at = clock+3
+
+func say(name_text,words):
+	info = name_text+"　│　"+words
+	until = clock+4.6
+
+func collect(source,items):
+	if source in profile.claimed: return true
+	var slots = profile.slots.duplicate(true)
+	var names = []
+	for id in items:
+		var stack = slots.find_custom(func(entry): return entry!=null and entry.id==id)
+		if stack>=0:
+			if not profile.gear.has(data.library[id][1]): slots[stack].count+=1
+		else:
+			var index = slots.find(null)
+			if index<0:
+				notice("行囊已满")
+				return false
+			slots[index] = {"id":id,"count":1}
+		names.append(data.library[id][0])
+	profile.slots = slots
+	profile.claimed.append(source)
+	notice("获得　"+"、".join(names)+"　·　B 查看")
+	save_game()
+	sound("paper")
+	return true
+
+func cycle(kind):
+	var choices = [""]
+	for entry in profile.slots:
+		if entry and data.library[entry.id][1]==kind: choices.append(entry.id)
+	if choices.size()==1:
+		notice("回屋看看木箱吧")
+		return
+	var id = choices[(choices.find(profile.gear[kind])+1)%choices.size()]
+	profile.gear[kind] = id
+	notice(data.library[id][0] if id else "青布短衣" if kind=="衣装" else "收起兵器")
+	sound("paper")
+	save_game()
+
+func nearby():
+	var point = hero.here()
+	var stage = profile.stage
+	if stage<3:
+		var dist = point.distance_to(TARGETS[stage])
+		if (stage==0 and inside and dist<=1.34 and point.x> -3.20) or (stage==1 and dist<=1.17 and point.y>=0.16 and point.y<=1.06 and point.x>=-3.49 and point.x<=-1.32) or (stage==2 and dist<=1.03):
+			return ACTIONS[stage]
+	if inside and not "chest" in profile.claimed and point.distance_to(Vector2(-4.06,-3.49))<1.88: return "打开木箱"
+	var best = 1.47 if outside else 1.36
+	var choice = ""
+	for actor in actors:
+		var distance = point.distance_to(actor.point)
+		if actor.name and distance<=best and hero.clear_line(point,actor.point):
+			best = distance
+			choice = "对话 · "+actor.name
+	var well = point.distance_to(Vector2(13.62,0.28))
+	if well<=1.62 and well-0.68<best: return "打水"
+	return choice
+
+func interact():
+	var choice = nearby()
+	if not choice:
+		notice("走近人物或物件，再按 E")
+		return
+	hero.route.clear()
+	match choice:
+		"喝粥":
+			hero.heading = Vector2.RIGHT
+			sound("bowl")
+			say("阿禾","粥底还藏着一小撮咸菜。娘记得我爱吃这个。")
+		"取篓":
+			if not collect("porch",["pack"]): return
+			profile.gear["背饰"] = "pack"
+			say("阿禾","娘把旧衣裳缝在了背带上，这回不磨肩了。")
+		"远眺":
+			hero.heading = Vector2.UP
+			sound("finish")
+			learn("vista")
+			say("阿禾","云里那座小楼，昨天明明还在山的另一边……")
+		"打开木箱":
+			if collect("chest",["jade","wood"]): say("阿禾","这身长袍还合身。木剑也在，正好带上。")
+		"打水":
+			sound("bowl")
+			say("阿禾","井水真凉。桶底还晃着半轮月亮。")
+		_:
+			for actor in actors:
+				if choice!="对话 · "+actor.name: continue
+				var words = actor.words[actor.sentence%actor.words.size()]
+				actor.sentence+=1
+				actor.talk = clock+4.7
+				hero.face_towards(Vector3(actor.point.x,0,actor.point.y))
+				if actor.get("outside"):
+					if actor.name=="卫执事": checked_in=true
+					if actor.name=="陌生少年":
+						met = true
+						learn("vista")
+				else:
+					learn(actor.kind)
+					if not actor.kind in profile.claimed:
+						match actor.kind:
+							"elder":
+								if profile.stage==3 and collect("elder",["ember","sword"]): words="这件劲装和这把旧剑，留给你练身手。"
+							"granny":
+								if collect("granny",["herb","herb","bottle"]): words="带几片青叶草吧，磕着碰着就抹点药膏。"
+							"farmer":
+								if collect("farmer",["grain","grain","grain","herb"]): words="今年的新稻和这把青叶草，捎点回去。"
+							"aunt":
+								if collect("aunt",["food","scroll"]): words="给你留了碗粥。你娘的采药札记也一并带走。"
+				say(actor.name,words)
+				break
+	if choice in ACTIONS:
+		profile.stage+=1
+		save_game()
+
+func _notification(what):
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and ui:
+		press = null
+		hero.route.clear()
+		music.stream_paused = true
+	if what==NOTIFICATION_APPLICATION_FOCUS_IN and ui:
+		music.stream_paused = ui.mode!=""
+
+func _input(event):
+	if not ui: return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode==KEY_N:
+			mute()
+			return
+		if event.keycode==KEY_F:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+			return
+		if ui.mode:
+			ui.key(event.keycode)
+			return
+		match event.keycode:
+			KEY_B: ui.show_panel("bag")
+			KEY_M: ui.show_panel("atlas")
+			KEY_ESCAPE,KEY_P: ui.show_panel("pause")
+			KEY_Z: cycle("衣装")
+			KEY_X: cycle("兵器")
+			KEY_H: ui.clean = not ui.clean
+			KEY_C:
+				orbit = 0
+				zoom = 1
+				overview = false
+			KEY_V:
+				if in_town:
+					overview = not overview
+					hero.route.clear()
+			KEY_E,KEY_ENTER,KEY_SPACE: interact()
+	elif event is InputEventMouse:
+		if ui.mode:
+			press = null
+			ui.mouse(event)
+			return
+		if event is InputEventMouseMotion and press!=null:
+			if event.position.distance_to(press)>5: drag = true
+			if drag: rotate_view(-event.relative.x/265.0)
+		if event is InputEventMouseButton:
+			if event.pressed:
+				if event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+					if event.button_index==MOUSE_BUTTON_LEFT and ui.click(event.position): return
+					press = event.position
+					drag_button = event.button_index
+					drag = false
+				elif event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+					zoom = clampf(zoom*(1.08 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1/1.08),0.81,1.52)
+			elif event.button_index==drag_button and press!=null:
+				if not drag and not overview and drag_button==MOUSE_BUTTON_LEFT:
+					var point = pick_ground(event.position)
+					if point!=null: hero.navigate(point)
+				press = null
+
+func pick_ground(pixel):
+	var origin = camera.project_ray_origin(pixel)
+	var direction = camera.project_ray_normal(pixel)
+	if direction.y>=-.01: return null
+	var low = 0.0
+	var high = origin.y/-direction.y+.1
+	for iteration in 18:
+		var distance = (low+high)*.5
+		var hit = origin+direction*distance
+		var point = Vector2(hit.x,hit.z)
+		var height = hero.floor_at(point)
+		if height<0: height = town.ground(point) if hit.x>=99 else 0.0
+		if hit.y>height: low=distance
+		else: high=distance
+	var final_hit = origin+direction*high
+	return Vector2(final_hit.x,final_hit.z)

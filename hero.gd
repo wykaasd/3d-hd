@@ -165,9 +165,8 @@ func plan_segment(start,target,urban):
 	var grid = room_grid if in_shop else (town_grid if urban else village_grid)
 	var spacing = .5 if urban else .2
 	if not grid.region.has_area():
-    # One connected half-unit grid from the southern quay to Luoxia's summit.
-    grid.region = Rect2i(157,-410,376,554) if urban else Rect2i(-47,-33,470,71)
-    if in_shop: grid.region=Rect2i(Vector2i(interior.CENTER*5)-Vector2i(30,16),Vector2i(61,37))
+		grid.region = Rect2i(157,-410,376,554) if urban else Rect2i(-47,-33,470,71)
+		if in_shop: grid.region=Rect2i(Vector2i(interior.CENTER*5)-Vector2i(30,16),Vector2i(61,37))
 		grid.cell_size = Vector2.ONE*spacing
 		grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 		grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE

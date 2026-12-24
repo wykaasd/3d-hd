@@ -186,13 +186,13 @@ func draw_hud():
 			if distance<best_distance:
 				best_distance = distance
 				area = place[0]
-	area += " · V 返回" if game.overview else " · V 全山" if game.on_ridge else " · V 全镇"
+		area += " · V 返回" if game.overview else " · V 全山" if game.on_ridge else " · V 全镇"
 	if game.shop.visible:
 		title="回 春 堂"
 		area="清河镇 · 百铺街"
 		if game.hospitality.visible:
 			title=game.shop.TITLES[game.shop.room]
-			area="清河镇 · "+(game.shop.SHOPS[game.shop.room].area if game.shop.room in game.shop.SHOPS else {"Inn":"西市","Suite":"长风驿","Tea":"南市",...}) # 👈注意保留你截图里原本被截断的这一行后半部分！
+			area="清河镇 · "+(game.shop.SHOPS[game.shop.room].area if game.shop.room in game.shop.SHOPS else {"Inn":"西市","Suite":"长风驿","Tea":"南市"}[game.shop.room])
 	thumb = Rect2(1050,31,198,198 if game.on_ridge else 148.5 if game.in_town else 119)
 
 	text_at(title,77,60,33)
@@ -295,12 +295,12 @@ func show_panel(next):
 		selected = game.profile.slots.find_custom(func(entry): return entry!=null)
 		turn = 0
 		scale_factor = 1
-    
-    if mode=="trade":
-        offer_index=0
-        turn=-.31
-        receipt=""
-    if mode=="atlas": page_to(4 if game.on_ridge else 3)
+
+	if mode=="trade":
+		offer_index=0
+		turn=-.31
+		receipt=""
+	if mode=="atlas": page_to(4 if game.on_ridge else 3)
 
 
 func visible_slots():

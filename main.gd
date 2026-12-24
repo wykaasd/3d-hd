@@ -434,12 +434,18 @@ func update_view(delta,snap=false):
 	outside = left>15.6
 	on_ridge = depth < -70.
 	in_town = left>78.6 and not on_ridge
-	if not in_town and not on_ridge: overview = false
+	if shop.visible or (not in_town and not on_ridge): overview = false
 	if not on_ridge or overview: ridge.looking=false
 	var mountain = smoothstep(68.,83.,-depth)
 	ridge.reveal=move_toward(ridge.reveal,1. if ridge.looking else 0.,delta*.72)
 	var gaze=smoothstep(0.,1.,ridge.reveal)
-	town.visible = left>49
+	town.visible = left>49 and not shop.visible
+	land.visible=not shop.visible
+	$Pavilion.visible=not shop.visible
+	sky.visible=not shop.visible
+	town_env.background_mode=Environment.BG_COLOR if shop.visible else Environment.BG_CANVAS
+	town_env.fog_enabled=not shop.visible
+	town_env.background_color=Color("191219") if shop.visible else Color(.58,.51,.39)
 	land.get_node("Roof").visible = not inside
 	land.get_node("Mill").rotation.z = -clock*0.35
 	meal.visible = profile.stage==0
@@ -474,6 +480,13 @@ func update_view(delta,snap=false):
 		aim = Vector3(165,21,-139) if on_ridge else Vector3(182,2,4)
 		slope = .83
 		distance = (246+abs(sin(yaw*2))*33)/zoom if on_ridge else (232+abs(sin(yaw))*23+abs(sin(2*yaw))*109)/zoom
+	if shop.visible:
+		inside=true
+		var anchor=shop.position+Vector3.UP*1.29
+		aim=anchor+(hero.position-shop.position)*(.18+.51*smoothstep(1.,1.52,zoom))
+		slope=.526
+		distance=(14.35+2.42*absf(sin(yaw)))/zoom
+		shop.look(self)
 	if focus_effect:
 		focus_effect.set_shader_parameter("panorama",maxf(float(overview),maxf(.33*mountain,gaze)))
 		focus_effect.set_shader_parameter("urban",district*(1.-.29*mountain))
@@ -537,7 +550,7 @@ func _process(delta):
 	if hospitality.visible: hospitality.step(self,delta)
 	update_view(delta)
 	update_people(delta)
-	if world_time.preview>=0: return
+	if world_time.preview>=0 or shop.visible: return
 	if in_town or on_ridge:
 		for district in (ridge.districts if on_ridge else town.districts):
 			if district[1] not in profile.seen and hero.here().distance_to(Vector2(district[2],district[3]))<6.0:
@@ -749,6 +762,15 @@ func interact():
 		overview=false
 		ridge.toggle_lookout(hero)
 		return
+	for key in hospitality.SHOPS:
+		var store= hospitality.SHOPS[key]
+		if choice=="进入"+store.name:
+			sound("tap")
+			switch_shop(true,key)
+			return
+		if choice==store.action:
+			ui.show_panel("trade")
+			return
 	match choice:
 		"查看铁砧":
 			say("阿禾","砧边有几道浅印。林师傅说，头几锤得轻，手腕才稳得住。")
@@ -873,7 +895,7 @@ func _input(event):
 				zoom = 1
 				overview = false
 			KEY_V:
-				if in_town or on_ridge:
+				if (in_town or on_ridge) and not shop.visible:
 					overview = not overview
 					hero.route.clear()
 			KEY_E,KEY_ENTER,KEY_SPACE: interact()

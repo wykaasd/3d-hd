@@ -7,6 +7,9 @@ const PIXEL_SIZE := 0.016
 const WALK_SPEED := 3.2
 const RUN_SPEED := 5.35
 var blocks = []
+var in_shop=false
+var interior
+var room_grid=AStarGrid2D.new()
 var village_grid = AStarGrid2D.new()
 var town_grid = AStarGrid2D.new()
 var ridge
@@ -94,6 +97,7 @@ func dress(gear):
 		sprite.play("idle_"+DIRECTIONS[facing])
 
 func floor_at(point):
+	if in_shop: return interior.floor_at(point)
 	var left = point.x
 	var depth = point.y
 	if depth < -70 and ridge: return ridge.elevation(point)
@@ -124,6 +128,12 @@ func floor_at(point):
 func here():
 	return Vector2(position.x,position.z)
 
+func set_interior(room):
+	interior=room
+	in_shop=room!=null
+	room_grid=AStarGrid2D.new()
+	route.clear()
+
 func warp(point):
 	position = Vector3(point.x,max(0,floor_at(point))+0.02,point.y)
 
@@ -139,6 +149,9 @@ func navigate(target):
 		route.append(target)
 		return
 	var start = here()
+	if in_shop:
+		if not plan_segment(start,target,false): route.clear()
+		return
 	if (start.x<84)!=(target.x<84):
 		var junction = Vector2(84,3)
 		if not plan_segment(start,junction,start.x>=84):
@@ -149,11 +162,12 @@ func navigate(target):
 		route.clear()
 
 func plan_segment(start,target,urban):
-	var grid = town_grid if urban else village_grid
+	var grid = room_grid if in_shop else (town_grid if urban else village_grid)
 	var spacing = .5 if urban else .2
 	if not grid.region.has_area():
-		# One connected half-unit grid from the southern quay to Luoxia's summit.
-		grid.region = Rect2i(157,-410,376,554) if urban else Rect2i(-47,-33,470,71)
+    # One connected half-unit grid from the southern quay to Luoxia's summit.
+    grid.region = Rect2i(157,-410,376,554) if urban else Rect2i(-47,-33,470,71)
+    if in_shop: grid.region=Rect2i(Vector2i(interior.CENTER*5)-Vector2i(30,16),Vector2i(61,37))
 		grid.cell_size = Vector2.ONE*spacing
 		grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 		grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE

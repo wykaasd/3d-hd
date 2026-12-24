@@ -1,6 +1,8 @@
 extends Control
 
 var game
+var offer_index=0
+var receipt=""
 var mode = ""
 var clean = false
 var font = SystemFont.new()
@@ -86,15 +88,18 @@ func button(rect,caption,active=false):
 
 func _process(delta):
 	age+=delta
-	if mode=="bag" or (mode=="atlas" and level>=4):
+	if mode in ["bag","trade"] or (mode=="atlas" and level>=4):
 		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		var look = game.profile.gear.duplicate()
+		if mode=="trade" and game.shop.room!="Feast":
+			var preview_id=game.OFFERS[game.shop.room][offer_index][0]
+			look[game.data.library[preview_id][1]]=preview_id
 		var item = current()
 		if mode=="bag" and item and look.has(game.data.library[item.id][1]):
 			look[game.data.library[item.id][1]] = item.id
 		for group in model.get_children():
 			group.visible = str(group.name)=="base" or str(group.name) in look.values() or (str(group.name)=="linen" and not look["衣装"])
-		model.rotation.y = turn if mode=="bag" else -0.06
+		model.rotation.y = turn if mode in ["bag","trade"] else -0.06
 		model.position.y = sin(age*2.18)*0.019
 		model_camera.size = 2.78/(scale_factor if mode=="bag" else 1.0)
 	else:
@@ -103,6 +108,7 @@ func _process(delta):
 func _draw():
 	if mode:
 		draw_rect(Rect2(0,0,1280,720),Color("100d09af"))
+		if mode=="trade": draw_trade()
 		if mode=="bag": draw_bag()
 		if mode=="atlas": draw_map()
 		if mode=="rest":
@@ -121,6 +127,33 @@ func _draw():
 		button(Rect2(1180,44,66,35),"关闭")
 	elif not clean:
 		draw_hud()
+
+func draw_trade():
+	var key=game.shop.room
+	var offers=game.OFFERS[key]
+	var offer=offers[offer_index]
+	var outfit=key!="Feast"
+	var have=outfit and game.owned(offer[0])
+	box(Rect2(212,96,856,526))
+	box(Rect2(222,106,836,506),Color("201613"),Color("85633b"))
+	text_at(game.shop.TITLES[key],257,162,34,GOLD)
+	text_at(str(game.profile.coins)+" 文",861,160,23,GOLD,171)
+	draw_line(Vector2(252,183),Vector2(1028,183),Color("946535"))
+	box(Rect2(256,205,308,342),Color("193234"),Color("825f39"))
+	if outfit:
+		draw_texture_rect(view.get_texture(),Rect2(261,207,298,337),false)
+	else:
+		draw_texture_rect(pic("food"),Rect2(324,262,172,172),false)
+		text_at("打包入袋" if not offer_index else "堂食耗时两刻钟",256,505,20,GOLD,308)
+	text_at("拖动转身　·　试穿不扣钱" if outfit else "醉月楼　·　今日食单",240,584,17,GOLD,340)
+	for index in 2:
+		var row=offers[index]
+		var cost="已有" if outfit and game.owned(row[0]) else str(row[2])+" 文"
+		button(Rect2(602,208+index*62,408,49),str(index+1)+"　"+row[1]+"　　　"+cost,index==offer_index)
+	text_at(receipt if receipt else ("选好后按回车确认" if outfit else "热汤慢用，小心烫。"),602,365,19,CREAM,408)
+	button(Rect2(602,395,408,52),"穿戴已有装备" if have else ("买下并穿戴" if outfit else "确认点菜"),true)
+	button(Rect2(602,472,408,44),"3　"+game.TASKS[key]+"　 一小时 +12 文")
+	text_at("1 / 2 选择　　回车确认　　Esc 离开",589,582,18,GOLD,435)
 
 func mini_point(point):
 	if game.in_town: return thumb.position+thumb.size*game.town.map_point(point)/Vector2(1200,900)
@@ -145,6 +178,12 @@ func draw_hud():
 				best_distance = distance
 				area = place[0]
 		area += "　·　V 返回" if game.overview else "　·　V 全镇"
+	if game.shop.visible:
+		title="回 春 堂"
+		area="清河镇　·　百铺街"
+		if game.hospitality.visible:
+			title=game.shop.TITLES[game.shop.room]
+			area="清河镇　·　"+(game.shop.SHOPS[game.shop.room].area if game.shop.room in game.shop.SHOPS else {"Inn":"西市","Suite":"长风驿","Tea":"南街"}[game.shop.room])
 	thumb = Rect2(1050,31,198,148.5) if game.in_town else Rect2(1050,31,198,119)
 	text_at(title,77,60,33)
 	text_at(area,79,88,16,GOLD)
@@ -167,6 +206,9 @@ func draw_hud():
 			objective = "自由走访清河镇" if game.checked_in else "问仙塔前 · 寻卫执事"
 			mark = null if game.checked_in else Vector2(181,-2.3)
 	elif stage<3: mark = game.TARGETS[stage]
+	if game.shop.visible:
+		mark=null
+		objective=game.shop.HINTS[game.shop.room] if game.hospitality.visible else "回到门口按 E 出门"
 	if mark!=null:
 		var center = mini_point(mark)
 		draw_circle(center,6,INK)
@@ -239,6 +281,10 @@ func show_panel(next):
 		selected = game.profile.slots.find_custom(func(entry): return entry!=null)
 		turn = 0
 		scale_factor = 1
+	if mode=="trade":
+		offer_index=0
+		turn=-.31
+		receipt=""
 	if mode=="atlas": page_to(3)
 
 func visible_slots():
@@ -452,6 +498,13 @@ func draw_map():
 		text_at(detail.substr(19,19),origin.x+17,origin.y+89,16)
 
 func key(code):
+	if mode=="trade" and code!=KEY_ESCAPE:
+		if code in [KEY_1,KEY_2,KEY_UP,KEY_DOWN]:
+			offer_index=code-KEY_1 if code in [KEY_1,KEY_2] else 1-offer_index
+			receipt=""
+		if code==KEY_3:game.trade(2)
+		if code in [KEY_ENTER,KEY_SPACE]:game.trade(offer_index)
+		return
 	if mode=="rest" and code in [KEY_1,KEY_2,KEY_3]:
 		game.rest(code-KEY_1)
 		return
@@ -472,7 +525,7 @@ func mouse(event):
 	var point = event.position
 	if event is InputEventMouseMotion:
 		if grab!=null:
-			if mode=="bag" and grab.x<466: turn+=event.relative.x*0.016
+			if (mode=="bag" and grab.x<466) or (mode=="trade" and grab.x<565): turn+=event.relative.x*0.016
 			if mode=="atlas" and board.has_point(grab) and grab.distance_to(point)>3:
 				pan+=event.relative
 				constrain()
@@ -505,7 +558,14 @@ func mouse(event):
 		show_panel("")
 		return
 	grab = point
-	if mode=="bag":
+	if mode=="trade":
+		for index in 2:
+			if Rect2(602,208+index*62,408,49).has_point(point):
+				offer_index=index
+				receipt=""
+		if Rect2(602,395,408,52).has_point(point):game.trade(offer_index)
+		if Rect2(602,472,408,44).has_point(point):game.trade(2)
+	elif mode=="bag":
 		bag_click(point)
 	elif mode=="rest":
 		for index in 3:

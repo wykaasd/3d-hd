@@ -7,6 +7,9 @@ func verify(condition,message):
 	if not condition: failures+=1
 
 func shot(title):
+	if OS.get_cmdline_user_args().has("--trades") and not title.begins_with("trade_"):return
+	if OS.get_cmdline_user_args().has("--hospitality") and not title.begins_with("stay_"): return
+	if OS.get_cmdline_user_args().has("--shop") and not title.begins_with("pharmacy"): return
 	if OS.get_cmdline_user_args().has("--seasons") and not title.begins_with("season_"): return
 	await game.get_tree().create_timer(0.4).timeout
 	await RenderingServer.frame_post_draw
@@ -236,6 +239,9 @@ func run(scene):
 	game.restore("user://check.json")
 	verify(game.profile.stage==3 and game.profile.gear["兵器"]=="sword" and game.profile.seen.has("vista"),"save")
 	await check_seasons()
+	await check_pharmacy()
+	await check_hospitality()
+	await check_trades()
 	print("FINISHED failures=",failures)
 	game.get_tree().quit(failures)
 
@@ -264,12 +270,17 @@ func check_seasons():
 	travel(113,-2)
 	game.update_view(0,true)
 	game.interact()
+	verify(game.hospitality.visible,"inn opens door")
+	travel(111,-6)
+	game.interact()
 	verify(game.ui.mode=="rest","inn opens rest")
 	game.ui.key(KEY_3)
 	verify(calendar.minute==420,"next morning")
 	var saved=calendar.minutes
 	game.rest(2)
 	verify(calendar.minutes==saved,"no remote rest")
+	travel(113,-2.7)
+	game.interact()
 	calendar.cycle(KEY_F6)
 	calendar.cycle(KEY_F7)
 	calendar.cycle(KEY_F8)
@@ -307,3 +318,188 @@ func check_seasons():
 	await shot("season_fields")
 	calendar.cycle(KEY_F9)
 	game.ui.clean=false
+
+func check_pharmacy():
+	game.world_time.restore(game.world_time.START)
+	game.ui.clean=true
+	game.hero.warp(Vector2(136,4))
+	game.update_view(0,true)
+	verify(game.nearby()!="进入回春堂","door distance")
+	travel(136,.77)
+	game.interact()
+	verify(game.shop.visible and game.hero.in_shop and game.inside,"enter pharmacy")
+	await shot("pharmacy")
+	game.orbit=-.31
+	game.zoom=1.07
+	game.update_view(0,true)
+	await shot("pharmacy_hall")
+	if not game.shop.visible: return
+	verify(game.hero.floor_at(Vector2(136,-4.5))<0,"counter collision")
+	travel(136,-3.17)
+	game.interact()
+	verify(game.info.contains("小秤"),"pharmacist")
+	game.until=0
+	game.orbit=-.42
+	game.zoom=1.19
+	game.update_view(0,true)
+	await shot("pharmacy_counter")
+	travel(133.56,-2.4)
+	verify(game.nearby()=="翻阅药方","desk")
+	travel(138.88,-1.14)
+	verify(game.nearby()=="查看药炉","stove")
+	travel(138.8,-3.06)
+	verify(game.nearby()=="辨认药材","herbs")
+	travel(138.88,-1.14)
+	game.orbit=.54
+	game.zoom=1.04
+	game.update_view(0,true)
+	await shot("pharmacy_stove")
+	game.orbit=PI
+	travel(136,.19)
+	game.interact()
+	verify(not game.shop.visible and not game.hero.in_shop and game.hero.here().distance_to(Vector2(136,.77))<.02,"return to same spot")
+
+func check_hospitality():
+	game.world_time.restore(182*1440+525)
+	game.hero.warp(Vector2(113,2))
+	game.update_view(0,true)
+	verify(game.nearby()!="进入长风驿","inn distance")
+	travel(113,-2)
+	game.interact()
+	var rooms=game.hospitality
+	verify(rooms.visible and rooms.room=="Inn","enter inn")
+	if not rooms.visible: return
+	game.ui.clean=true
+	game.orbit=-.21
+	game.update_view(0,true)
+	await shot("stay_hall")
+	game.world_time.restore(182*1440+1215)
+	game.orbit=.12
+	game.zoom=1.06
+	game.update_view(0,true)
+	await shot("stay_night")
+	verify(game.hero.floor_at(Vector2(109.28,-4.29))<0,"table collision")
+	var previous=rooms.waiter.point
+	var original=game.hero.here()
+	game.interact()
+	verify(game.hero.here()==original and game.hero.route.is_empty() and game.ui.mode=="","E does not move or rest across hall")
+	rooms.wait_time=0.
+	rooms.step(game,.28)
+	verify(rooms.waiter.point.distance_to(previous)>.15,"waiter serves tables")
+	travel(112.57,-4.76)
+	game.interact()
+	verify(game.info.contains("热馒头"),"waiter dialogue")
+	previous=rooms.waiter.point
+	rooms.step(game,.24)
+	verify(rooms.waiter.point==previous,"waiter pauses to talk")
+	game.ui.clean=false
+	game.orbit=-.21
+	game.zoom=1.32
+	game.update_view(0,true)
+	await shot("stay_waiter")
+	game.ui.clean=true
+	game.until=0
+	travel(116.42,-5.47)
+	game.interact()
+	verify(rooms.room=="Suite","go upstairs")
+	if rooms.room!="Suite":return
+	game.orbit=-.17
+	game.zoom=1.05
+	game.update_view(0,true)
+	await shot("stay_suite")
+	travel(114.62,-6.23)
+	game.interact()
+	verify(game.info.contains("石阶"),"desk note")
+	travel(110,-5.8)
+	game.interact()
+	verify(game.ui.mode=="rest","guest bed")
+	game.ui.key(KEY_3)
+	verify(game.world_time.minute==420,"wake in room")
+	game.until=0
+	travel(113,-2.65)
+	game.interact()
+	verify(rooms.room=="Inn","go downstairs")
+	travel(113,-2.67)
+	game.interact()
+	verify(not rooms.visible and game.hero.here().distance_to(Vector2(113,-2))<.09,"inn street return")
+	game.hero.warp(Vector2(189,26))
+	game.update_view(0,true)
+	travel(193.2,26)
+	game.interact()
+	verify(rooms.visible and rooms.room=="Tea","enter teahouse")
+	if not rooms.visible:return
+	game.orbit=.17
+	game.zoom=1.045
+	game.update_view(0,true)
+	await shot("stay_tea")
+	travel(197,26)
+	game.interact()
+	verify(game.info.contains("春茶"),"tea dialogue")
+	travel(197,29.3)
+	game.interact()
+	verify(not rooms.visible and game.hero.here().distance_to(rooms.TEA_DOOR)<.09,"teahouse street return")
+
+func check_trades():
+	var rooms=game.hospitality
+	game.profile.slots.fill(null)
+	game.profile.gear={"衣装":"","兵器":"","背饰":""}
+	game.profile.coins=0
+	game.hero.dress(game.profile.gear)
+	for key in rooms.SHOPS:
+		var store=rooms.SHOPS[key]
+		var start=Vector2(store.door.x,4)
+		game.hero.warp(start)
+		game.update_view(0,true)
+		verify(game.nearby()!="进入"+store.name,key+" door distance")
+		travel(store.door.x,store.door.y)
+		game.interact()
+		verify(rooms.visible and rooms.room==key,key+" entry")
+		if not rooms.visible:continue
+		game.world_time.restore(182*1440+{"Forge":1110,"Silk":525,"Feast":1030}[key])
+		game.ui.clean=true
+		game.orbit={"Forge":.19,"Silk":-.14,"Feast":-.23}[key]
+		game.zoom=1.04
+		game.update_view(0,true)
+		await shot("trade_"+key.to_lower())
+		var before=game.hero.here()
+		game.interact()
+		verify(not game.ui.mode and game.hero.here()==before and game.hero.route.is_empty(),key+" no remote trade")
+		travel(rooms.CENTER.x,rooms.CENTER.y)
+		game.interact()
+		verify(game.ui.mode=="trade",key+" counter")
+		if game.ui.mode!="trade":return
+		if key=="Forge":
+			game.ui.key(KEY_ENTER)
+			verify(game.profile.coins==0 and not game.owned("wood"),"insufficient money")
+		var minutes=game.world_time.minutes
+		game.ui.key(KEY_3)
+		verify(game.profile.coins==12 and game.world_time.minutes==minutes+60,key+" work")
+		if key=="Forge":
+			game.profile.slots.fill({"id":"food","count":1})
+			game.ui.key(KEY_ENTER)
+			verify(game.profile.coins==12 and not game.owned("wood"),"full bag no charge")
+			game.profile.slots.fill(null)
+		game.ui.key(KEY_2)
+		if key=="Silk":
+			verify(not game.profile.gear["衣装"],"preview leaves worn outfit unchanged")
+			await shot("trade_preview")
+		game.ui.key(KEY_ENTER)
+		if key=="Feast":
+			verify(game.world_time.minutes==minutes+90 and game.profile.coins==8,"restaurant meal")
+			game.ui.key(KEY_1)
+			game.ui.key(KEY_ENTER)
+			game.ui.key(KEY_ENTER)
+			var index=game.profile.slots.find_custom(func(entry):return entry!=null and entry.id=="food")
+			verify(index>=0 and game.profile.slots[index].count==2 and game.profile.coins==4,"stack food")
+		else:
+			var id=game.OFFERS[key][1][0]
+			verify(game.owned(id) and game.profile.gear[game.data.library[id][1]]==id and game.profile.coins==0,key+" buy and equip")
+			game.ui.key(KEY_ENTER)
+			verify(game.profile.coins==0 and game.ui.receipt.contains("已穿戴"),"no second charge")
+		game.ui.key(KEY_ESCAPE)
+		travel(rooms.CENTER.x,rooms.CENTER.y+3.2)
+		game.interact()
+		verify(not rooms.visible and game.hero.here().distance_to(store.door)<.09,key+" exit")
+	game.profile.coins=0
+	game.restore("user://check.json")
+	verify(game.profile.coins==4 and game.owned("sword") and game.owned("ember"),"trading save")

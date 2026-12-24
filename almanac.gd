@@ -202,7 +202,7 @@ func on_duty(actor):
 	var identity=int(actor.kind.trim_prefix("qh_"))
 	match actor.name:
 		"巡丁韩武","东门卫","值门弟子","卫执事": return true
-		"店小二","陆掌柜","余茶娘","周戏倌","卖伞人","青衫客","信使江川","舟子阿榆":
+		"何玉麒","陆掌柜","余茶娘","周戏倌","卖伞人","青衫客","信使江川","舟子阿榆":
 			return hour>=6. and hour<23.5
 		"方药师","小药童": return hour>=7. and hour<18.5 and (hour<12. or hour>=13.)
 		"渔家小弟","卖鱼翁","江小渔": return hour>=5. and hour<16.

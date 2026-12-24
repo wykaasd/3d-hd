@@ -8,7 +8,11 @@ var in_town = false
 var overview = false
 var town_demo = OS.get_cmdline_user_args().has("--town")
 var checked_in = false
+var stream_surface=ShaderMaterial.new()
 var sunlight
+var fill_light
+var world_time=preload("res://almanac.gd").new()
+var autosave=0.0
 var town_env
 var focus_effect
 var reflected = SubViewport.new()
@@ -57,6 +61,7 @@ func _ready():
 	_setup_environment()
 	_build_world()
 	town.join_road(land)
+	world_time.bind_land(self)
 	data.actors.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://townsfolk.json")))
 	data.maps.append(town.map_sheet())
 	hero.blocks = data.blocks
@@ -105,6 +110,7 @@ func _ready():
 
 func reset(replay=true):
 	if replay:
+		world_time.restore(world_time.START)
 		profile.stage = 0
 		save_game()
 	hero.warp(Vector2(-3.48,2.66))
@@ -125,6 +131,7 @@ func reset(replay=true):
 		actor.point = Vector2(start[0],start[1])
 		actor.wait = start[2]
 		actor.index = 0
+		actor.return_from_rain=null
 		actor.sentence = 0
 		actor.heading = actor.initial_heading
 		actor.talk = 0
@@ -135,9 +142,12 @@ func restore(location):
 	var state = JSON.parse_string(FileAccess.get_file_as_string(location))
 	if state is Dictionary and state.get("slots",[]).size()==24 and state.get("gear") is Dictionary and state.has("seen") and state.has("claimed"):
 		profile = state
+		world_time.restore(state.get("minutes",world_time.START))
 		profile.stage = clampi(int(state.stage),0,3)
 
 func save_game():
+	profile.minutes=world_time.minutes
+	autosave=0.0
 	hero.dress(profile.gear)
 	var file = FileAccess.open("user://check.json" if checks else SAVE,FileAccess.WRITE)
 	if file:
@@ -197,6 +207,7 @@ func _setup_environment() -> void:
 	add_child(sun)
 
 	var fill := DirectionalLight3D.new()
+	fill_light=fill
 	fill.light_color = Color(0.72, 0.82, 1.0)
 	fill.light_energy = 0.14
 	fill.rotation_degrees = Vector3(-30.0, 120.0, 0.0)
@@ -227,7 +238,7 @@ func _build_world() -> void:
 	plane.size = Vector2(6.52,29)
 	river.mesh = plane
 	river.position = Vector3(3.5,-0.41,0)
-	var water = ShaderMaterial.new()
+	var water = stream_surface
 	water.shader = load("res://water.gdshader")
 	reflected.size = Vector2i(512,288)
 	reflected.disable_3d = false
@@ -267,6 +278,7 @@ func atmosphere():
 		else:
 			mote.position = Vector3([-9.45,9.55,21,70.15][index%4]+sin(phase*6+index)+phase*1.5,5.4-5.38*phase,sin(index*0.87)*2)
 			mote.modulate = Color(1,0.42,0.08,sin(phase*PI))
+			mote.visible=world_time.season==2
 			mote.pixel_size = 0.0014
 			mote.scale.y = 0.56
 
@@ -305,6 +317,10 @@ func _spawn():
 		shadow.material_override = ink
 		add_child(shadow)
 		actor.initial_heading = {"front":Vector2.DOWN,"right":Vector2.RIGHT,"left":Vector2.LEFT,"back":Vector2.UP}.get(actor.dir,Vector2.DOWN)
+		actor.return_from_rain=null
+		actor.shelter=null
+		if actor.name in ["方药师","小药童","阿豆","小砚","林小竹"]:
+			actor.shelter={"方药师":Vector2(136,.32),"小药童":Vector2(139.85,.31),"阿豆":Vector2(120.9,1.5),"小砚":Vector2(150,-43.6),"林小竹":Vector2(181.55,-2.7)}[actor.name]
 		actor.shadow = shadow
 		actor.sprite = sprite
 		actor.phase = 0.0
@@ -312,6 +328,10 @@ func _spawn():
 
 func update_people(delta):
 	for actor in actors:
+		var working=world_time.on_duty(actor) or actor.talk>clock
+		actor.sprite.visible=working
+		actor.shadow.visible=working
+		if not working: continue
 		var route = actor.route
 		var close = hero.here().distance_to(actor.point)<1.44 and actor.name!=""
 		var mode = 0
@@ -319,6 +339,21 @@ func update_people(delta):
 		if close or actor.talk>clock:
 			direction = hero.here()-actor.point
 			if actor.talk>clock: mode = 3
+		elif actor.shelter!=null and (world_time.air.z>.23 or world_time.air.w>.29) and hero.clear_line(actor.point,actor.shelter):
+			if actor.return_from_rain==null: actor.return_from_rain=actor.point
+			direction=actor.shelter-actor.point
+			if direction.length()>.02:
+				actor.point=actor.point.move_toward(actor.shelter,delta*1.75)
+				actor.phase+=delta*2.1
+				mode=1
+			else:
+				direction=Vector2.DOWN
+		elif actor.return_from_rain!=null:
+			direction=actor.return_from_rain-actor.point
+			actor.point=actor.point.move_toward(actor.return_from_rain,delta*1.45)
+			mode=1
+			actor.phase+=delta*1.8
+			if actor.point==actor.return_from_rain: actor.return_from_rain=null
 		elif actor.wait>0:
 			actor.wait-=delta
 		elif actor.speed>0:
@@ -384,16 +419,9 @@ func update_view(delta,snap=false):
 	if focus_effect:
 		focus_effect.set_shader_parameter("panorama",float(overview))
 		focus_effect.set_shader_parameter("urban",district)
-	town_env.fog_light_color=Color(1.0,.83,.62).lerp(Color(.72,.78,.84),district)
-	town_env.ambient_light_color=Color(.86,.79,.80).lerp(Color(.55,.66,.88),district)
-	town_env.ambient_light_energy=.54-.065*district
-	sunlight.light_energy=.62+.26*district
-	sunlight.rotation_degrees=Vector3(-46+10*district,-32-22*district,0)
-	sunlight.directional_shadow_max_distance=260 if overview else 48
+	world_time.illuminate(self,district,distance)
 	var blend = 1.0 if snap or was_overview!=overview else 1-exp(-8.0*delta)
 	was_overview = overview
-	town_env.fog_depth_begin = distance-21 if overview else 18.8+district*6
-	town_env.fog_depth_end = distance+106 if overview else 34+district*17
 	target = target.lerp(aim,blend)
 	camera.position = target+(Vector3.UP*sin(slope)-forward*cos(slope))*distance
 	camera.look_at(target)
@@ -419,6 +447,9 @@ func _process(delta):
 		press = null
 		return
 	clock+=delta
+	world_time.tick(delta)
+	autosave+=delta
+	if autosave>=30 and not checks: save_game()
 	town.step(delta,hero.position.x)
 	rotate_view(delta*1.32*(int(Input.is_key_pressed(KEY_R))-int(Input.is_key_pressed(KEY_Q))))
 	var input = Vector2(int(held(KEY_D,KEY_RIGHT))-int(held(KEY_A,KEY_LEFT)),int(held(KEY_S,KEY_DOWN))-int(held(KEY_W,KEY_UP)))
@@ -434,6 +465,7 @@ func _process(delta):
 		step_clock = clock+(0.19 if running else 0.31)
 	update_view(delta)
 	update_people(delta)
+	if world_time.preview>=0: return
 	if in_town:
 		for district in town.districts:
 			if district[1] not in profile.seen and hero.here().distance_to(Vector2(district[2],district[3]))<6.0:
@@ -497,7 +529,26 @@ func cycle(kind):
 	sound("paper")
 	save_game()
 
+func rest_place():
+	if world_time.preview>=0: return ""
+	if inside and hero.here().distance_to(Vector2(-4.97,-1.85))<=1.25: return "家中"
+	if hero.here().distance_to(Vector2(113,-2.3))<=1.23: return "长风驿"
+	return ""
+
+func rest(index):
+	if ui.mode!="rest" or not rest_place() or index<0 or index>2: return
+	var wake=world_time.rest_target(index)
+	ui.show_panel("")
+	world_time.restore(wake)
+	until=0.
+	for actor in actors: actor.talk=0.
+	update_people(0.)
+	update_view(0,true)
+	save_game()
+	notice("歇息过后　"+world_time.time_text())
+
 func nearby():
+	if world_time.preview>=0: return ""
 	var point = hero.here()
 	var stage = profile.stage
 	if stage<3:
@@ -505,11 +556,12 @@ func nearby():
 		if (stage==0 and inside and dist<=1.34 and point.x> -3.20) or (stage==1 and dist<=1.17 and point.y>=0.16 and point.y<=1.06 and point.x>=-3.49 and point.x<=-1.32) or (stage==2 and dist<=1.03):
 			return ACTIONS[stage]
 	if inside and not "chest" in profile.claimed and point.distance_to(Vector2(-4.06,-3.49))<1.88: return "打开木箱"
+	if rest_place(): return "休息 · "+rest_place()
 	var best = 1.47 if outside else 1.36
 	var choice = ""
 	for actor in actors:
 		var distance = point.distance_to(actor.point)
-		if actor.name and distance<=best and hero.clear_line(point,actor.point):
+		if actor.sprite.visible and actor.name and distance<=best and hero.clear_line(point,actor.point):
 			best = distance
 			choice = "对话 · "+actor.name
 	var well = point.distance_to(Vector2(13.62,0.28))
@@ -517,11 +569,17 @@ func nearby():
 	return choice
 
 func interact():
+	if world_time.preview>=0:
+		notice("按 F9 返回当前时刻再交互")
+		return
 	var choice = nearby()
 	if not choice:
 		notice("走近人物或物件，再按 E")
 		return
 	hero.route.clear()
+	if choice.begins_with("休息 · "):
+		ui.show_panel("rest")
+		return
 	match choice:
 		"喝粥":
 			hero.heading = Vector2.RIGHT
@@ -545,6 +603,7 @@ func interact():
 			for actor in actors:
 				if choice!="对话 · "+actor.name: continue
 				var words = actor.words[actor.sentence%actor.words.size()]
+				if actor.name=="方药师" and (world_time.air.z>.1 or world_time.air.w>.1): words="天色变了，药材收进堂里才好。"
 				actor.sentence+=1
 				actor.talk = clock+4.7
 				hero.face_towards(Vector3(actor.point.x,0,actor.point.y))
@@ -572,6 +631,7 @@ func interact():
 		save_game()
 
 func _notification(what):
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and ui and not checks: save_game()
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and ui:
 		press = null
 		hero.route.clear()
@@ -592,6 +652,10 @@ func _input(event):
 			ui.key(event.keycode)
 			return
 		match event.keycode:
+			KEY_F6,KEY_F7,KEY_F8,KEY_F9:
+				world_time.cycle(event.keycode)
+				update_view(0,true)
+				update_people(0)
 			KEY_B: ui.show_panel("bag")
 			KEY_M: ui.show_panel("atlas")
 			KEY_ESCAPE,KEY_P: ui.show_panel("pause")

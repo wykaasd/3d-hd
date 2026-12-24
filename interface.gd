@@ -105,9 +105,17 @@ func _draw():
 		draw_rect(Rect2(0,0,1280,720),Color("100d09af"))
 		if mode=="bag": draw_bag()
 		if mode=="atlas": draw_map()
+		if mode=="rest":
+			box(Rect2(410,164,460,392))
+			text_at(game.rest_place()+"　·　歇 脚",410,219,30,GOLD,460)
+			text_at(game.world_time.date_text()+"　"+game.world_time.time_text(),410,251,17,CREAM,460)
+			for index in 3:
+				button(Rect2(480,277+index*62,320,46),["1　小憩一个时辰","2　歇到傍晚   18:00","3　睡到明早   07:00"][index])
+			text_at("按数字键选择　　Esc 离开",410,513,17,GOLD,460)
 		if mode=="pause":
 			box(Rect2(410,176,460,365))
 			text_at("青 溪 初 晓",410,239,32,GOLD,460)
+			text_at("行走时预览　F6 时刻　F7 四季　F8 天气　F9 复原",300,579,18,GOLD,680)
 			for index in 4:
 				button(Rect2(480,265+index*59,320,45),["继续行走","重温清晨","恢复声音" if game.muted else "静音","退出游戏"][index])
 		button(Rect2(1180,44,66,35),"关闭")
@@ -127,7 +135,7 @@ func draw_hud():
 	text_at("序",39,57,19)
 	text_at("章",39,81,19)
 	var title = ("望 山 亭" if position_world.x>68 else "青 溪 外 道") if outside else "青 溪 村"
-	var area = "秋收路　·　辰时" if outside else "初秋　·　卯时"
+	var area = "秋收路" if outside else "溪畔人家"
 	if game.in_town:
 		title = "清 河 镇" if position_world.x>99 else "清 河 桥" if position_world.x>=89 else "西 郊"
 		var best_distance = INF
@@ -140,10 +148,11 @@ func draw_hud():
 	thumb = Rect2(1050,31,198,148.5) if game.in_town else Rect2(1050,31,198,119)
 	text_at(title,77,60,33)
 	text_at(area,79,88,16,GOLD)
+	draw_time()
 	draw_texture_rect(pic("qinghe" if game.in_town else "lane" if outside else "mini"),thumb,false,Color(.79,.78,.73))
 	draw_rect(thumb,GOLD,false,2)
 	for actor in game.actors:
-		if actor.get("town",false)!=game.in_town: continue
+		if not actor.sprite.visible or actor.get("town",false)!=game.in_town: continue
 		if not actor.name or bool(actor.get("outside",false))!=outside: continue
 		var spot = mini_point(actor.point)
 		if thumb.has_point(spot):
@@ -189,6 +198,22 @@ func draw_hud():
 		text_at(game.info,173,608,21,CREAM,934)
 	if game.clock<game.hide_at:
 		text_at(game.toast,300,124,21,GOLD,680)
+
+func draw_time():
+	var almanac=game.world_time
+	var center=Vector2(56,135)
+	draw_rect(Rect2(32,103,248,64),Color("140f17aa"))
+	draw_line(Vector2(32,103),Vector2(280,103),Color("d8bc8377"))
+	draw_arc(center,17,0,TAU,48,GOLD,1.2,true)
+	var angle=TAU*almanac.hour/24.+PI*.5
+	draw_circle(center+Vector2.from_angle(angle)*17,2.75,GOLD)
+	draw_circle(center,8,Color("ffcd69") if almanac.darkness<.5 else Color("bcdef7"))
+	if almanac.darkness>.5: draw_circle(center+Vector2(3,-2),6,Color("29243c"))
+	text_at(almanac.date_text(),84,127,16,GOLD)
+	text_at(almanac.MONTHS[almanac.month]+"  "+almanac.time_text()+"  "+almanac.WEATHER[almanac.weather],84,152,16,CREAM)
+	if almanac.preview>=0:
+		box(Rect2(327,18,626,38))
+		text_at("预览   F6 时刻    F7 季节    F8 天气    F9 返回",327,44,17,GOLD,626)
 
 func click(point):
 	if clean: return false
@@ -427,6 +452,9 @@ func draw_map():
 		text_at(detail.substr(19,19),origin.x+17,origin.y+89,16)
 
 func key(code):
+	if mode=="rest" and code in [KEY_1,KEY_2,KEY_3]:
+		game.rest(code-KEY_1)
+		return
 	if code==KEY_ESCAPE or (mode=="bag" and code==KEY_B) or (mode=="atlas" and code==KEY_M) or (mode=="pause" and code==KEY_P):
 		show_panel("")
 	elif mode=="bag":
@@ -479,10 +507,17 @@ func mouse(event):
 	grab = point
 	if mode=="bag":
 		bag_click(point)
+	elif mode=="rest":
+		for index in 3:
+			if Rect2(480,277+index*62,320,46).has_point(point):
+				game.rest(index)
+				return
 	elif mode=="pause":
 		for index in 4:
 			if Rect2(480,265+index*59,320,45).has_point(point):
-				if index==3: game.get_tree().quit()
+				if index==3:
+					game.save_game()
+					game.get_tree().quit()
 				if index==2: game.mute()
 				if index==1: game.reset()
 				if index<2: show_panel("")

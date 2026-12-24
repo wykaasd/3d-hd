@@ -1,8 +1,15 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform float night;
+uniform bool lit_windows;
+uniform bool lit_lamps;
+uniform float lighting_offset;
+uniform float snow;
+varying float up;
 varying vec3 spot;
 varying vec3 pigment;
 void vertex(){
+	up=abs((MODEL_MATRIX*vec4(NORMAL,0.)).y);
 	spot=VERTEX;
 	pigment=COLOR.rgb;
 }
@@ -20,8 +27,12 @@ void fragment(){
 	float wear=.84+dirt*.23+wood*(.12*fibre+.035*streak);
 	float tint=.82+.18*smoothstep(.0,1.3,spot.y);
 	ALBEDO=mix(base,vec3(dot(base,vec3(.31,.56,.13))),.13)*wear*tint;
-	float paper=smoothstep(.80,.91,base.r)*(1.-smoothstep(.73,.91,base.b));
-	EMISSION=paper*base*vec3(.21,.19,.12);
+	float paper=lit_windows?smoothstep(.72,.86,base.r)*smoothstep(.23,.42,base.g)*(1.-smoothstep(.64,.81,base.b)):0.;
+	float window=paper*smoothstep(.58,1.,spot.y);
+	float lamp=lit_lamps?smoothstep(.56,.78,base.r)*(1.-smoothstep(.15,.28,base.g))*smoothstep(.68,1.5,spot.y):0.;
+	float lanterns=smoothstep(lighting_offset,lighting_offset+.62,night);
+	EMISSION=paper*base*vec3(.19,.15,.08)+lanterns*(window*vec3(.9,.41,.085)+lamp*vec3(1.,.31,.038));
+		ALBEDO=mix(ALBEDO,vec3(.85,.91,1.),snow*smoothstep(.56,.92,up)*smoothstep(2.1,3.35,spot.y)*(.8+.2*dirt));
 	ROUGHNESS=.89;
 	SPECULAR=.18;
 }

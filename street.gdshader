@@ -1,5 +1,8 @@
 shader_type spatial;
 uniform sampler2D coverage : filter_linear_mipmap, repeat_disable;
+uniform float wet;
+uniform float snow;
+uniform float green;
 varying vec2 place;
 float rand_at(vec2 point){
 	vec3 mixval=fract(point.xyx*vec3(.1031,.1030,.0973));
@@ -36,6 +39,7 @@ void fragment(){
 	vec3 meadow=mix(vec3(.32,.366,.19),vec3(.54,.48,.25),.53+moss*.26)+grain;
 	float track=smoothstep(.13,.9,amount+moss*.09+(chips-.5)*.28);
 	meadow*=.55+.58*coarse+.32*chips;
+	meadow*=mix(vec3(1.),vec3(.66,1.15,.92),green);
 	stone=mix(meadow,stone,track);
 	stone*=.87+.13*smoothstep(.83,.98,amount);
 	vec2 offset=place-vec2(182.,2.);
@@ -54,7 +58,11 @@ void fragment(){
 	}
 	float patches=noise_at(place*.32+TIME*.009)*.45+noise_at(place*1.85+vec2(sin(TIME)*.075,0.))*.34+chips*.21;
 	stone*=mix(.74,.99,smoothstep(.21,.58,patches));
-	ALBEDO=stone;
-	ROUGHNESS=1.;
-	SPECULAR=.08;
+	float pool=wet*smoothstep(.49,.73,coarse*.68+chips*.2+patches*.12)*track;
+	stone*=1.-.29*wet;
+	stone=mix(stone,vec3(.36,.52,.63)+.19*chips,pool);
+	float cover=snow*clamp(.82+(coarse-.3)*1.4+chips*.19-.38*track,.12,1.);
+	ALBEDO=mix(stone,vec3(.79,.86,.95)+fleck*.05,cover);
+	ROUGHNESS=1.-.89*pool;
+	SPECULAR=.08+.74*pool;
 }

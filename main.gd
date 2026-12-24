@@ -4,6 +4,10 @@ var data = JSON.parse_string(FileAccess.get_file_as_string("res://journey.json")
 var hero = preload("res://hero.gd").new()
 @onready var land = $Landscape
 @onready var town = $Qinghe
+@onready var ridge = $Luoxia
+@export var ridge_demo := false
+var on_ridge := false
+var ridge_checks = OS.get_cmdline_user_args().has("--check-ridge")
 var in_town = false
 var pharmacy=preload("res://pharmacy.gd").new()
 var hospitality=preload("res://hospitality.gd").new()
@@ -47,7 +51,7 @@ var press = null
 var drag = false
 var drag_button = 0
 var was_overview = false
-var checks = OS.get_cmdline_user_args().has("--check")
+var checks = OS.get_cmdline_user_args().has("--check") or ridge_checks
 var verifier
 const OFFERS={
 	"Forge":[["wood","桃木剑",5],["sword","青钢剑",12]],
@@ -64,6 +68,7 @@ const VISITS = [["yard",-7.5,3.1,1.96],["mill",0.83,-1.68,2.12],["well",13.62,0.
 const DISCOVERY = {"vista":"落霞岭","granny":"古竹林","boy":"白鹭滩","elder":"松风坳","aunt":"清河镇","farmer":"黑石山","girl":"东田","yard":"晒谷场","mill":"水车","well":"石井","paddy":"东田","willow":"柳树下","bridge":"溪桥","wagon":"牛车","harvest":"秋收田","pavilion":"望山亭"}
 
 func _ready():
+	hero.ridge=ridge
 	profile.slots.resize(24)
 	if not checks and FileAccess.file_exists(SAVE):
 		restore(SAVE)
@@ -73,6 +78,7 @@ func _ready():
 	world_time.bind_land(self)
 	data.actors.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://townsfolk.json")))
 	data.maps.append(town.map_sheet())
+	data.maps.append(preload("res://luoxia/atlas.gd").map_sheet())
 	hero.blocks = data.blocks
 	add_child(hero)
 	camera.fov = 35
@@ -83,6 +89,10 @@ func _ready():
 		add_child(interior)
 		interior.place_staff(actors)
 	reset(false)
+	if ridge_demo or OS.get_cmdline_user_args().has("--ridge"):
+		hero.warp(Vector2(182,-74.7))
+		hero.heading=Vector2.UP
+		update_view(0,true)
 	var direct=""
 	for key in hospitality.SHOPS:
 		if OS.get_cmdline_user_args().has("--"+key.to_lower()):direct=key
@@ -111,7 +121,10 @@ func _ready():
 	music.stream = load("res://audio/village.wav")
 	music.volume_db = -8
 	music.finished.connect(music.play)
-	music.play()
+	if ridge_checks:
+		muted=true
+	else:
+		music.play()
 	var focus_layer := CanvasLayer.new()
 	focus_layer.layer = 2
 	add_child(focus_layer)
@@ -130,10 +143,12 @@ func _ready():
 	add_child(layer)
 	layer.add_child(ui)
 	if checks:
-		verifier = load("res://check.gd").new()
+		verifier = load("res://luoxia/check_ridge.gd" if ridge_checks else "res://check.gd").new()
 		verifier.run(self)
 
 func reset(replay=true):
+	ridge.looking=false
+	ridge.reveal=0.0
 	shop.hide()
 	shop=pharmacy
 	hero.set_interior(null)
@@ -178,7 +193,7 @@ func save_game():
 	profile.minutes=world_time.minutes
 	autosave=0.0
 	hero.dress(profile.gear)
-	var file = FileAccess.open("user://check.json" if checks else SAVE,FileAccess.WRITE)
+	var file = FileAccess.open("user://ridge_check.json" if ridge_checks else "user://check.json" if checks else SAVE,FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(profile))
 	else:
@@ -417,15 +432,14 @@ func update_view(delta,snap=false):
 	var depth = point.y
 	inside = abs(left+4)<2.82 and depth<0.72 and depth>=-3.85
 	outside = left>15.6
-	in_town = left>78.6
-	if not in_town or shop.visible: overview = false
-	town.visible = left>49 and not shop.visible
-	land.visible=not shop.visible
-	$Pavilion.visible=not shop.visible
-	sky.visible=not shop.visible
-	town_env.background_mode=Environment.BG_COLOR if shop.visible else Environment.BG_CANVAS
-	town_env.fog_enabled=not shop.visible
-	town_env.background_color=Color("191219") if shop.visible else Color(.58,.51,.39)
+	on_ridge = depth < -70.
+	in_town = left>78.6 and not on_ridge
+	if not in_town and not on_ridge: overview = false
+	if not on_ridge or overview: ridge.looking=false
+	var mountain = smoothstep(68.,83.,-depth)
+	ridge.reveal=move_toward(ridge.reveal,1. if ridge.looking else 0.,delta*.72)
+	var gaze=smoothstep(0.,1.,ridge.reveal)
+	town.visible = left>49
 	land.get_node("Roof").visible = not inside
 	land.get_node("Mill").rotation.z = -clock*0.35
 	meal.visible = profile.stage==0
@@ -433,7 +447,7 @@ func update_view(delta,snap=false):
 	var country = smoothstep(12,21,left)
 	yaw = camera_angle()
 	hero.orient(yaw)
-	hero.sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED if in_town else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hero.sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED if in_town or on_ridge else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var district = smoothstep(79,102,left)
 	var forward = Vector3(-sin(yaw),0,-cos(yaw))
 	var aim = Vector3(left+.5*(1-country),lerpf(1.07,1.72,country),depth)+forward*lerpf(1.86,.58,country)
@@ -447,33 +461,44 @@ func update_view(delta,snap=false):
 		aim = aim.lerp(hero.position+Vector3.UP*1.42+forward*1.55,district)
 		slope = lerpf(slope,.53,district)
 		distance += district*5.2/zoom
+	if mountain>0:
+		var courtyard = 1.-smoothstep(6.,14.,point.distance_to(ridge.LODGE))
+		slope=lerpf(slope,.447-.17*courtyard,mountain)
+		aim.y+=mountain*(.5+1.53*courtyard)
+		distance+=mountain*1.35/zoom
+		var yard=1.-smoothstep(7.4,14.,point.distance_to(Vector2(164,-154)))
+		distance=lerpf(distance,14.3/zoom,yard)
+		aim.y-=yard*.58
+		slope+=yard*.063
 	if overview:
-		aim = Vector3(182,2,4)
+		aim = Vector3(165,21,-139) if on_ridge else Vector3(182,2,4)
 		slope = .83
-		distance = (232+abs(sin(yaw))*23+abs(sin(2*yaw))*109)/zoom
-	if shop.visible:
-		inside=true
-		var anchor=shop.position+Vector3.UP*1.29
-		aim=anchor+(hero.position-shop.position)*(.18+.51*smoothstep(1.,1.52,zoom))
-		slope=.526
-		distance=(14.35+2.42*absf(sin(yaw)))/zoom
-		shop.look(self)
+		distance = (246+abs(sin(yaw*2))*33)/zoom if on_ridge else (232+abs(sin(yaw))*23+abs(sin(2*yaw))*109)/zoom
 	if focus_effect:
-		focus_effect.set_shader_parameter("panorama",float(overview))
-		focus_effect.set_shader_parameter("urban",district)
+		focus_effect.set_shader_parameter("panorama",maxf(float(overview),maxf(.33*mountain,gaze)))
+		focus_effect.set_shader_parameter("urban",district*(1.-.29*mountain))
 	world_time.illuminate(self,district,distance)
 	if shop.visible:
 		sunlight.light_energy=.24
 	var blend = 1.0 if snap or was_overview!=overview else 1-exp(-8.0*delta)
 	was_overview = overview
+	if on_ridge and not overview:
+		town_env.fog_depth_begin+=gaze*15
+		town_env.fog_depth_end+=mountain*8.+gaze*23
 	target = target.lerp(aim,blend)
 	camera.position = target+(Vector3.UP*sin(slope)-forward*cos(slope))*distance
-	camera.look_at(target)
+	if on_ridge and not overview:
+		camera.position.y+=ridge.camera_lift(hero.position+Vector3.UP*.78,camera.position)
+	if gaze>0: camera.position=camera.position.lerp(Vector3(166,40.4,-163),gaze)
+	camera.look_at(target.lerp(Vector3(139,46.7,-193),gaze))
+	ridge.step(camera.position,hero.position,overview,delta,world_time,ui!=null and ui.clean)
 	if town.visible: town.check_sight(camera.position,hero.position,overview)
 	reflected.render_target_update_mode = SubViewport.UPDATE_DISABLED if left>17 else SubViewport.UPDATE_ALWAYS
 	if left<=17:
 		mirror.position = Vector3(camera.position.x,-0.82-camera.position.y,camera.position.z)
 		mirror.look_at(Vector3(target.x,-0.82-target.y,target.z))
+	else:
+		ridge.reflection(reflected,mirror,camera.position,target,on_ridge and not overview and point.distance_to(Vector2(166,-99))<28.)
 	atmosphere()
 	sky.texture = preload("res://art/road.webp") if outside else preload("res://art/valley.webp")
 	sky.position = Vector2(-247+214*sin(orbit)-minf(left,80)*.64,0)
@@ -482,6 +507,7 @@ func camera_angle():
 	return orbit+.17*(1-smoothstep(12,21,hero.position.x))*(.22 if inside else 1.0)
 
 func rotate_view(angle):
+	if angle!=0: ridge.looking=false
 	orbit = wrapf(orbit+angle,-PI,PI)
 
 func _process(delta):
@@ -499,6 +525,7 @@ func _process(delta):
 	var input = Vector2(int(held(KEY_D,KEY_RIGHT))-int(held(KEY_A,KEY_LEFT)),int(held(KEY_S,KEY_DOWN))-int(held(KEY_W,KEY_UP)))
 	var running = Input.is_key_pressed(KEY_SHIFT)
 	if input!=Vector2.ZERO: overview=false
+	if input!=Vector2.ZERO or hero.route: ridge.looking=false
 	var remain = min(delta,0.13)
 	while remain>0:
 		var span = min(remain,0.016)
@@ -510,12 +537,13 @@ func _process(delta):
 	if hospitality.visible: hospitality.step(self,delta)
 	update_view(delta)
 	update_people(delta)
-	if world_time.preview>=0 or shop.visible: return
-	if in_town:
-		for district in town.districts:
+	if world_time.preview>=0: return
+	if in_town or on_ridge:
+		for district in (ridge.districts if on_ridge else town.districts):
 			if district[1] not in profile.seen and hero.here().distance_to(Vector2(district[2],district[3]))<6.0:
 				profile.seen.append(district[1])
 				if district[1]=="gate" and "aunt" not in profile.seen: profile.seen.append("aunt")
+				if on_ridge and "vista" not in profile.seen: profile.seen.append("vista")
 				save_game()
 				notice("走访 · "+district[0])
 	for visit in VISITS:
@@ -686,6 +714,7 @@ func nearby():
 		if hero.here().distance_to(hospitality.INN_DOOR)<1.23: return "进入长风驿"
 		if hero.here().distance_to(hospitality.TEA_DOOR)<1.23: return "进入春江茶肆"
 	var point = hero.here()
+	if on_ridge: return ridge.action(point)
 	var stage = profile.stage
 	if stage<3:
 		var dist = point.distance_to(TARGETS[stage])
@@ -716,15 +745,10 @@ func interact():
 	if choice.begins_with("休息 · "):
 		ui.show_panel("rest")
 		return
-	for key in hospitality.SHOPS:
-		var store= hospitality.SHOPS[key]
-		if choice=="进入"+store.name:
-			sound("tap")
-			switch_shop(true,key)
-			return
-		if choice==store.action:
-			ui.show_panel("trade")
-			return
+	if on_ridge:
+		overview=false
+		ridge.toggle_lookout(hero)
+		return
 	match choice:
 		"查看铁砧":
 			say("阿禾","砧边有几道浅印。林师傅说，头几锤得轻，手腕才稳得住。")
@@ -811,7 +835,8 @@ func interact():
 		save_game()
 
 func _notification(what):
-	if what==NOTIFICATION_WM_CLOSE_REQUEST and ui and not checks: save_game()
+	if checks: return
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and ui: save_game()
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and ui:
 		press = null
 		hero.route.clear()
@@ -843,11 +868,12 @@ func _input(event):
 			KEY_X: cycle("兵器")
 			KEY_H: ui.clean = not ui.clean
 			KEY_C:
+				ridge.looking=false
 				orbit = 0
 				zoom = 1
 				overview = false
 			KEY_V:
-				if in_town and not shop.visible:
+				if in_town or on_ridge:
 					overview = not overview
 					hero.route.clear()
 			KEY_E,KEY_ENTER,KEY_SPACE: interact()
@@ -867,9 +893,14 @@ func _input(event):
 					drag_button = event.button_index
 					drag = false
 				elif event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+					ridge.looking=false
 					zoom = clampf(zoom*(1.08 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1/1.08),0.81,1.52)
 			elif event.button_index==drag_button and press!=null:
 				if not drag and not overview and drag_button==MOUSE_BUTTON_LEFT:
+					if ridge.looking:
+						ridge.looking=false
+						press=null
+						return
 					var point = pick_ground(event.position)
 					if point!=null: hero.navigate(point)
 				press = null
@@ -883,12 +914,25 @@ func pick_ground(pixel):
 		return Vector2(floor_hit.x,floor_hit.z)
 	var low = 0.0
 	var high = origin.y/-direction.y+.1
+	# On a switchback a ray can meet several slopes. Bracket the nearest
+	# surface first, then refine it using exactly the same heights as walking.
+	if on_ridge or hero.position.z< -49:
+		var cursor = .18
+		while cursor<minf(high,85.):
+			var at = origin+direction*cursor
+			var spot=Vector2(at.x,at.z)
+			var y=ridge.surface(spot) if at.z< -70 else town.ground(spot)
+			if at.y<=y:
+				high=cursor
+				low=maxf(0.,cursor-.18)
+				break
+			cursor+=.18
 	for iteration in 18:
 		var distance = (low+high)*.5
 		var hit = origin+direction*distance
 		var point = Vector2(hit.x,hit.z)
 		var height = hero.floor_at(point)
-		if height<0: height = town.ground(point) if hit.x>=99 else 0.0
+		if height<0: height = ridge.surface(point) if hit.z< -70 else town.ground(point) if hit.x>=99 else 0.0
 		if hit.y>height: low=distance
 		else: high=distance
 	var final_hit = origin+direction*high

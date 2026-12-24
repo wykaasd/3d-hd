@@ -15,6 +15,10 @@ void vertex(){
 	float outflow=1.-smoothstep(3.,7.,abs(place.y-46.+sin(place.x*.13)));
 	float cut=max(river,outflow*smoothstep(267.,276.,place.x));
 	height=rise+16.*distant*ridges(place)*valley*(1.-cut);
+	// The northern valley has its own walkable terrain, tucked into these edges.
+	float north=smoothstep(73.,78.,-place.y)*(1.-smoothstep(209.,220.,-place.y));
+	float span=smoothstep(96.,105.,place.x)*(1.-smoothstep(243.,252.,place.x));
+	height=mix(height,-5.,north*span);
 	VERTEX.y+=height;
 }
 void fragment(){

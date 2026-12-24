@@ -1,0 +1,37 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://luoxia/preview.gd" id="1"]
+[ext_resource type="Script" path="res://luoxia.gd" id="2"]
+
+[node name="LuoxiaPreview" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Luoxia" type="Node3D" parent="."]
+script = ExtResource("2")
+
+[node name="Camera" type="Camera3D" parent="."]
+current = true
+fov = 35.0
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-48, -24, 0)
+light_color = Color(1, 0.89, 0.77, 1)
+light_energy = 0.81
+shadow_enabled = true
+shadow_bias = 0.05
+shadow_normal_bias = 1.0
+
+[node name="Fill" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-29, 124, 0)
+light_color = Color(0.75, 0.85, 1, 1)
+light_energy = 0.18
+
+[node name="Guide" type="CanvasLayer" parent="."]
+layer = 5
+
+[node name="Caption" type="Label" parent="Guide"]
+offset_left = 28.0
+offset_top = 646.0
+offset_right = 1252.0
+offset_bottom = 698.0
+vertical_alignment = 1

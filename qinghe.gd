@@ -301,6 +301,10 @@ func grow_trees():
 		var sprite=Sprite3D.new()
 		sprite.texture=load("res://art/"+["maple","camphor","willow","bamboo"][entry[2]]+".webp")
 		var height=random.randf_range(5.9,9.5)
+		# Keep the seeded sequence for the town, replacing only the north backdrop.
+		if point.y < -74 and point.x >= 100 and point.x <= 236:
+			sprite.free()
+			continue
 		sprite.pixel_size=height/sprite.texture.get_height()
 		sprite.billboard=BaseMaterial3D.BILLBOARD_FIXED_Y
 		sprite.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD

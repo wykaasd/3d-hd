@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" path="res://models/geometry.scn" id="2"]
 [ext_resource type="PackedScene" path="res://models/wangshan_pavilion.glb" id="3"]
 [ext_resource type="Script" path="res://qinghe.gd" id="5"]
+[ext_resource type="Script" path="res://luoxia.gd" id="6"]
 [node name="Qingxi" type="Node3D"]
 script = ExtResource("1")
 
@@ -15,3 +16,6 @@ scale = Vector3(0.835, 0.835, 0.835)
 
 [node name="Qinghe" type="Node3D" parent="."]
 script = ExtResource("5")
+
+[node name="Luoxia" type="Node3D" parent="."]
+script = ExtResource("6")

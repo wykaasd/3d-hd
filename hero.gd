@@ -9,6 +9,7 @@ const RUN_SPEED := 5.35
 var blocks = []
 var village_grid = AStarGrid2D.new()
 var town_grid = AStarGrid2D.new()
+var ridge
 var heading = Vector2.DOWN
 var view_angle = 0.0
 var route = []
@@ -95,6 +96,7 @@ func dress(gear):
 func floor_at(point):
 	var left = point.x
 	var depth = point.y
+	if depth < -70 and ridge: return ridge.elevation(point)
 	if left>78.6: return preload("res://qinghe.gd").elevation(point)
 	if left < -9.3 or depth < -6.6 or depth > 7.35: return -1
 	if left>11.3 and left<=15.6 and (depth < -2 or depth > 6.9): return -1
@@ -150,7 +152,8 @@ func plan_segment(start,target,urban):
 	var grid = town_grid if urban else village_grid
 	var spacing = .5 if urban else .2
 	if not grid.region.has_area():
-		grid.region = Rect2i(157,-140,376,284) if urban else Rect2i(-47,-33,470,71)
+		# One connected half-unit grid from the southern quay to Luoxia's summit.
+		grid.region = Rect2i(157,-410,376,554) if urban else Rect2i(-47,-33,470,71)
 		grid.cell_size = Vector2.ONE*spacing
 		grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 		grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE

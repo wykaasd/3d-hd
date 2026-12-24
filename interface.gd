@@ -30,7 +30,8 @@ const INK = Color("261b14")
 const GREEN = Color("294c43")
 const PANEL = Color("231910f5")
 const FILTER = ["全部","装备","药品","食物","材料","杂物"]
-const SHEETS = ["tiannan","kingdom","prefecture","county","village","lane","qinghe"]
+const SHEETS = ["tiannan","kingdom","prefecture","county","village","lane","qinghe","luoxia"]
+const RidgeAtlas = preload("res://luoxia/atlas.gd")
 
 func _ready():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -66,6 +67,12 @@ func _ready():
 
 func pic(id):
 	if not pictures.has(id):
+		if id=="luoxia_mini":
+			# Filter the fine terrain lines once before drawing at HUD size.
+			var small = pic("luoxia").get_image()
+			small.resize(198,198,Image.INTERPOLATE_LANCZOS)
+			pictures[id] = ImageTexture.create_from_image(small)
+			return pictures[id]
 		var ext = ".webp" if id in ["pack","food","tiannan","kingdom","prefecture","county","valley","road"] else ".png"
 		pictures[id] = load("res://art/"+id+ext)
 	return pictures[id]
@@ -123,6 +130,7 @@ func _draw():
 		draw_hud()
 
 func mini_point(point):
+	if game.on_ridge: return thumb.position+thumb.size*RidgeAtlas.map_point(point)/RidgeAtlas.SIZE
 	if game.in_town: return thumb.position+thumb.size*game.town.map_point(point)/Vector2(1200,900)
 	var factor = Vector2((90+(point.x-15.6)*25.5)/1800,(540+(point.y-3)*44)/1080) if game.outside else Vector2((216+point.x*19.45)/552,(156+point.y*19.45)/330)
 	return thumb.position+thumb.size*factor
@@ -136,23 +144,25 @@ func draw_hud():
 	text_at("章",39,81,19)
 	var title = ("望 山 亭" if position_world.x>68 else "青 溪 外 道") if outside else "青 溪 村"
 	var area = "秋收路" if outside else "溪畔人家"
-	if game.in_town:
-		title = "清 河 镇" if position_world.x>99 else "清 河 桥" if position_world.x>=89 else "西 郊"
+	if game.in_town or game.on_ridge:
+		title = "落 霞 岭" if game.on_ridge else "清 河 镇" if position_world.x>99 else "清 河 桥" if position_world.x>=89 else "西 郊"
+		var districts = game.ridge.districts if game.on_ridge else game.town.districts
 		var best_distance = INF
-		for place in game.town.districts:
+		for place in districts:
 			var distance = position_world.distance_squared_to(Vector2(place[2],place[3]))
 			if distance<best_distance:
 				best_distance = distance
 				area = place[0]
-		area += "　·　V 返回" if game.overview else "　·　V 全镇"
-	thumb = Rect2(1050,31,198,148.5) if game.in_town else Rect2(1050,31,198,119)
+		area += "　·　V 返回" if game.overview else "　·　V 全山" if game.on_ridge else "　·　V 全镇"
+	thumb = Rect2(1050,31,198,198 if game.on_ridge else 148.5 if game.in_town else 119)
 	text_at(title,77,60,33)
 	text_at(area,79,88,16,GOLD)
 	draw_time()
-	draw_texture_rect(pic("qinghe" if game.in_town else "lane" if outside else "mini"),thumb,false,Color(.79,.78,.73))
+	var mini = "luoxia_mini" if game.on_ridge else "qinghe" if game.in_town else "lane" if outside else "mini"
+	draw_texture_rect(pic(mini),thumb,false,Color(.79,.78,.73))
 	draw_rect(thumb,GOLD,false,2)
 	for actor in game.actors:
-		if not actor.sprite.visible or actor.get("town",false)!=game.in_town: continue
+		if game.on_ridge or not actor.sprite.visible or actor.get("town",false)!=game.in_town: continue
 		if not actor.name or bool(actor.get("outside",false))!=outside: continue
 		var spot = mini_point(actor.point)
 		if thumb.has_point(spot):
@@ -160,7 +170,9 @@ func draw_hud():
 			draw_circle(spot,2.3,CREAM)
 	var objective = game.TITLES[stage]
 	var mark = null
-	if outside:
+	if game.on_ridge:
+		objective = "自由游览落霞岭"
+	elif outside:
 		objective = "向东过桥 · 清河镇" if game.met else "与亭边少年交谈" if position_world.x>69 else "向东去望山亭"
 		mark = Vector2(78.5,3) if game.met else Vector2(73.32,1.51)
 		if game.in_town:
@@ -171,7 +183,7 @@ func draw_hud():
 		var center = mini_point(mark)
 		draw_circle(center,6,INK)
 		draw_colored_polygon(PackedVector2Array([center+Vector2.UP*6,center+Vector2.RIGHT*6,center+Vector2.DOWN*6,center+Vector2.LEFT*6]),Color("ffc23e"))
-		if not outside and not game.nearby():
+		if not outside and not game.on_ridge and not game.nearby():
 			var goal = [Vector3(-2.08,1.73,-2.58) if game.inside else Vector3(-4,1.47,0.64),Vector3(-2.32,1.47,0.39),Vector3(3.5,2.16,3)][stage]
 			var hint = game.camera.unproject_position(goal)+Vector2(0,sin(age*3)*4)
 			if Rect2(40,115,983,495).has_point(hint) and not game.camera.is_position_behind(goal):
@@ -191,6 +203,7 @@ func draw_hud():
 	var action = game.nearby()
 	if action:
 		var spot = game.camera.unproject_position(game.hero.position+Vector3.UP*2.13)
+		if game.ridge.looking: spot=Vector2(640,487)
 		prompt = Rect2(clamp(spot.x-107,20,1035),clamp(spot.y-30,110,458),214,38)
 		button(prompt,"E　"+action,true)
 	if game.clock<game.until:
@@ -239,7 +252,7 @@ func show_panel(next):
 		selected = game.profile.slots.find_custom(func(entry): return entry!=null)
 		turn = 0
 		scale_factor = 1
-	if mode=="atlas": page_to(3)
+	if mode=="atlas": page_to(4 if game.on_ridge else 3)
 
 func visible_slots():
 	if category==0: return range(24)
@@ -333,7 +346,7 @@ func bag_click(point):
 		if current() and category==0: dragging = slot
 
 func local_index():
-	return 6 if game.in_town else 5 if game.outside else 4
+	return 7 if game.on_ridge else 6 if game.in_town else 5 if game.outside else 4
 
 func sheet():
 	return game.data.maps[local_index() if level==4 else level]
@@ -341,9 +354,11 @@ func sheet():
 func pin():
 	var point = game.hero.here()
 	if level==4:
+		if game.on_ridge: return RidgeAtlas.map_point(point)
 		if game.in_town: return game.town.map_point(point)
 		if game.outside: return Vector2(90+(point.x-15.6)*25.5,540+(point.y-3)*44)
 		return Vector2(714+point.x*60,516+point.y*60)
+	if level==3 and game.on_ridge: return Vector2(562,62)
 	if level==3 and game.outside:
 		if game.in_town: return Vector2(350,231).lerp(Vector2(620,161),lerpf(.72,1,smoothstep(78.6,104,point.x)))
 		return Vector2(350,231).lerp(Vector2(620,161),(point.x-15.6)/63*0.72)
@@ -353,6 +368,7 @@ func pin():
 
 func knowledge(region):
 	if region.flag=="home": return 3
+	if level==3 and region.flag=="vista" and (game.on_ridge or "ridge_gate" in game.profile.seen): return 3
 	if level==4: return 3 if region.flag in game.profile.seen else 1
 	if level==0:
 		var distance = Vector2(region.center[0],region.center[1]).distance_to(Vector2(1165,727))
@@ -376,6 +392,7 @@ func constrain():
 func page_to(index,zoom=1.0):
 	level = index
 	board = Rect2(286,95,708,530) if level==4 and game.in_town else Rect2(40,95,1200,530)
+	if level==4 and game.on_ridge: board = Rect2(375,95,530,530)
 	magnify = zoom
 	pan = board.size*0.5-pin()*factor()
 	constrain()
@@ -393,17 +410,15 @@ func change(amount,center):
 		constrain()
 
 func hit(point):
+	if level==4 and game.on_ridge:
+		for i in sheet().regions.size():
+			if RidgeAtlas.row(i).has_point(point): return sheet().regions[i]
 	if not board.has_point(point): return null
 	for place in sheet().regions:
 		if Geometry2D.is_point_in_polygon((point-board.position-pan)/factor(),place.poly): return place
 	return null
 
-func draw_map():
-	box(Rect2(21,19,1238,682))
-	var image = pic(SHEETS[local_index() if level==4 else level])
-	var portion = Rect2(-pan/board.size*image.get_size()/magnify,image.get_size()/magnify)
-	draw_texture_rect_region(image,board,portion)
-	var focus = locked if locked else hover
+func draw_regions(focus):
 	for region in sheet().regions:
 		var rank = knowledge(region)
 		var center = screen(Vector2(region.center[0],region.center[1]))
@@ -418,14 +433,29 @@ func draw_map():
 					part.append(part[0])
 					draw_polyline(part,GOLD,3.4,true)
 		if level==0 or rank==0: continue
-		center.y-=36 if region.flag=="home" else 18
+		if level==3 and game.on_ridge and region.flag=="vista":
+			center.x+=74
+		else:
+			center.y-=36 if region.flag=="home" else 18
 		if board.grow(-46).has_point(center) and (level<4 or center.distance_to(screen(pin()))>85):
 			box(Rect2(center-Vector2(45,17),Vector2(90,34)),GREEN if region.flag=="home" else PANEL)
 			text_at(region.name,center.x-45,center.y+6,17,CREAM,90)
+
+func draw_map():
+	box(Rect2(21,19,1238,682))
+	var image = pic(SHEETS[local_index() if level==4 else level])
+	var portion = Rect2(-pan/board.size*image.get_size()/magnify,image.get_size()/magnify)
+	draw_texture_rect_region(image,board,portion)
+	var focus = locked if locked else hover
+	var ridge_page = level==4 and game.on_ridge
+	if ridge_page: RidgeAtlas.draw_guide(self,focus)
+	else: draw_regions(focus)
 	var feet = screen(pin())
 	if board.has_point(feet):
 		draw_arc(feet,15+sin(age*3)*3,0,TAU,36,Color("fff187"),3,true)
-		if level==4:
+		if ridge_page and board.encloses(Rect2(feet-Vector2(28,58),Vector2(56,64))):
+			draw_texture_rect(view.get_texture(),Rect2(feet-Vector2(28,58),Vector2(56,64)),false)
+		elif level==4 and not ridge_page:
 			draw_texture_rect(view.get_texture(),Rect2(feet-Vector2(56,116),Vector2(112,127)),false)
 		else:
 			draw_circle(feet,12,GREEN)
@@ -440,7 +470,7 @@ func draw_map():
 	button(Rect2(1008,643,52,40),"－")
 	text_at(str(roundi(magnify*100))+"%",1061,670,18,CREAM,96)
 	button(Rect2(1160,643,52,40),"＋")
-	if focus:
+	if focus and not ridge_page:
 		var rank = knowledge(focus)
 		var origin = hover_at+Vector2(20,12)
 		if origin.x>868: origin.x-=376
@@ -527,8 +557,25 @@ func mouse(event):
 		if Rect2(874,643,116,40).has_point(point): page_to(4,1.47)
 		if Rect2(1008,643,52,40).has_point(point): change(0.76,board.get_center())
 		if Rect2(1160,643,52,40).has_point(point): change(1.33,board.get_center())
+		if level==4 and game.on_ridge and not board.has_point(point):
+			if locked and Rect2(952,547,256,45).has_point(point):
+				var destination=locked.world
+				game.ridge.looking=false
+				game.overview=false
+				show_panel("")
+				game.hero.navigate(destination)
+				return
+			var site = hit(point)
+			if site:
+				var unlock = locked==site
+				pan = board.size*0.5-RidgeAtlas.map_point(site.world)*factor()
+				constrain()
+				locked = null if unlock else site
+			return
 		if board.has_point(point):
 			var place = hit(point)
 			locked = null if locked==place else place
 			hover_at = point
-			if event.double_click and place and level<4 and (place.flag=="home" or (game.in_town and level==3 and place.name=="清河镇")): page_to(level+1)
+			if event.double_click and place and level<4:
+				if place.flag=="home" or (level==3 and place.name==game.data.maps[local_index()].title):
+					page_to(level+1)

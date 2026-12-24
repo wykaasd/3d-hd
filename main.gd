@@ -5,6 +5,9 @@ var hero = preload("res://hero.gd").new()
 @onready var land = $Landscape
 @onready var town = $Qinghe
 var in_town = false
+var pharmacy=preload("res://pharmacy.gd").new()
+var hospitality=preload("res://hospitality.gd").new()
+var shop=pharmacy
 var overview = false
 var town_demo = OS.get_cmdline_user_args().has("--town")
 var checked_in = false
@@ -46,7 +49,13 @@ var drag_button = 0
 var was_overview = false
 var checks = OS.get_cmdline_user_args().has("--check")
 var verifier
-var profile = {"slots":[],"claimed":[],"stage":0,"seen":["home"],"gear":{"衣装":"","兵器":"","背饰":""}}
+const OFFERS={
+	"Forge":[["wood","桃木剑",5],["sword","青钢剑",12]],
+	"Silk":[["jade","碧云长袍",8],["ember","赤枫劲装",12]],
+	"Feast":[["food","带走清粥",2],["meal","堂食 · 山笋面",4]]
+}
+const TASKS={"Forge":"搬运木炭","Silk":"整理布匹","Feast":"帮厨洗碗"}
+var profile = {"coins":0,"slots":[],"claimed":[],"stage":0,"seen":["home"],"gear":{"衣装":"","兵器":"","背饰":""}}
 const SAVE = "user://qingxi_v1.json"
 const TARGETS = [Vector2(-2.08,-2.57),Vector2(-2.32,0.39),Vector2(3.5,3)]
 const ACTIONS = ["喝粥","取篓","远眺"]
@@ -70,8 +79,24 @@ func _ready():
 	camera.current = true
 	add_child(camera)
 	_spawn()
+	for interior in [pharmacy,hospitality]:
+		add_child(interior)
+		interior.place_staff(actors)
 	reset(false)
-	if OS.get_cmdline_user_args().has("--market"):
+	var direct=""
+	for key in hospitality.SHOPS:
+		if OS.get_cmdline_user_args().has("--"+key.to_lower()):direct=key
+	if direct:
+		hero.warp(hospitality.SHOPS[direct].door)
+		switch_shop(true,direct)
+	elif OS.get_cmdline_user_args().has("--pharmacy"):
+		hero.warp(shop.DOOR)
+		switch_shop(true)
+	elif OS.get_cmdline_user_args().has("--inn") or OS.get_cmdline_user_args().has("--tea"):
+		var tea=OS.get_cmdline_user_args().has("--tea")
+		hero.warp(hospitality.TEA_DOOR if tea else hospitality.INN_DOOR)
+		switch_shop(true,"Tea" if tea else "Inn")
+	elif OS.get_cmdline_user_args().has("--market"):
 		hero.warp(Vector2(122,4.35))
 		orbit = -.32
 		hero.heading = Vector2.RIGHT
@@ -109,6 +134,9 @@ func _ready():
 		verifier.run(self)
 
 func reset(replay=true):
+	shop.hide()
+	shop=pharmacy
+	hero.set_interior(null)
 	if replay:
 		world_time.restore(world_time.START)
 		profile.stage = 0
@@ -142,6 +170,7 @@ func restore(location):
 	var state = JSON.parse_string(FileAccess.get_file_as_string(location))
 	if state is Dictionary and state.get("slots",[]).size()==24 and state.get("gear") is Dictionary and state.has("seen") and state.has("claimed"):
 		profile = state
+		profile.coins=maxi(0,int(state.get("coins",0)))
 		world_time.restore(state.get("minutes",world_time.START))
 		profile.stage = clampi(int(state.stage),0,3)
 
@@ -328,7 +357,7 @@ func _spawn():
 
 func update_people(delta):
 	for actor in actors:
-		var working=world_time.on_duty(actor) or actor.talk>clock
+		var working=actor.name!="何玉麒" and not shop.visible and (world_time.on_duty(actor) or actor.talk>clock)
 		actor.sprite.visible=working
 		actor.shadow.visible=working
 		if not working: continue
@@ -389,8 +418,14 @@ func update_view(delta,snap=false):
 	inside = abs(left+4)<2.82 and depth<0.72 and depth>=-3.85
 	outside = left>15.6
 	in_town = left>78.6
-	if not in_town: overview = false
-	town.visible = left>49
+	if not in_town or shop.visible: overview = false
+	town.visible = left>49 and not shop.visible
+	land.visible=not shop.visible
+	$Pavilion.visible=not shop.visible
+	sky.visible=not shop.visible
+	town_env.background_mode=Environment.BG_COLOR if shop.visible else Environment.BG_CANVAS
+	town_env.fog_enabled=not shop.visible
+	town_env.background_color=Color("191219") if shop.visible else Color(.58,.51,.39)
 	land.get_node("Roof").visible = not inside
 	land.get_node("Mill").rotation.z = -clock*0.35
 	meal.visible = profile.stage==0
@@ -416,10 +451,19 @@ func update_view(delta,snap=false):
 		aim = Vector3(182,2,4)
 		slope = .83
 		distance = (232+abs(sin(yaw))*23+abs(sin(2*yaw))*109)/zoom
+	if shop.visible:
+		inside=true
+		var anchor=shop.position+Vector3.UP*1.29
+		aim=anchor+(hero.position-shop.position)*(.18+.51*smoothstep(1.,1.52,zoom))
+		slope=.526
+		distance=(14.35+2.42*absf(sin(yaw)))/zoom
+		shop.look(self)
 	if focus_effect:
 		focus_effect.set_shader_parameter("panorama",float(overview))
 		focus_effect.set_shader_parameter("urban",district)
 	world_time.illuminate(self,district,distance)
+	if shop.visible:
+		sunlight.light_energy=.24
 	var blend = 1.0 if snap or was_overview!=overview else 1-exp(-8.0*delta)
 	was_overview = overview
 	target = target.lerp(aim,blend)
@@ -463,9 +507,10 @@ func _process(delta):
 	if hero.current_action!="idle" and clock>step_clock:
 		sound("walk")
 		step_clock = clock+(0.19 if running else 0.31)
+	if hospitality.visible: hospitality.step(self,delta)
 	update_view(delta)
 	update_people(delta)
-	if world_time.preview>=0: return
+	if world_time.preview>=0 or shop.visible: return
 	if in_town:
 		for district in town.districts:
 			if district[1] not in profile.seen and hero.here().distance_to(Vector2(district[2],district[3]))<6.0:
@@ -491,6 +536,7 @@ func notice(message):
 	hide_at = clock+3
 
 func say(name_text,words):
+	hide_at=0
 	info = name_text+"　│　"+words
 	until = clock+4.6
 
@@ -516,6 +562,51 @@ func collect(source,items):
 	sound("paper")
 	return true
 
+func owned(id):
+	return profile.slots.any(func(entry):return entry!=null and entry.id==id)
+
+func trade(index):
+	var key=hospitality.room
+	if ui.mode!="trade" or not hospitality.visible or not key in OFFERS or nearby()!=hospitality.SHOPS[key].action:return
+	if index==2:
+		world_time.minutes+=60
+		world_time.refresh()
+		profile.coins+=12
+		ui.receipt="忙活了一个小时，工钱十二文。"
+		save_game()
+		update_view(0,true)
+		return
+	if index<0 or index>=OFFERS[key].size():return
+	var offer=OFFERS[key][index]
+	var id=offer[0]
+	var equipment=key!="Feast"
+	var have=equipment and owned(id)
+	var price=0 if have else offer[2]
+	if profile.coins<price:
+		ui.receipt="铜钱不够，可先在铺里帮工。"
+		return
+	if id=="meal":
+		world_time.minutes+=30
+		world_time.refresh()
+		update_view(0,true)
+		ui.receipt="一碗热面下肚，过了两刻钟。"
+	else:
+		var slot=profile.slots.find_custom(func(entry):return entry!=null and entry.id==id)
+		if slot<0:
+			slot=profile.slots.find(null)
+			if slot<0:
+				ui.receipt="行囊已满，未扣钱。"
+				return
+			profile.slots[slot]={"id":id,"count":1}
+		elif not equipment:
+			profile.slots[slot].count+=1
+		if equipment:
+			profile.gear[data.library[id][1]]=id
+			ui.receipt="已穿戴　"+offer[1]
+		else:ui.receipt="清粥已放入行囊。"
+	profile.coins-=price
+	save_game()
+
 func cycle(kind):
 	var choices = [""]
 	for entry in profile.slots:
@@ -532,7 +623,7 @@ func cycle(kind):
 func rest_place():
 	if world_time.preview>=0: return ""
 	if inside and hero.here().distance_to(Vector2(-4.97,-1.85))<=1.25: return "家中"
-	if hero.here().distance_to(Vector2(113,-2.3))<=1.23: return "长风驿"
+	if hospitality.visible and hospitality.action(hero.here())=="休息 · 长风驿": return "长风驿"
 	return ""
 
 func rest(index):
@@ -547,8 +638,53 @@ func rest(index):
 	save_game()
 	notice("歇息过后　"+world_time.time_text())
 
+func change_floor(up):
+	hospitality.select_room("Suite" if up else "Inn")
+	hero.set_interior(hospitality)
+	hero.warp(shop.CENTER+(Vector2(0,2.28) if up else Vector2(3.42,.53)))
+	hero.heading=Vector2.UP if up else Vector2.LEFT
+	orbit=0.
+	zoom=1.
+	until=0
+	update_view(0,true)
+
+func switch_shop(enter,key="Pharmacy"):
+	if enter:
+		shop=pharmacy if key=="Pharmacy" else hospitality
+		if shop==hospitality: hospitality.select_room(key)
+	hero.set_interior(shop if enter else null)
+	shop.visible=enter
+	overview=false
+	until=0
+	hide_at=0
+	if enter:
+		shop.entrance=hero.here()
+		shop.last_zoom=zoom
+		shop.last_angle=orbit
+		orbit=0.
+		zoom=1.
+		hero.warp(shop.CENTER+Vector2(0,2.3))
+		hero.heading=Vector2.UP
+	else:
+		zoom=shop.last_zoom
+		orbit=shop.last_angle
+		hero.warp(shop.entrance)
+		hero.heading={"Tea":Vector2.LEFT,"Silk":Vector2.UP}.get(hospitality.room,Vector2.DOWN) if shop==hospitality else Vector2.DOWN
+		shop=pharmacy
+	update_view(0,true)
+	update_people(0.)
+
 func nearby():
+	if shop.visible:
+		var choice=shop.action(hero.here())
+		return choice if world_time.preview<0 or choice.begins_with("出门 · ") or choice=="下楼 · 大堂" else ""
 	if world_time.preview>=0: return ""
+	if not overview:
+		for store in hospitality.SHOPS.values():
+			if hero.here().distance_to(store.door)<1.12:return "进入"+store.name
+		if pharmacy.at_door(hero.here()): return "进入回春堂"
+		if hero.here().distance_to(hospitality.INN_DOOR)<1.23: return "进入长风驿"
+		if hero.here().distance_to(hospitality.TEA_DOOR)<1.23: return "进入春江茶肆"
 	var point = hero.here()
 	var stage = profile.stage
 	if stage<3:
@@ -569,7 +705,7 @@ func nearby():
 	return choice
 
 func interact():
-	if world_time.preview>=0:
+	if world_time.preview>=0 and not nearby():
 		notice("按 F9 返回当前时刻再交互")
 		return
 	var choice = nearby()
@@ -580,7 +716,51 @@ func interact():
 	if choice.begins_with("休息 · "):
 		ui.show_panel("rest")
 		return
+	for key in hospitality.SHOPS:
+		var store= hospitality.SHOPS[key]
+		if choice=="进入"+store.name:
+			sound("tap")
+			switch_shop(true,key)
+			return
+		if choice==store.action:
+			ui.show_panel("trade")
+			return
 	match choice:
+		"查看铁砧":
+			say("阿禾","砧边有几道浅印。林师傅说，头几锤得轻，手腕才稳得住。")
+		"细看布料":
+			say("阿禾","布边织着几朵小云，翻过来，背面也看不出线头。")
+		"听食客闲谈":
+			say("食客","今早那队挑药的从北门过，走在最后的，肩上还多扛了一根扁担。")
+		"进入回春堂","进入长风驿","进入春江茶肆":
+			sound("tap")
+			switch_shop(true,{"进入回春堂":"Pharmacy","进入长风驿":"Inn","进入春江茶肆":"Tea"}[choice])
+		"出门 · 东市","出门 · 百铺街","出门 · 西市","出门 · 南街":
+			sound("tap")
+			switch_shop(false)
+		"上楼 · 客房","下楼 · 大堂":
+			sound("tap")
+			change_floor(choice=="上楼 · 客房")
+		"对话 · 何玉麒":
+			hero.face_towards(hospitality.waiter.sprite.global_position)
+			hospitality.speech=clock+4.7
+			say("何玉麒","小心，汤烫！要去落霞山？明早我给你留两个热馒头，赶路吃。")
+		"查看书案":
+			say("阿禾","上个住客在纸背画了座山。山腰那道石阶，怎么画到一半就断了？")
+		"品茶 · 余茶娘":
+			sound("bowl")
+			say("余茶娘","这碗春茶算我请的。你慢慢喝，瞧窗外，山头的雾快散了。")
+		"问诊 · 方药师":
+			hero.face_towards(shop.staff.global_position)
+			shop.speech=clock+4.7
+			say("方药师","阿禾，进来歇歇。柜上那杆小秤，一粒种子也称得出来。")
+		"翻阅药方":
+			sound("paper")
+			say("阿禾","纸角沾了几滴药汁，底下还能认出一行小字，写着青溪村。")
+		"辨认药材":
+			say("阿禾","左边是紫苏叶，右边是晒干的山楂。娘教过我。")
+		"查看药炉":
+			say("阿禾","盖子轻轻地响着，满屋都是苦里带甜的药香。")
 		"喝粥":
 			hero.heading = Vector2.RIGHT
 			sound("bowl")
@@ -667,7 +847,7 @@ func _input(event):
 				zoom = 1
 				overview = false
 			KEY_V:
-				if in_town:
+				if in_town and not shop.visible:
 					overview = not overview
 					hero.route.clear()
 			KEY_E,KEY_ENTER,KEY_SPACE: interact()
@@ -698,6 +878,9 @@ func pick_ground(pixel):
 	var origin = camera.project_ray_origin(pixel)
 	var direction = camera.project_ray_normal(pixel)
 	if direction.y>=-.01: return null
+	if shop.visible:
+		var floor_hit=origin+direction*((.048-origin.y)/direction.y)
+		return Vector2(floor_hit.x,floor_hit.z)
 	var low = 0.0
 	var high = origin.y/-direction.y+.1
 	for iteration in 18:

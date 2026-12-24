@@ -7,6 +7,7 @@ func verify(condition,message):
 	if not condition: failures+=1
 
 func shot(title):
+	if OS.get_cmdline_user_args().has("--seasons") and not title.begins_with("season_"): return
 	await game.get_tree().create_timer(0.4).timeout
 	await RenderingServer.frame_post_draw
 	var image = game.get_viewport().get_texture().get_image()
@@ -24,6 +25,8 @@ func travel(left,depth):
 
 func run(scene):
 	game = scene
+	verify(game.hero.sprite is AnimatedSprite3D and game.hero.sprite.sprite_frames.has_animation("run_front"),"original pixel hero")
+	verify(game.ui.model.scene_file_path=="res://models/avatar.scn","original inventory and atlas model")
 	verify(game.land.get_node("Village/Batch0").multimesh.get_instance_transform(0).basis.determinant()!=0,"mesh transforms")
 	await shot("start")
 	var start = game.hero.here()
@@ -232,5 +235,75 @@ func run(scene):
 	game.profile.stage = 0
 	game.restore("user://check.json")
 	verify(game.profile.stage==3 and game.profile.gear["兵器"]=="sword" and game.profile.seen.has("vista"),"save")
+	await check_seasons()
 	print("FINISHED failures=",failures)
 	game.get_tree().quit(failures)
+
+func check_seasons():
+	var calendar=game.world_time
+	var original=calendar.minutes
+	calendar.restore(359*1440+1439)
+	game.update_view(0,true)
+	var midnight_sun=game.sunlight.basis.z
+	calendar.tick(1.)
+	game.update_view(0,true)
+	verify(midnight_sun.dot(game.sunlight.basis.z)>.999,"continuous midnight lighting")
+	verify(calendar.year==1074 and calendar.month==0 and calendar.minute==0,"new year")
+	calendar.restore(original)
+	game.ui.show_panel("pause")
+	game._process(2.)
+	verify(calendar.minutes==original,"pause clock")
+	game.ui.show_panel("")
+	travel(-4.85,-1.56)
+	game.update_view(0,true)
+	game.interact()
+	verify(game.ui.mode=="rest","bed opens rest")
+	await shot("season_rest")
+	game.ui.key(KEY_1)
+	verify(abs(calendar.minutes-original-120.)<.001,"two hour nap")
+	travel(113,-2)
+	game.update_view(0,true)
+	game.interact()
+	verify(game.ui.mode=="rest","inn opens rest")
+	game.ui.key(KEY_3)
+	verify(calendar.minute==420,"next morning")
+	var saved=calendar.minutes
+	game.rest(2)
+	verify(calendar.minutes==saved,"no remote rest")
+	calendar.cycle(KEY_F6)
+	calendar.cycle(KEY_F7)
+	calendar.cycle(KEY_F8)
+	calendar.tick(90)
+	verify(game.nearby()=="","preview interaction guard")
+	game.save_game()
+	verify(calendar.minutes==saved and game.profile.minutes==saved,"preview never changes saved time")
+	calendar.cycle(KEY_F9)
+	game.restore("user://check.json")
+	verify(calendar.minutes==saved and calendar.preview<0 and calendar.manual<0,"load time")
+	game.hero.warp(Vector2(122,4.35))
+	game.orbit=-.32
+	game.hide_at=0
+	game.until=0
+	game.hero.heading=Vector2.RIGHT
+	for scene in [["morning",182,470,0],["dusk",182,1090,0],["night",182,1240,0],["rain",136,915,4],["snow",313,980,7],["spring",42,550,0],["summer",120,605,0]]:
+		game.ui.clean=scene[0]!="morning"
+		calendar.preview=scene[1]*1440+scene[2]
+		calendar.manual=scene[3]
+		calendar.refresh()
+		game.update_view(0,true)
+		game.update_people(0)
+		await shot("season_"+scene[0])
+		if scene[0]=="night":
+			var sleeping=game.actors.filter(func(actor):return actor.name=="方药师")[0]
+			verify(not sleeping.sprite.visible and not sleeping.shadow.visible and calendar.darkness>.98,"night shift")
+		if scene[0]=="rain": verify(calendar.wet>.9 and calendar.air.z>.9,"wet streets")
+		if scene[0]=="snow": verify(calendar.snow>.9 and calendar.winter>.9,"winter snow")
+	game.hero.warp(Vector2(46,3))
+	game.orbit=0
+	calendar.preview=130*1440+580
+	calendar.manual=0
+	calendar.refresh()
+	game.update_view(0,true)
+	await shot("season_fields")
+	calendar.cycle(KEY_F9)
+	game.ui.clean=false

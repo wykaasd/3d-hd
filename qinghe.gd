@@ -9,7 +9,12 @@ var assets = {}
 var obstacles = []
 var veil = ShaderMaterial.new()
 var boats = []
+var night=0.0
+var paints=[]
+var pavement=ShaderMaterial.new()
+var river_surface=ShaderMaterial.new()
 var lamps = []
+var litter
 var leaves = []
 var additions = []
 var last_center=Vector3.INF
@@ -112,6 +117,11 @@ func join_road(land):
 		var surface=ShaderMaterial.new()
 		surface.shader=preload("res://painted.gdshader")
 		node.mesh.surface_set_material(0,surface)
+		var kind=str(node.name)
+		surface.set_shader_parameter("lit_windows",kind.begins_with("House") or kind=="SevenStoreys")
+		surface.set_shader_parameter("lit_lamps",kind.begins_with("House") or kind.begins_with("Awning") or kind in ["Lamp","Festival","Bridge","Barge","WestGate"])
+		surface.set_shader_parameter("lighting_offset",posmod(hash(kind),31)*.01)
+		paints.append(surface)
 	prefabs.free()
 	build_ground()
 	build_streets()
@@ -122,14 +132,13 @@ func join_road(land):
 	dress_districts()
 
 func build_ground():
-	var pavement = ShaderMaterial.new()
 	pavement.shader = preload("res://street.gdshader")
 	pavement.set_shader_parameter("coverage",preload("res://art/ways.png"))
 	for plot in [[-74,41],[51,72]]:
 		var lane=terrain(Vector3(184.5,.19,(plot[0]+plot[1])*.5),Vector2(171,plot[1]-plot[0]),pavement)
 		lane.mesh.subdivide_width=185
 		lane.mesh.subdivide_depth=plot[1]-plot[0]
-	var water = ShaderMaterial.new()
+	var water = river_surface
 	water.shader = preload("res://river.gdshader")
 	terrain(Vector3(94,-.38,1),Vector2(10,460),water)
 	terrain(Vector3(276,-.38,46),Vector2(354,10),water)
@@ -330,6 +339,7 @@ func create_lights():
 				var light=piece("Lamp",spot,0,ground(spot))
 				light.scale=Vector3.ONE*.77
 				block(spot,Vector2(.43,.43))
+				hearth(spot,2.65)
 
 
 func furnish(kind,spot,turns=0):
@@ -380,7 +390,7 @@ func autumn():
 	for entry in layout.trees:
 		if entry[2]==0: spots.append(Vector2(entry[0],entry[1]))
 	spots.append_array([Vector2(116,1),Vector2(125,1),Vector2(133,-1),Vector2(178,4),Vector2(188,6),Vector2(178,25),Vector2(213,3)])
-	var litter=MultiMeshInstance3D.new()
+	litter=MultiMeshInstance3D.new()
 	litter.multimesh=MultiMesh.new()
 	var batch=litter.multimesh
 	batch.transform_format=MultiMesh.TRANSFORM_3D
@@ -456,7 +466,7 @@ func dress_districts():
 		if spot.x<99: continue
 		furnish("Garden",spot,0)
 		if entry[2]!=2: furnish("Garden",spot+Vector2(.68,.36),1)
-	for spot in [Vector2(112,0),Vector2(123,-1),Vector2(136,.3),Vector2(181,-2),Vector2(182,32),Vector2(181,61)]:
+	for spot in [Vector2(112,0),Vector2(123,-1),Vector2(136,.3),Vector2(181,-2),Vector2(182,32),Vector2(181,61),Vector2(174,9),Vector2(190,9),Vector2(174,-4),Vector2(190,-4)]:
 		hearth(spot,2.8)
 	for across in [173,191]:
 		for depth in [-15,-8,8,16,30,-41,-53]:
@@ -481,9 +491,10 @@ func check_sight(eye,feet,overview):
 		var drift=Vector3(sin(town_clock*1.81+leaf.get_index())*.64+phase*1.43,5.4*(1.-phase),cos(phase*8.+leaf.get_index())*.63)
 		leaf.position=origin+drift
 		leaf.rotation=Vector3(town_clock*2.45+leaf.get_index(),phase*TAU,phase*11.0)
+	for surface in paints: surface.set_shader_parameter("night",night)
 	for lantern in lamps:
 		lantern.visible=not overview and lantern.position.distance_squared_to(feet)<370
-		if lantern.visible: lantern.light_energy=1.73+.11*sin(town_clock*4.7+lantern.position.x)
+		if lantern.visible: lantern.light_energy=.61+night*(3.55+.38*sin(lantern.position.x*3.))+.11*sin(town_clock*4.7+lantern.position.x)
 	var focus=feet+Vector3.UP*.93
 	veil.set_shader_parameter("center",focus)
 	for row in obstacles:

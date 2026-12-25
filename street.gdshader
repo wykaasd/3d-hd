@@ -42,20 +42,6 @@ void fragment(){
 	meadow*=mix(vec3(1.),vec3(.66,1.15,.92),green);
 	stone=mix(meadow,stone,track);
 	stone*=.87+.13*smoothstep(.83,.98,amount);
-	vec2 offset=place-vec2(182.,2.);
-	float ring=length(offset);
-	if(ring<6.23){
-		stone*=.88;
-		if(abs(ring-6.12)<.059||abs(ring-5.72)<.031||abs(ring-1.16)<.047)stone=vec3(.87,.68,.36);
-		for(int step=0;step<5;step++){
-			float angle=float(step)*1.256637;
-			vec2 center=vec2(sin(angle),cos(angle))*4.3;
-			float disk=distance(offset,center);
-			if(abs(disk-.64)<.042)stone=vec3(.97,.78,.43);
-			if(disk<.52)stone=mix(vec3(.25,.46,.44),vec3(.89,.45,.2),.5+.5*sin(angle*2.));
-			if(abs(dot(offset,normalize(center))-1.32)<.032&&ring<4.34)stone=vec3(.79,.62,.32);
-		}
-	}
 	float patches=noise_at(place*.32+TIME*.009)*.45+noise_at(place*1.85+vec2(sin(TIME)*.075,0.))*.34+chips*.21;
 	stone*=mix(.74,.99,smoothstep(.21,.58,patches));
 	float pool=wet*smoothstep(.49,.73,coarse*.68+chips*.2+patches*.12)*track;

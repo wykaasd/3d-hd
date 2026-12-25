@@ -60,7 +60,10 @@ const OFFERS={
 }
 const TASKS={"Forge":"搬运木炭","Silk":"整理布匹","Feast":"帮厨洗碗"}
 var profile = {"coins":0,"slots":[],"claimed":[],"stage":0,"seen":["home"],"gear":{"衣装":"","兵器":"","背饰":""}}
-const SAVE = "user://qingxi_v1.json"
+const Journal=preload("res://dawn/journal.gd")
+var save_path=""
+var sensitivity=1.
+var arriving=false
 const TARGETS = [Vector2(-2.08,-2.57),Vector2(-2.32,0.39),Vector2(3.5,3)]
 const ACTIONS = ["喝粥","取篓","远眺"]
 const TITLES = ["回屋吃粥","背上药篓","走到溪桥中央","过桥向东 · 秋收路"]
@@ -70,8 +73,11 @@ const DISCOVERY = {"vista":"落霞岭","granny":"古竹林","boy":"白鹭滩","e
 func _ready():
 	hero.ridge=ridge
 	profile.slots.resize(24)
-	if not checks and FileAccess.file_exists(SAVE):
-		restore(SAVE)
+	save_path=Journal.FILES[Journal.slot(get_tree())]
+	if not checks:
+		sensitivity=Journal.preferences().get_value("menu","speed",100)*.01
+		muted=AudioServer.is_bus_mute(0)
+		if FileAccess.file_exists(save_path):restore(save_path)
 	_setup_environment()
 	_build_world()
 	town.join_road(land)
@@ -89,6 +95,14 @@ func _ready():
 		add_child(interior)
 		interior.place_staff(actors)
 	reset(false)
+	if not checks and get_tree().has_meta("dawn_slot"):
+		var loc=profile.get("location",[])
+		if loc.size()==2 and hero.floor_at(Vector2(loc[0],loc[1]))>=0:
+			hero.warp(Vector2(loc[0],loc[1]))
+			met=profile.get("met",false)
+			checked_in=profile.get("registered",false)
+			update_view(0,true)
+			update_people(0)
 	if ridge_demo or OS.get_cmdline_user_args().has("--ridge"):
 		hero.warp(Vector2(182,-74.7))
 		hero.heading=Vector2.UP
@@ -142,6 +156,12 @@ func _ready():
 	layer.layer = 10
 	add_child(layer)
 	layer.add_child(ui)
+	if not checks and get_tree().get_meta("dawn_new",false):
+		get_tree().set_meta("dawn_new",false)
+		if Journal.preferences().get_value("menu","cinema",true):
+			arriving=true
+			add_child(preload("res://dawn/arrival.gd").new())
+		save_game()
 	if checks:
 		verifier = load("res://luoxia/check_ridge.gd" if ridge_checks else "res://check.gd").new()
 		verifier.run(self)
@@ -193,11 +213,17 @@ func save_game():
 	profile.minutes=world_time.minutes
 	autosave=0.0
 	hero.dress(profile.gear)
-	var file = FileAccess.open("user://ridge_check.json" if ridge_checks else "user://check.json" if checks else SAVE,FileAccess.WRITE)
-	if file:
-		file.store_string(JSON.stringify(profile))
-	else:
+	var destination="user://ridge_check.json" if ridge_checks else "user://check.json" if checks else save_path
+	var spot=shop.entrance if shop.visible else hero.here()
+	profile.location=[spot.x,spot.y]
+	profile.met=met
+	profile.registered=checked_in
+	profile.saved_at=Time.get_unix_time_from_system()
+	profile.place="落霞岭" if on_ridge else "清河镇" if in_town else "秋收路" if outside else "青溪村"
+	if not Journal.write(destination,profile):
 		notice("存档写入失败")
+		return false
+	return true
 
 func sound(key):
 	if muted: return
@@ -524,7 +550,7 @@ func rotate_view(angle):
 	orbit = wrapf(orbit+angle,-PI,PI)
 
 func _process(delta):
-	if not ui: return
+	if not ui or arriving: return
 	ui.queue_redraw()
 	if ui.mode:
 		press = null
@@ -534,7 +560,7 @@ func _process(delta):
 	autosave+=delta
 	if autosave>=30 and not checks: save_game()
 	town.step(delta,hero.position.x)
-	rotate_view(delta*1.32*(int(Input.is_key_pressed(KEY_R))-int(Input.is_key_pressed(KEY_Q))))
+	rotate_view(delta*1.32*sensitivity*(int(Input.is_key_pressed(KEY_R))-int(Input.is_key_pressed(KEY_Q))))
 	var input = Vector2(int(held(KEY_D,KEY_RIGHT))-int(held(KEY_A,KEY_LEFT)),int(held(KEY_S,KEY_DOWN))-int(held(KEY_W,KEY_UP)))
 	var running = Input.is_key_pressed(KEY_SHIFT)
 	if input!=Vector2.ZERO: overview=false
@@ -867,7 +893,7 @@ func _notification(what):
 		music.stream_paused = ui.mode!=""
 
 func _input(event):
-	if not ui: return
+	if not ui or arriving: return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode==KEY_N:
 			mute()
@@ -906,7 +932,7 @@ func _input(event):
 			return
 		if event is InputEventMouseMotion and press!=null:
 			if event.position.distance_to(press)>5: drag = true
-			if drag: rotate_view(-event.relative.x/265.0)
+			if drag: rotate_view(-event.relative.x*sensitivity/265.0)
 		if event is InputEventMouseButton:
 			if event.pressed:
 				if event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:

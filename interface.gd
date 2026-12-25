@@ -126,11 +126,11 @@ func _draw():
 				button(Rect2(480,277+index*62,320,46),["1　小憩一个时辰","2　歇到傍晚   18:00","3　睡到明早   07:00"][index])
 			text_at("按数字键选择　　Esc 离开",410,513,17,GOLD,460)
 		if mode=="pause":
-			box(Rect2(410,176,460,365))
+			box(Rect2(410,176,460,392))
 			text_at("青 溪 初 晓",410,239,32,GOLD,460)
 			text_at("行走时预览　F6 时刻　F7 四季　F8 天气　F9 复原",300,579,18,GOLD,680)
-			for index in 4:
-				button(Rect2(480,265+index*59,320,45),["继续行走","重温清晨","恢复声音" if game.muted else "静音","退出游戏"][index])
+			for index in 5:
+				button(Rect2(480,265+index*59,320,45),["继续行走","重温清晨","恢复声音" if game.muted else "静音","退出游戏","保存并返回主菜单"][index])
 		button(Rect2(1180,44,66,35),"关闭")
 	elif not clean:
 		draw_hud()
@@ -606,8 +606,12 @@ func mouse(event):
 				game.rest(index)
 				return
 	elif mode=="pause":
-		for index in 4:
+		for index in 5:
 			if Rect2(480,265+index*59,320,45).has_point(point):
+				if index==4:
+					if game.save_game():get_tree().change_scene_to_file("res://dawn/title.tscn")
+					else:show_panel("")
+					return
 				if index==3:
 					game.save_game()
 					game.get_tree().quit()

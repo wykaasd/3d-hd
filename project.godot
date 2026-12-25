@@ -1,7 +1,7 @@
 config_version=5
 [application]
 config/name="青溪初晓 · 青溪村与秋收路"
-run/main_scene="res://main.tscn"
+run/main_scene="res://dawn/title.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 [display]
 window/size/viewport_width=1280

@@ -39,7 +39,7 @@ var staff=[]
 var waiter
 var stop=0
 var wait_time=1.65
-var speech=0.
+var tea_host
 var font=SystemFont.new()
 
 func _ready():
@@ -149,6 +149,7 @@ func place_staff(actors):
 		walls[role[0]+"Floor"].add_child(shadow)
 		var person={"room":role[0],"point":role[1],"heading":role[2],"height":actor.height,"sprite":sprite,"shadow":shadow}
 		staff.append(person)
+		if actor.name=="余茶娘": tea_host=sprite
 		if actor.name=="何玉麒":
 			waiter=person
 			var label=sign_text(sprite,actor.name,Vector3.UP*1.21,.0049)
@@ -167,7 +168,6 @@ func select_room(key):
 		waiter.heading=Vector2.DOWN
 		waiter.walking=false
 		stop=0
-		speech=0.
 		wait_time=1.65
 
 func floor_at(point):
@@ -210,11 +210,22 @@ func action(point):
 			if absf(local.x)<2.64 and local.y<.55:return "品茶 · 余茶娘"
 	return ""
 
+func diner(point):
+	var nearest=null
+	var distance=INF
+	for person in staff:
+		if person.room!="Feast" or person.point.y<0: continue
+		var gap=point.distance_to(CENTER+person.point)
+		if gap<distance:
+			distance=gap
+			nearest=person.sprite
+	return nearest
+
 func step(game,delta):
 	if room!="Inn":return
 	var toward=game.hero.here()-CENTER-waiter.point
 	waiter.walking=false
-	if toward.length()<1.36 or speech>game.clock:
+	if toward.length()<1.36 or game.dialogue.speaker==waiter.sprite:
 		if toward.length()>.02: waiter.heading=toward
 	elif wait_time>0:
 		wait_time-=delta
@@ -230,7 +241,7 @@ func step(game,delta):
 func look(game,delta,snap):
 	var angle=game.yaw
 	if room=="Inn":
-		waiter.label.visible=not game.ui or game.ui.clean or action(game.hero.here())!="对话 · 何玉麒"
+		waiter.label.visible=not game.dialogue.speaker and (not game.ui or game.ui.clean or action(game.hero.here())!="对话 · 何玉麒")
 	sight.cutaway(walls[room+"North"],cos(angle)>-.31,delta,snap)
 	sight.cutaway(walls[room+"South"],cos(angle)<.18,delta,snap)
 	sight.cutaway(walls[room+"West"],sin(angle)>-.33,delta,snap)
@@ -241,9 +252,11 @@ func look(game,delta,snap):
 		material.set_shader_parameter("night",game.world_time.darkness)
 	for person in staff:
 		if person.room!=room: continue
-		var facing=posmod(roundi((PI*.5-person.heading.angle()-angle)*2./PI),4)
+		var speaking=person.sprite==game.dialogue.speaker
+		var heading=game.hero.here()-CENTER-person.point if speaking else person.heading
+		var facing=posmod(roundi((PI*.5-heading.angle()-angle)*2./PI),4)
 		var mode=1 if person.get("walking",false) else 0
-		if person.sprite==waiter.sprite and game.clock<speech:mode=3
+		if speaking:mode=3
 		person.sprite.frame=(facing*4+mode)*8+int(game.clock*(10 if mode==1 else 4))%8
 		person.shadow.position=Vector3(person.point.x,.074,person.point.y)
 		person.sprite.position=person.shadow.position+Vector3.UP*(person.height*.46+(.49 if person.point.y< -2. else 0.))

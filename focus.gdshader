@@ -3,6 +3,7 @@ uniform float night;
 uniform float dusk;
 uniform float urban=0.;
 uniform float panorama = 0.0;
+uniform float dialogue = 0.0;
 uniform sampler2D frame_tex : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform float rain;
 uniform float flakes;
@@ -27,6 +28,8 @@ float fall(vec2 uv,float scale,float speed,bool snowing){
 void fragment(){
 	vec2 coord=SCREEN_UV;
 	float blur=1.65*smoothstep(.752,.91,coord.y)+1.12*(1.-smoothstep(.185,.39,coord.y));
+	float fringe=dialogue*smoothstep(.175,.47,length((coord-vec2(.5,.53))*vec2(1.32,1.)));
+	blur+=fringe*1.65;
 	vec3 scene=textureLod(frame_tex,coord,blur*(1.-panorama*.95)).rgb;
 	if(urban>.01){
 		vec3 flare=textureLod(frame_tex,coord,2.7).rgb;
@@ -53,5 +56,5 @@ void fragment(){
 		scene=mix(scene,vec3(.95,.98,1.),snow);
 	}
 	if(storm) scene+=vec3(.11,.14,.19)*exp(-mod(seconds,13.7)*9.);
-	COLOR=vec4(scene,1.);
+	COLOR=vec4(scene*(1.-fringe*.31),1.);
 }

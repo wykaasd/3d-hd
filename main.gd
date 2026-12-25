@@ -32,6 +32,7 @@ var ui
 var meal
 var pack
 var actors = []
+var dialogue = preload("res://conversation.gd").new()
 var clock = 0.0
 var orbit = 0.0
 var zoom = 1.0
@@ -196,9 +197,7 @@ func reset(replay=true):
 		actor.wait = start[2]
 		actor.index = 0
 		actor.return_from_rain=null
-		actor.sentence = 0
 		actor.heading = actor.initial_heading
-		actor.talk = 0
 	update_view(0,true)
 	update_people(0.0)
 
@@ -399,7 +398,8 @@ func _spawn():
 
 func update_people(delta):
 	for actor in actors:
-		var working=actor.name!="何玉麒" and not shop.visible and (world_time.on_duty(actor) or actor.talk>clock)
+		var speaking=actor.sprite==dialogue.speaker
+		var working=actor.name!="何玉麒" and not shop.visible and (world_time.on_duty(actor) or speaking)
 		actor.sprite.visible=working
 		actor.shadow.visible=working
 		if not working: continue
@@ -407,9 +407,9 @@ func update_people(delta):
 		var close = hero.here().distance_to(actor.point)<1.44 and actor.name!=""
 		var mode = 0
 		var direction = Vector2.ZERO
-		if close or actor.talk>clock:
+		if close or speaking:
 			direction = hero.here()-actor.point
-			if actor.talk>clock: mode = 3
+			if speaking: mode = 3
 		elif actor.shelter!=null and (world_time.air.z>.23 or world_time.air.w>.29) and hero.clear_line(actor.point,actor.shelter):
 			if actor.return_from_rain==null: actor.return_from_rain=actor.point
 			direction=actor.shelter-actor.point
@@ -478,7 +478,8 @@ func update_view(delta,snap=false):
 	meal.visible = profile.stage==0
 	pack.visible = profile.stage<2
 	var country = smoothstep(12,21,left)
-	yaw = camera_angle()
+	var framing=dialogue.step(delta,snap)
+	yaw = camera_angle()+dialogue.turn*framing
 	hero.orient(yaw)
 	hero.sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED if in_town or on_ridge else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var district = smoothstep(79,102,left)
@@ -514,7 +515,11 @@ func update_view(delta,snap=false):
 		slope=.526
 		distance=(14.35+2.42*absf(sin(yaw)))/zoom
 		shop.look(self,delta,snap)
+	if framing>0.:
+		aim=aim.lerp(dialogue.focus+Vector3.UP*.49,framing)
+		distance=lerpf(distance,8.6+maxf(0.,dialogue.spacing-1.5)*1.4,framing)
 	if focus_effect:
+		focus_effect.set_shader_parameter("dialogue",framing)
 		focus_effect.set_shader_parameter("panorama",maxf(float(overview),maxf(.33*mountain,gaze)))
 		focus_effect.set_shader_parameter("urban",district*(1.-.29*mountain))
 	world_time.illuminate(self,district,distance)
@@ -560,6 +565,10 @@ func _process(delta):
 		press = null
 		return
 	clock+=delta
+	if dialogue.speaker:
+		update_view(delta)
+		update_people(0.)
+		return
 	world_time.tick(delta)
 	autosave+=delta
 	if autosave>=30 and not checks: save_game()
@@ -610,6 +619,19 @@ func say(name_text,words):
 	hide_at=0
 	info = name_text+"　│　"+words
 	until = clock+4.6
+
+func converse(speaker,caption,lines):
+	overview=false
+	press=null
+	drag=false
+	hero.route.clear()
+	hero.face_towards(speaker.global_position)
+	hero.move(0.,Vector2.ZERO,false,yaw)
+	hide_at=0
+	until=0
+	info=caption+"　│　"+"".join(lines)
+	dialogue.begin(self,speaker,caption,lines)
+	ui.queue_redraw()
 
 func collect(source,items):
 	if source in profile.claimed: return true
@@ -703,7 +725,6 @@ func rest(index):
 	ui.show_panel("")
 	world_time.restore(wake)
 	until=0.
-	for actor in actors: actor.talk=0.
 	update_people(0.)
 	update_view(0,true)
 	save_game()
@@ -777,6 +798,10 @@ func nearby():
 	return choice
 
 func interact():
+	if dialogue.speaker:
+		dialogue.advance()
+		ui.queue_redraw()
+		return
 	if world_time.preview>=0 and not nearby():
 		notice("按 F9 返回当前时刻再交互")
 		return
@@ -807,7 +832,8 @@ func interact():
 		"细看布料":
 			say("阿禾","布边织着几朵小云，翻过来，背面也看不出线头。")
 		"听食客闲谈":
-			say("食客","今早那队挑药的从北门过，走在最后的，肩上还多扛了一根扁担。")
+			var guest= hospitality.diner(hero.here())
+			if guest: converse(guest,"食客",["今早那队挑药的从北门过，走在最后的，肩上还多扛了一根扁担。"])
 		"进入回春堂","进入长风驿","进入春江茶肆":
 			sound("tap")
 			switch_shop(true,{"进入回春堂":"Pharmacy","进入长风驿":"Inn","进入春江茶肆":"Tea"}[choice])
@@ -818,18 +844,14 @@ func interact():
 			sound("tap")
 			change_floor(choice=="上楼 · 客房")
 		"对话 · 何玉麒":
-			hero.face_towards(hospitality.waiter.sprite.global_position)
-			hospitality.speech=clock+4.7
-			say("何玉麒","小心，汤烫！要去落霞山？明早我给你留两个热馒头，赶路吃。")
+			converse(hospitality.waiter.sprite,"何玉麒",["小心，汤烫！要去落霞山？明早我给你留两个热馒头，赶路吃。"])
 		"查看书案":
 			say("阿禾","上个住客在纸背画了座山。山腰那道石阶，怎么画到一半就断了？")
 		"品茶 · 余茶娘":
 			sound("bowl")
-			say("余茶娘","这碗春茶算我请的。你慢慢喝，瞧窗外，山头的雾快散了。")
+			converse(hospitality.tea_host,"余茶娘",["这碗春茶算我请的。你慢慢喝，瞧窗外，山头的雾快散了。"])
 		"问诊 · 方药师":
-			hero.face_towards(shop.staff.global_position)
-			shop.speech=clock+4.7
-			say("方药师","阿禾，进来歇歇。柜上那杆小秤，一粒种子也称得出来。")
+			converse(shop.staff,"方药师",["阿禾，进来歇歇。柜上那杆小秤，一粒种子也称得出来。"])
 		"翻阅药方":
 			sound("paper")
 			say("阿禾","纸角沾了几滴药汁，底下还能认出一行小字，写着青溪村。")
@@ -858,11 +880,8 @@ func interact():
 		_:
 			for actor in actors:
 				if choice!="对话 · "+actor.name: continue
-				var words = actor.words[actor.sentence%actor.words.size()]
+				var words = ""
 				if actor.name=="方药师" and (world_time.air.z>.1 or world_time.air.w>.1): words="天色变了，药材收进堂里才好。"
-				actor.sentence+=1
-				actor.talk = clock+4.7
-				hero.face_towards(Vector3(actor.point.x,0,actor.point.y))
 				if actor.get("outside"):
 					if actor.name=="卫执事": checked_in=true
 					if actor.name=="陌生少年":
@@ -880,7 +899,7 @@ func interact():
 								if collect("farmer",["grain","grain","grain","herb"]): words="今年的新稻和这把青叶草，捎点回去。"
 							"aunt":
 								if collect("aunt",["food","scroll"]): words="给你留了碗粥。你娘的采药札记也一并带走。"
-				say(actor.name,words)
+				converse(actor.sprite,actor.name,[words] if words else actor.words)
 				break
 	if choice in ACTIONS:
 		profile.stage+=1
@@ -898,6 +917,10 @@ func _notification(what):
 
 func _input(event):
 	if not ui or arriving: return
+	if dialogue.speaker:
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode in [KEY_E,KEY_ENTER,KEY_SPACE]: interact()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode==KEY_N:
 			mute()

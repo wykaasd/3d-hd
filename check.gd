@@ -16,6 +16,12 @@ func shot(title):
 	var image = game.get_viewport().get_texture().get_image()
 	image.save_png("res://screenshots/"+title+".png")
 
+func finish_dialogue():
+	for press in 16:
+		if not game.dialogue.speaker: break
+		game.interact()
+	verify(not game.dialogue.speaker,"dialogue closed on final press")
+
 func travel(left,depth):
 	var end = Vector2(left,depth)
 	game.hero.navigate(end)
@@ -95,10 +101,31 @@ func run(scene):
 	travel(42.55,2.04)
 	game.interact()
 	verify(game.info.contains("沈婶"),"road npc")
+	var original_position=game.hero.here()
+	var original_orbit=game.orbit
+	var original_zoom=game.zoom
+	var input=InputEventKey.new()
+	input.keycode=KEY_E
+	input.pressed=true
+	input.echo=true
+	game._input(input)
+	verify(game.dialogue.speaker and game.dialogue.index==0,"ignore held E")
+	var wheel=InputEventMouseButton.new()
+	wheel.button_index=MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed=true
+	game._input(wheel)
+	game._process(5.)
+	verify(game.dialogue.speaker and game.hero.here()==original_position and game.hero.route.is_empty(),"pause movement and wait for E")
+	verify(game.zoom==original_zoom and game.orbit==original_orbit and game.dialogue.weight==1.,"camera locked")
+	input.echo=false
+	game._input(input)
+	verify(game.dialogue.index==1,"one E one sentence")
+	finish_dialogue()
 	travel(72.16,2.07)
 	game.interact()
 	verify(game.met,"traveler")
 	await shot("pavilion")
+	finish_dialogue()
 	game.ui.show_panel("atlas")
 	game.ui.key(KEY_HOME)
 	await shot("locate")
@@ -156,6 +183,7 @@ func run(scene):
 	travel(181.9,-1.6)
 	game.interact()
 	verify(game.checked_in,"tower attendant")
+	finish_dialogue()
 	game.ui.show_panel("atlas")
 	game.ui.key(KEY_HOME)
 	verify(game.ui.sheet().title=="清河镇","town atlas")
@@ -231,7 +259,9 @@ func run(scene):
 			if person.kind!=kind: continue
 			travel(person.point.x,person.point.y)
 			game.interact()
+			finish_dialogue()
 			game.interact()
+			finish_dialogue()
 			verify(game.profile.claimed.count(kind)==1,"reward "+kind)
 			break
 	game.cycle("衣装")
@@ -345,6 +375,7 @@ func check_pharmacy():
 	travel(136,-3.17)
 	game.interact()
 	verify(game.info.contains("小秤"),"pharmacist")
+	finish_dialogue()
 	game.until=0
 	game.orbit=-.42
 	game.zoom=1.19
@@ -404,6 +435,7 @@ func check_hospitality():
 	game.zoom=1.32
 	game.update_view(0,true)
 	await shot("stay_waiter")
+	finish_dialogue()
 	game.ui.clean=true
 	game.until=0
 	travel(116.42,-5.47)
@@ -442,6 +474,7 @@ func check_hospitality():
 	travel(197,26)
 	game.interact()
 	verify(game.info.contains("春茶"),"tea dialogue")
+	finish_dialogue()
 	travel(197,29.3)
 	game.interact()
 	verify(not rooms.visible and game.hero.here().distance_to(rooms.TEA_DOOR)<.09,"teahouse street return")

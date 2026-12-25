@@ -15,7 +15,6 @@ var paint=ShaderMaterial.new()
 var sun_disk
 var staff
 var staff_shadow
-var speech=0.
 var last_zoom=1.
 var last_angle=0.
 var entrance=DOOR
@@ -109,5 +108,7 @@ func look(game,delta,snap):
 	var darkness=game.world_time.darkness
 	paint.set_shader_parameter("night",darkness)
 	sun_disk.set_shader_parameter("night",darkness)
-	var facing=posmod(roundi(-angle*2./PI),4)
-	staff.frame=(facing*4+int(speech>game.clock)*3)*8+int(game.clock*4.)%8
+	var speaking=game.dialogue.speaker==staff
+	var heading=game.hero.here()-CENTER-Vector2(staff.position.x,staff.position.z) if speaking else Vector2.DOWN
+	var facing=posmod(roundi((PI*.5-heading.angle()-angle)*2./PI),4)
+	staff.frame=(facing*4+int(speaking)*3)*8+int(game.clock*4.)%8

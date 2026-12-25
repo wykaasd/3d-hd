@@ -177,6 +177,13 @@ func run(scene):
 		elif hidden: visible_again=true
 		if step==15: await shot("reverse")
 	verify(hidden and visible_again,"occlusion and restore")
+	var sight=preload("res://sight.gd").new()
+	var sample=game.town.obstacles[0][0]
+	var mid=sight.transition(sample,true,.125,false)
+	verify(is_equal_approx(mid,.5),"partial fade at 125 ms")
+	verify(is_equal_approx(sight.transition(sample,false,.06,false),mid),"hold short occlusion gaps")
+	verify(sight.transition(sample,true,.125,false)==1.,"reverse without flashing")
+	verify(sight.transition(sample,false,.49,false)==0. and sight.states.is_empty(),"restore after hold")
 	verify(game.camera.position.distance_to(initial)<.001 and facings.size()==8,"full orbit with 8 facings")
 	test_click.button_index=MOUSE_BUTTON_RIGHT
 	test_click.position=Vector2(600,300)

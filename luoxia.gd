@@ -8,7 +8,7 @@ var terrain = preload("res://luoxia/land.gd").new()
 var forest = preload("res://luoxia/forest.gd").new()
 var assets := {}
 var scenery := []
-var veil := ShaderMaterial.new()
+var sight=preload("res://sight.gd").new()
 var paint := ShaderMaterial.new()
 var lake_material: ShaderMaterial
 var clouds: Array[ShaderMaterial] = []
@@ -59,7 +59,6 @@ func _ready():
 	paint.shader=preload("res://painted.gdshader")
 	paint.set_shader_parameter("lit_windows",true)
 	paint.set_shader_parameter("lit_lamps",true)
-	veil.shader=preload("res://clear_view.gdshader")
 	var library=preload("res://models/luoxia.glb").instantiate()
 	for node in library.find_children("*","MeshInstance3D",true,false):
 		assets[str(node.name)]=node.mesh
@@ -223,20 +222,17 @@ func step(eye:Vector3, feet:Vector3, wide:bool, delta:float, calendar, clean:boo
 	paint.set_shader_parameter("night",calendar.darkness)
 	for material in pools:
 		material.set_shader_parameter("climate",climate)
-	veil.set_shader_parameter("center",feet+Vector3.UP)
 	for entry in scenery:
 		var node=entry[0]
-		var covered:bool=not wide and entry[1].intersects_segment(eye,feet+Vector3.UP)!=null
+		var covered:bool=not wide and entry[1].grow(.95).intersects_segment(eye,feet+Vector3.UP)!=null
 		if node.name=="MountainGate":
 			# A single bound encloses the empty opening and the projecting eaves.
 			# Preserve the plaque when approaching from outside the gate.
 			var doorway=node.global_position.z
 			if feet.z>=doorway+.4 and eye.z>doorway: covered=false
-			node.visible=not covered
 		if node.name.begins_with("MaplePavilion") and feet.distance_to(node.position)<1.35:
 			covered=false
-		node.material_override=veil if covered else null
-		for label in node.get_children(): label.visible=not covered
+		sight.building(node,entry[1],eye,feet+Vector3.UP,covered,delta,delta==0. or wide)
 	for light in lights:
 		light.visible=not wide and light.position.distance_squared_to(feet)<325.
 		if light.visible: light.light_energy=1.12+.09*sin(time*3.+light.position.x)

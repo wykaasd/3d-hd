@@ -1,5 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://sight.gdshaderinc"
+uniform float removal=0.;
 uniform float night;
 uniform bool forge=false;
 varying vec3 local;
@@ -19,6 +21,7 @@ float noise_at(vec3 spot){
 	return fract((seed.x+seed.y)*seed.z);
 }
 void fragment(){
+	if(!IN_SHADOW_PASS && removal>0. && sight_noise(FRAGCOORD.xy)<removal)discard;
 	vec3 base=pow(max(pigment,vec3(.001)),vec3(.76));
 	float grain=noise_at(floor(local*56.));
 	float fleck=noise_at(floor(local*vec3(6.,23.,26.)));

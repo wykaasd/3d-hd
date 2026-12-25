@@ -1,5 +1,9 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://sight.gdshaderinc"
+uniform vec3 sight_focus;
+uniform float sight_amount=0.;
+uniform float sight_near=0.;
 uniform float night;
 uniform bool lit_windows;
 uniform bool lit_lamps;
@@ -19,6 +23,10 @@ float grain(vec3 point){
 	return fract((seed.x+seed.y)*seed.z);
 }
 void fragment(){
+	if (!IN_SHADOW_PASS && sight_amount>0.) {
+		float mask=sight_mask(VERTEX,(VIEW_MATRIX*vec4(sight_focus,1.)).xyz);
+		if (sight_noise(FRAGCOORD.xy)<max(mask,sight_near)*sight_amount) discard;
+	}
 	vec3 base=pigment;
 	float dirt=grain(floor(spot*31.));
 	float fibre=grain(floor(spot*vec3(24.,3.,22.)));

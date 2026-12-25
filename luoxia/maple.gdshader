@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, unshaded, world_vertex_coords;
+#include "res://sight.gdshaderinc"
 
 uniform sampler2D crown : source_color, filter_linear_mipmap, repeat_disable;
 uniform int species;
@@ -9,7 +10,6 @@ uniform vec3 focus;
 uniform bool overview;
 uniform bool moving;
 uniform float wind_time;
-varying float cover;
 varying float ripeness;
 varying float brightness;
 
@@ -39,33 +39,15 @@ void vertex() {
 	ripeness = seed.x + width*.072 + (.53-UV.y)*.096;
 	brightness = (.86+.19*seed.z)*(.84+.18*branch);
 
-	// The tree is a vertical plane. Find the height of the sightline where
-	// it crosses that plane, then soften the entire silhouette as we orbit.
-	cover = 1.;
-	if (!overview && !IN_SHADOW_PASS) {
-		vec2 ray = focus.xz-eye.xz;
-		float t = dot(root.xz-eye.xz,ray)/max(.01,dot(ray,ray));
-		if (t < 1.) {
-			float y = mix(eye.y,focus.y,t)-root.y;
-			float x = length(root.xz-eye.xz-t*ray);
-			float gap = max(x-w*.46, max(-y,y-h*.94));
-			cover = smoothstep(.93,1.14,gap)*smoothstep(.60,.619,t);
-			cover = mix(cover,1.,smoothstep(.982,1.,t));
-			// Only dither during a moving transition. A stationary camera
-			// should never leave the player behind a speckled silhouette.
-			if (!moving) cover = step(.67,cover);
-		}
-	}
-	// Skip hidden crowns before rasterization. Shadow visibility is unaffected.
-	if (cover <= .12 || (!overview && distance(eye,root)>69.)) VERTEX = root;
+	if (!overview && distance(eye,root)>69.) VERTEX = root;
 }
 
 void fragment() {
 	vec4 texel = texture(crown,UV);
 	if (texel.a < .43) discard;
-	if (cover < 1.) {
-		float noise = fract(52.982*fract(dot(FRAGCOORD.xy, vec2(.06711056,.00583715))));
-		if (noise >= cover) discard;
+	if (!overview && !IN_SHADOW_PASS) {
+		float mask=sight_mask(VERTEX,(VIEW_MATRIX*vec4(focus,1.)).xyz);
+		if(sight_noise(FRAGCOORD.xy)<mask) discard;
 	}
 	vec3 rgb = texel.rgb;
 	if (!OUTPUT_IS_SRGB) rgb = pow(rgb,vec3(1./2.2));

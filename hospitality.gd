@@ -34,6 +34,7 @@ var forged=ShaderMaterial.new()
 var paint=ShaderMaterial.new()
 var disk=ShaderMaterial.new()
 var walls={}
+var sight=preload("res://sight.gd").new()
 var staff=[]
 var waiter
 var stop=0
@@ -226,15 +227,15 @@ func step(game,delta):
 			stop=(stop+1)%STOPS.size()
 			wait_time=1.42 if stop in [0,3] else .15
 
-func look(game):
+func look(game,delta,snap):
 	var angle=game.yaw
 	if room=="Inn":
 		waiter.label.visible=not game.ui or game.ui.clean or action(game.hero.here())!="对话 · 何玉麒"
-	walls[room+"North"].visible=cos(angle)>-.31
-	walls[room+"South"].visible=cos(angle)<.18
-	walls[room+"West"].visible=sin(angle)>-.33
-	walls[room+"East"].visible=sin(angle)<.33
-	if room=="Inn":walls.InnStairs.visible=sin(angle)<.67 or game.hero.here().x-CENTER.x>2.8
+	sight.cutaway(walls[room+"North"],cos(angle)>-.31,delta,snap)
+	sight.cutaway(walls[room+"South"],cos(angle)<.18,delta,snap)
+	sight.cutaway(walls[room+"West"],sin(angle)>-.33,delta,snap)
+	sight.cutaway(walls[room+"East"],sin(angle)<.33,delta,snap)
+	if room=="Inn":sight.cutaway(walls.InnStairs,sin(angle)<.67 or game.hero.here().x-CENTER.x>2.8,delta,snap)
 	if room=="Forge":furnace.light_energy=4.27+.32*sin(13.*game.clock)+.28*sin(9.*game.clock)
 	for material in [paint,disk,forged]:
 		material.set_shader_parameter("night",game.world_time.darkness)

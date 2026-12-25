@@ -1,5 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled,unshaded;
+#include "res://sight.gdshaderinc"
+uniform vec3 sight_focus;
+uniform bool sight_enabled=false;
 uniform sampler2D leaves:source_color,filter_linear_mipmap;
 uniform vec4 climate;
 uniform bool face_camera;
@@ -14,6 +17,10 @@ void vertex(){
 void fragment(){
 	vec4 leaf=texture(leaves,UV);
 	if(leaf.a<.49)discard;
+	if(sight_enabled && !IN_SHADOW_PASS){
+		float mask=sight_mask(VERTEX,(VIEW_MATRIX*vec4(sight_focus,1.)).xyz);
+		if(sight_noise(FRAGCOORD.xy)<mask) discard;
+	}
 	float value=dot(leaf.rgb,vec3(.32,.54,.14));
 	float crown=1.-smoothstep(.58,.93,UV.y);
 	vec3 tint=leaf.rgb;

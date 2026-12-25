@@ -38,6 +38,7 @@ var zoom = 1.0
 var target = Vector3.ZERO
 var yaw = 0.0
 var inside = false
+var roof_sight=preload("res://sight.gd").new()
 var outside = false
 var muted = false
 var met = false
@@ -472,7 +473,7 @@ func update_view(delta,snap=false):
 	town_env.background_mode=Environment.BG_COLOR if shop.visible else Environment.BG_CANVAS
 	town_env.fog_enabled=not shop.visible
 	town_env.background_color=Color("191219") if shop.visible else Color(.58,.51,.39)
-	land.get_node("Roof").visible = not inside
+	roof_sight.cutaway(land.get_node("Roof"),not inside,delta,snap)
 	land.get_node("Mill").rotation.z = -clock*0.35
 	meal.visible = profile.stage==0
 	pack.visible = profile.stage<2
@@ -512,7 +513,7 @@ func update_view(delta,snap=false):
 		aim=anchor+(hero.position-shop.position)*(.18+.51*smoothstep(1.,1.52,zoom))
 		slope=.526
 		distance=(14.35+2.42*absf(sin(yaw)))/zoom
-		shop.look(self)
+		shop.look(self,delta,snap)
 	if focus_effect:
 		focus_effect.set_shader_parameter("panorama",maxf(float(overview),maxf(.33*mountain,gaze)))
 		focus_effect.set_shader_parameter("urban",district*(1.-.29*mountain))
@@ -531,7 +532,10 @@ func update_view(delta,snap=false):
 	if gaze>0: camera.position=camera.position.lerp(Vector3(166,40.4,-163),gaze)
 	camera.look_at(target.lerp(Vector3(139,46.7,-193),gaze))
 	ridge.step(camera.position,hero.position,overview,delta,world_time,ui!=null and ui.clean)
-	if town.visible: town.check_sight(camera.position,hero.position,overview)
+	for canopy in world_time.canopies:
+		canopy.set_shader_parameter("sight_focus",hero.position+Vector3.UP*.93)
+		canopy.set_shader_parameter("sight_enabled",not overview and not shop.visible)
+	if town.visible:town.check_sight(camera.position,hero.position,overview,delta,snap or overview)
 	reflected.render_target_update_mode = SubViewport.UPDATE_DISABLED if left>17 else SubViewport.UPDATE_ALWAYS
 	if left<=17:
 		mirror.position = Vector3(camera.position.x,-0.82-camera.position.y,camera.position.z)

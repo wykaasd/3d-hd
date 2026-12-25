@@ -10,6 +10,7 @@ const BLOCKS=[
 	Rect2(4.88,-3.7,.99,3.51),Rect2(-1.,-3.71,2.,1.45)
 ]
 var walls={}
+var sight=preload("res://sight.gd").new()
 var paint=ShaderMaterial.new()
 var sun_disk
 var staff
@@ -98,13 +99,13 @@ func action(point):
 	if offset.distance_to(Vector2(3.82,-.04))<1.44:return "辨认药材"
 	return ""
 
-func look(game):
+func look(game,delta,snap):
 	var angle=game.yaw
-	walls.North.visible=cos(angle)>-.31
-	walls.South.visible=cos(angle)<.18
-	walls.West.visible=sin(angle)>-.33
-	walls.East.visible=sin(angle)<.33
-	walls.Front.visible=cos(angle)<.85 or game.hero.here().y< -1.5
+	sight.cutaway(walls.North,cos(angle)>-.31,delta,snap)
+	sight.cutaway(walls.South,cos(angle)<.18,delta,snap)
+	sight.cutaway(walls.West,sin(angle)>-.33,delta,snap)
+	sight.cutaway(walls.East,sin(angle)<.33,delta,snap)
+	sight.cutaway(walls.Front,cos(angle)<.85 or game.hero.here().y< -1.5,delta,snap)
 	var darkness=game.world_time.darkness
 	paint.set_shader_parameter("night",darkness)
 	sun_disk.set_shader_parameter("night",darkness)

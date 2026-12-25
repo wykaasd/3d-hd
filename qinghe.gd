@@ -7,7 +7,7 @@ static var blocked = {}
 var districts = layout.districts
 var assets = {}
 var obstacles = []
-var veil = ShaderMaterial.new()
+var sight=preload("res://sight.gd").new()
 var boats = []
 var night=0.0
 var paints=[]
@@ -110,7 +110,6 @@ func join_road(land):
 			batch.hide()
 	typeface.font_names = PackedStringArray(["KaiTi","STKaiti","Microsoft YaHei"])
 	blocked.clear()
-	veil.shader = preload("res://clear_view.gdshader")
 	var prefabs = preload("res://models/quarters.glb").instantiate()
 	for node in prefabs.find_children("*","MeshInstance3D",true,false):
 		assets[str(node.name)] = node.mesh
@@ -312,9 +311,7 @@ func grow_trees():
 		var base=ground(point) if point.x>=99 and point.x<=266 and abs(point.y)<=72 else ground(point)-.94
 		sprite.position=Vector3(point.x,base+height*.49,point.y)
 		add_child(sprite)
-		var extent=Vector3(height*.37,height*.52,height*.37)
 		if point.x<81: continue
-		obstacles.append([sprite,AABB(sprite.position-extent,extent*2)])
 		if point.x>99 and point.x<267 and abs(point.y)<72: block(point,Vector2(.42,.42))
 
 func create_lights():
@@ -484,7 +481,7 @@ func dress_districts():
 		add_child(light)
 		lamps.append(light)
 
-func check_sight(eye,feet,overview):
+func check_sight(eye,feet,overview,delta,snap):
 	if wide_view!=overview or last_center.distance_squared_to(feet)>4:
 		last_center=feet
 		wide_view=overview
@@ -500,25 +497,14 @@ func check_sight(eye,feet,overview):
 		lantern.visible=not overview and lantern.position.distance_squared_to(feet)<370
 		if lantern.visible: lantern.light_energy=.61+night*(3.55+.38*sin(lantern.position.x*3.))+.11*sin(town_clock*4.7+lantern.position.x)
 	var focus=feet+Vector3.UP*.93
-	veil.set_shader_parameter("center",focus)
 	for row in obstacles:
 		var node=row[0]
 		var bounds=row[1]
-		var covered=not overview and bounds.intersects_segment(eye,focus)!=null
-		if node is Sprite3D:
-			node.visible=not covered
-			continue
+		var covered=not overview and bounds.grow(.95).intersects_segment(eye,focus)!=null
 		if covered and node.name.begins_with("WestGate"):
 			var local= node.to_local(focus)
 			if abs(local.x)<1.5 and abs(local.z)<2.4: covered=false
-		if covered==(node.material_override!=null): continue
-		if covered:
-			node.material_override=veil
-			if node==obstacles[0][0] or node.name.begins_with("House"): node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-		else:
-			node.material_override=null
-			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		for label in node.get_children(): label.visible=not covered
+		sight.building(node,bounds,eye,focus,covered,delta,snap)
 
 func step(delta,left):
 	visible=left>49

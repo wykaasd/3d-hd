@@ -33,6 +33,8 @@ var meal
 var pack
 var actors = []
 var dialogue = preload("res://conversation.gd").new()
+var bridge_scene
+var bridge_preview=OS.get_cmdline_user_args().has("--bridge-preview")
 var clock = 0.0
 var orbit = 0.0
 var zoom = 1.0
@@ -67,7 +69,7 @@ var save_path=""
 var sensitivity=1.
 var arriving=false
 const TARGETS = [Vector2(-2.08,-2.57),Vector2(-2.32,0.39),Vector2(3.5,3)]
-const ACTIONS = ["喝粥","取篓","远眺"]
+const ACTIONS = ["喝粥","取篓"]
 const TITLES = ["回屋吃粥","背上药篓","走到溪桥中央","过桥向东 · 秋收路"]
 const VISITS = [["yard",-7.5,3.1,1.96],["mill",0.83,-1.68,2.12],["well",13.62,0.28,1.85],["bridge",3.5,3,2.2],["willow",8.44,-2.52,2.06],["paddy",10.69,5.74,2.56],["wagon",28.5,2.9,4.2],["harvest",46,3,5.5],["pavilion",73,2.4,4.2]]
 const DISCOVERY = {"vista":"落霞岭","granny":"古竹林","boy":"白鹭滩","elder":"松风坳","aunt":"清河镇","farmer":"黑石山","girl":"东田","yard":"晒谷场","mill":"水车","well":"石井","paddy":"东田","willow":"柳树下","bridge":"溪桥","wagon":"牛车","harvest":"秋收田","pavilion":"望山亭"}
@@ -79,7 +81,7 @@ func _ready():
 	if not checks:
 		sensitivity=Journal.preferences().get_value("menu","speed",100)*.01
 		muted=AudioServer.is_bus_mute(0)
-		if FileAccess.file_exists(save_path):restore(save_path)
+		if not bridge_preview and FileAccess.file_exists(save_path):restore(save_path)
 	_setup_environment()
 	_build_world()
 	town.join_road(land)
@@ -126,6 +128,13 @@ func _ready():
 		hero.warp(Vector2(122,4.35))
 		orbit = -.32
 		hero.heading = Vector2.RIGHT
+		update_view(0,true)
+	elif bridge_preview:
+		profile.stage=2
+		collect("porch",["pack"])
+		profile.gear["背饰"]="pack"
+		hero.warp(Vector2(3.5,3.))
+		hero.heading=Vector2.RIGHT
 		update_view(0,true)
 	elif town_demo:
 		hero.warp(Vector2(178,6))
@@ -210,6 +219,9 @@ func restore(location):
 		profile.stage = clampi(int(state.stage),0,3)
 
 func save_game():
+	if bridge_preview:
+		hero.dress(profile.gear)
+		return true
 	profile.minutes=world_time.minutes
 	autosave=0.0
 	hero.dress(profile.gear)
@@ -486,10 +498,7 @@ func update_view(delta,snap=false):
 	var forward = Vector3(-sin(yaw),0,-cos(yaw))
 	var aim = Vector3(left+.5*(1-country),lerpf(1.07,1.72,country),depth)+forward*lerpf(1.86,.58,country)
 	if inside: aim = Vector3(-4,.91,-1.55)
-	var vista = profile.stage==3 and point.distance_to(TARGETS[2])<1.15 and hero.heading.dot(Vector2.UP)>.95
-	if vista: aim.y+=1.18
 	var slope = .71 if inside else lerpf(.355,.204,country)
-	if vista: slope-=.16
 	var distance = (8.8 if inside else 15.7)/zoom
 	if district>0:
 		aim = aim.lerp(hero.position+Vector3.UP*1.42+forward*1.55,district)
@@ -565,6 +574,9 @@ func _process(delta):
 		press = null
 		return
 	clock+=delta
+	if bridge_scene:
+		bridge_scene.step(delta)
+		return
 	if dialogue.speaker:
 		update_view(delta)
 		update_people(0.)
@@ -590,6 +602,10 @@ func _process(delta):
 	update_view(delta)
 	update_people(delta)
 	if world_time.preview>=0 or shop.visible: return
+	if profile.stage==2 and absf(hero.position.x-TARGETS[2].x)<.36 and absf(hero.position.z-TARGETS[2].y)<.8:
+		bridge_scene=preload("res://bridge_scene.gd").new()
+		add_child(bridge_scene)
+		return
 	if in_town or on_ridge:
 		for district in (ridge.districts if on_ridge else town.districts):
 			if district[1] not in profile.seen and hero.here().distance_to(Vector2(district[2],district[3]))<6.0:
@@ -780,9 +796,9 @@ func nearby():
 	var point = hero.here()
 	if on_ridge: return ridge.action(point)
 	var stage = profile.stage
-	if stage<3:
+	if stage<ACTIONS.size():
 		var dist = point.distance_to(TARGETS[stage])
-		if (stage==0 and inside and dist<=1.34 and point.x> -3.20) or (stage==1 and dist<=1.17 and point.y>=0.16 and point.y<=1.06 and point.x>=-3.49 and point.x<=-1.32) or (stage==2 and dist<=1.03):
+		if (stage==0 and inside and dist<=1.34 and point.x> -3.20) or (stage==1 and dist<=1.17 and point.y>=0.16 and point.y<=1.06 and point.x>=-3.49 and point.x<=-1.32):
 			return ACTIONS[stage]
 	if inside and not "chest" in profile.claimed and point.distance_to(Vector2(-4.06,-3.49))<1.88: return "打开木箱"
 	if rest_place(): return "休息 · "+rest_place()
@@ -798,6 +814,7 @@ func nearby():
 	return choice
 
 func interact():
+	if bridge_scene: return
 	if dialogue.speaker:
 		dialogue.advance()
 		ui.queue_redraw()
@@ -867,11 +884,6 @@ func interact():
 			if not collect("porch",["pack"]): return
 			profile.gear["背饰"] = "pack"
 			say("阿禾","娘把旧衣裳缝在了背带上，这回不磨肩了。")
-		"远眺":
-			hero.heading = Vector2.UP
-			sound("finish")
-			learn("vista")
-			say("阿禾","云里那座小楼，昨天明明还在山的另一边……")
 		"打开木箱":
 			if collect("chest",["jade","wood"]): say("阿禾","这身长袍还合身。木剑也在，正好带上。")
 		"打水":
@@ -909,6 +921,9 @@ func _notification(what):
 	if checks: return
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and ui: save_game()
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and ui:
+		if bridge_scene:
+			bridge_scene.skipping=false
+			bridge_scene.held=0.
 		press = null
 		hero.route.clear()
 		music.stream_paused = true
@@ -917,6 +932,9 @@ func _notification(what):
 
 func _input(event):
 	if not ui or arriving: return
+	if bridge_scene:
+		bridge_scene.input_event(event)
+		return
 	if dialogue.speaker:
 		if event is InputEventKey and event.pressed and not event.echo:
 			if event.keycode in [KEY_E,KEY_ENTER,KEY_SPACE]: interact()

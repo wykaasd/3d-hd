@@ -1,6 +1,6 @@
 extends RefCounted
 
-var speaker: Sprite3D
+var speaker: SpriteBase3D
 var title := ""
 var pages: Array[String] = []
 var index := 0
@@ -9,7 +9,7 @@ var turn := 0.0
 var focus := Vector3.ZERO
 var spacing := 0.0
 
-func begin(game, person: Sprite3D, caption: String, lines: Array):
+func begin(game, person: SpriteBase3D, caption: String, lines: Array):
 	speaker = person
 	title = caption
 	index = 0
@@ -64,7 +64,7 @@ func wrap_lines(words: String) -> Array:
 
 func draw(ui):
 	var camera=ui.game.camera
-	var crown=speaker.global_position+camera.global_basis.y*(speaker.pixel_size*37.)
+	var crown=speaker.global_position+camera.global_basis.y*(speaker.pixel_size*(54. if speaker is AnimatedSprite3D else 37.))
 	var head: Vector2=camera.unproject_position(crown)
 	var lines=wrap_lines(pages[index])
 	var font_size=27

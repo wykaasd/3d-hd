@@ -113,6 +113,9 @@ func _process(delta):
 		view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 func _draw():
+	if game.bridge_scene:
+		game.bridge_scene.draw(self)
+		return
 	if mode:
 		draw_rect(Rect2(0,0,1280,720),Color("100d09af"))
 		if mode=="trade": draw_trade()

@@ -84,10 +84,11 @@ func run(scene):
 	if not game.bridge_scene:return
 	game._process(3.3)
 	await shot("bridge")
+	verify(game.bridge_scene.waiting,"first line appears automatically")
+	game._process(1.6)
+	verify(game.bridge_scene.stage==1,"bridge line advances without input")
 	var press_key=InputEventKey.new()
-	press_key.keycode=KEY_E
 	press_key.pressed=true
-	game._input(press_key)
 	game._process(4.8)
 	verify(game.bridge_scene.gate.visible and game.bridge_scene.peaks.visible and game.hero.here().distance_to(Vector2(3.5,3))<.09,"mountain gate and movement lock")
 	verify(game.bridge_scene.gate.traveller.visible,"sword flight")
@@ -103,6 +104,18 @@ func run(scene):
 	game.restore("user://check.json")
 	verify(game.profile.stage==3 and "vista" in game.profile.seen,"bridge save restored")
 	verify(game.profile.stage==3,"vista")
+	game.profile.stage=2
+	game._process(.016)
+	var dialogue_stages=[]
+	for tick in 360:
+		game._process(.1)
+		if not game.bridge_scene: break
+		if game.bridge_scene.waiting and not game.bridge_scene.stage in dialogue_stages:
+			dialogue_stages.append(game.bridge_scene.stage)
+	verify(dialogue_stages==[0,2,3,4],"all bridge lines play without input")
+	verify(not game.bridge_scene and game.profile.stage==3 and game.hide_at<=game.clock,"automatic return without discovery popup")
+	game._process(.016)
+	verify(not game.bridge_scene,"bridge remains complete after automatic playback")
 	travel(13.61,1.48)
 	game.interact()
 	verify(game.info.contains("井水"),"well")

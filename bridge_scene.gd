@@ -19,6 +19,7 @@ var boy_stop: Vector2
 var move_time=0.
 var stage=0
 var waiting=false
+var read_time=0.
 
 func _ready():
 	game=get_parent()
@@ -59,15 +60,24 @@ func input_event(event):
 		skipping=event.pressed
 		if not skipping: held=0.
 	elif event.pressed and waiting and event.keycode in [KEY_E,KEY_ENTER,KEY_SPACE]:
-		lines.advance()
-		if not lines.speaker:
-			waiting=false
-			stage+=1
-			age=0.
+		next_line()
+
+func next_line():
+	lines.advance()
+	if lines.speaker:
+		read_time=page_duration()
+	else:
+		waiting=false
+		stage+=1
+		age=0.
+
+func page_duration():
+	return maxf(1.5,.65+.19*lines.pages[lines.index].length())
 
 func speak(sprite,title,words):
 	lines.begin(game,sprite,title,[words])
 	waiting=true
+	read_time=page_duration()
 
 func step(delta):
 	if skipping:
@@ -77,7 +87,11 @@ func step(delta):
 			return
 	game.update_view(delta)
 	game.update_people(0.)
-	if not waiting: age+=delta
+	if waiting:
+		read_time-=delta
+		if read_time<=0.: next_line()
+	else:
+		age+=delta
 	bars=1.
 	var origin=game.hero.position
 	match stage:
@@ -172,8 +186,8 @@ func draw(ui):
 	var ink=Color("080a0e")
 	ui.draw_rect(Rect2(0,0,ui.size.x,height),ink)
 	ui.draw_rect(Rect2(0,ui.size.y-height,ui.size.x,height),ink)
-	if waiting: lines.draw(ui)
-	if bars>.96 or skipping:
+	if waiting: lines.draw(ui,false)
+	if skipping:
 		ui.text_at("长按 Esc 跳过",ui.size.x-156,ui.size.y-25,17,Color("e7d6b9"))
 		if held>0: ui.draw_rect(Rect2(ui.size.x-156,ui.size.y-17,110.*held/HOLD,2),ui.GOLD)
 
@@ -191,6 +205,6 @@ func finish():
 	game.update_view(0.,true)
 	game.update_people(0.)
 	if not "vista" in game.profile.seen: game.profile.seen.append("vista")
-	if game.save_game(): game.notice("见闻 · 云海仙门")
+	game.save_game()
 	game.ui.queue_redraw()
 	queue_free()

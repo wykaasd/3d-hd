@@ -62,7 +62,7 @@ func wrap_lines(words: String) -> Array:
 	if words[middle] in "，。？！、": middle+=1
 	return [words.left(middle),words.substr(middle)]
 
-func draw(ui):
+func draw(ui,show_key=true):
 	var camera=ui.game.camera
 	var crown=speaker.global_position+camera.global_basis.y*(speaker.pixel_size*(54. if speaker is AnimatedSprite3D else 37.))
 	var head: Vector2=camera.unproject_position(crown)
@@ -72,7 +72,7 @@ func draw(ui):
 	for line in lines:
 		width=maxf(width,ui.font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x)
 	var name_size=22 if title.length()<=3 else 19
-	var size=Vector2(maxf(305.,width+159.),maxf(56.+37.*lines.size(),title.length()*(name_size+3)+30.))
+	var size=Vector2(maxf(305.,width+159.) if show_key else width+118.,maxf(56.+37.*lines.size(),title.length()*(name_size+3)+30.))
 	var origin=Vector2(clampf(head.x-size.x*.5,16.,ui.size.x-size.x-16.),maxf(12.,head.y-size.y-31.)).round()
 	var box=Rect2(origin,size)
 	var ink=Color("40281d")
@@ -95,6 +95,7 @@ func draw(ui):
 	for row in lines.size():
 		var baseline=box.get_center().y+(row-(lines.size()-1)*.5)*37.+9.
 		ui.draw_string(ui.font,Vector2(origin.x+91,baseline).round(),lines[row],HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,Color("311e16"))
+	if not show_key:return
 	var hint=box.end-Vector2(40,33)
 	ui.draw_rect(Rect2(hint-Vector2(12,11),Vector2(24,22)),seal,false,1.2)
 	ui.draw_string(ui.font,hint+Vector2(-12,6),"E",HORIZONTAL_ALIGNMENT_CENTER,24,18,seal)

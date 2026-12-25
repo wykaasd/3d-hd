@@ -68,9 +68,10 @@ const Journal=preload("res://dawn/journal.gd")
 var save_path=""
 var sensitivity=1.
 var arriving=false
-const TARGETS = [Vector2(-2.08,-2.57),Vector2(-2.32,0.39),Vector2(3.5,3)]
+const TARGETS = [Vector2(-2.08,-2.57),Vector2(-2.32,0.39)]
+const BRIDGE_CENTER = Rect2(3.14,2.2,.72,1.6)
 const ACTIONS = ["喝粥","取篓"]
-const TITLES = ["回屋吃粥","背上药篓","走到溪桥中央","过桥向东 · 秋收路"]
+const TITLES = ["回屋吃粥","背上药篓","去清河镇回春堂送药"]
 const VISITS = [["yard",-7.5,3.1,1.96],["mill",0.83,-1.68,2.12],["well",13.62,0.28,1.85],["bridge",3.5,3,2.2],["willow",8.44,-2.52,2.06],["paddy",10.69,5.74,2.56],["wagon",28.5,2.9,4.2],["harvest",46,3,5.5],["pavilion",73,2.4,4.2]]
 const DISCOVERY = {"vista":"落霞岭","granny":"古竹林","boy":"白鹭滩","elder":"松风坳","aunt":"清河镇","farmer":"黑石山","girl":"东田","yard":"晒谷场","mill":"水车","well":"石井","paddy":"东田","willow":"柳树下","bridge":"溪桥","wagon":"牛车","harvest":"秋收田","pavilion":"望山亭"}
 
@@ -602,7 +603,7 @@ func _process(delta):
 	update_view(delta)
 	update_people(delta)
 	if world_time.preview>=0 or shop.visible: return
-	if profile.stage==2 and absf(hero.position.x-TARGETS[2].x)<.36 and absf(hero.position.z-TARGETS[2].y)<.8:
+	if profile.stage==2 and BRIDGE_CENTER.has_point(hero.here()):
 		bridge_scene=preload("res://bridge_scene.gd").new()
 		add_child(bridge_scene)
 		return

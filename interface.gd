@@ -214,17 +214,17 @@ func draw_hud():
 		if thumb.has_point(spot):
 			draw_circle(spot,3.4,INK)
 			draw_circle(spot,2.3,CREAM)
-	var objective = game.TITLES[stage]
+	var objective = game.TITLES[mini(stage,game.TITLES.size()-1)]
 	var mark = null
 	if game.on_ridge:
 		objective = "自由游览落霞岭"
 	elif outside:
-		objective = "向东过桥 · 清河镇" if game.met else "与亭边少年交谈" if position_world.x>69 else "向东去望山亭"
-		mark = Vector2(78.5,3) if game.met else Vector2(73.32,1.51)
+		objective = game.TITLES.back()
+		mark = Vector2(78.5,3)
 		if game.in_town:
 			objective = "自由走访清河镇" if game.checked_in else "问仙塔前 · 寻卫执事"
 			mark = null if game.checked_in else Vector2(181,-2.3)
-	elif stage<3: mark = game.TARGETS[stage]
+	elif stage<game.TARGETS.size(): mark = game.TARGETS[stage]
 	if game.shop.visible:
 		mark=null
 		objective=game.shop.HINTS[game.shop.room] if game.hospitality.visible else "回到门口按 E 出门"
@@ -233,7 +233,7 @@ func draw_hud():
 		draw_circle(center,6,INK)
 		draw_colored_polygon(PackedVector2Array([center+Vector2.UP*6,center+Vector2.RIGHT*6,center+Vector2.DOWN*6,center+Vector2.LEFT*6]),Color("ffc23e"))
 		if not outside and not game.on_ridge and not game.nearby():
-			var goal = [Vector3(-2.08,1.73,-2.58) if game.inside else Vector3(-4,1.47,0.64),Vector3(-2.32,1.47,0.39),Vector3(3.5,2.16,3)][stage]
+			var goal = [Vector3(-2.08,1.73,-2.58) if game.inside else Vector3(-4,1.47,0.64),Vector3(-2.32,1.47,0.39)][stage]
 			var hint = game.camera.unproject_position(goal)+Vector2(0,sin(age*3)*4)
 			if Rect2(40,115,983,495).has_point(hint) and not game.camera.is_position_behind(goal):
 				draw_circle(hint,18,Color(1,0.7,0.1,0.19))

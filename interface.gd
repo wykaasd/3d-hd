@@ -132,7 +132,10 @@ func _draw():
 			for index in 5:
 				button(Rect2(480,265+index*59,320,45),["继续行走","重温清晨","恢复声音" if game.muted else "静音","退出游戏","保存并返回主菜单"][index])
 		button(Rect2(1180,44,66,35),"关闭")
-	elif not clean:
+	elif game.dialogue.speaker:
+		prompt=Rect2()
+		game.dialogue.draw(self)
+	elif not clean and game.dialogue.weight==0.:
 		draw_hud()
 
 func draw_trade():

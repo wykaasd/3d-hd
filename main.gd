@@ -22,6 +22,11 @@ var stream_surface=ShaderMaterial.new()
 var sunlight
 var fill_light
 var world_time=preload("res://almanac.gd").new()
+var economy=preload("res://living/economy.gd").new()
+var people=preload("res://living/people/people.gd").new()
+var community=preload("res://living/community.gd").new()
+var life_speed=1
+var flood_height=0.
 var surfaces=preload("res://village_surfaces.gd").new()
 var hearth=OmniLight3D.new()
 var porch_lamp=OmniLight3D.new()
@@ -95,6 +100,7 @@ func _ready():
 		sensitivity=Journal.preferences().get_value("menu","speed",100)*.01
 		muted=AudioServer.is_bus_mute(0)
 		if not bridge_preview and not farewell_preview and FileAccess.file_exists(save_path):restore(save_path)
+	economy.bind(profile,world_time)
 	_setup_environment()
 	_build_world()
 	town.join_road(land)
@@ -126,6 +132,10 @@ func _ready():
 		add_child(card)
 		await card.prepare(self)
 		preparing=false
+	people.setup(self)
+	community.game=self
+	add_child(community)
+	update_people(0.)
 	if not pending_farewell():start_location()
 	add_child(music)
 	music.stream = load("res://audio/village.wav")
@@ -279,6 +289,7 @@ func restore(location):
 		profile.mother_entrusted=state.get("mother_entrusted",profile.stage>=2)
 		profile.medicine_delivered=state.get("medicine_delivered",false)
 		profile.thread_delivered=state.get("thread_delivered",false)
+		if economy.account!=null:economy.bind(profile,world_time)
 
 func save_game():
 	if preparing:return false
@@ -288,6 +299,7 @@ func save_game():
 	if bridge_preview or farewell_preview:
 		hero.dress(profile.gear)
 		return true
+	economy.sync()
 	profile.minutes=world_time.minutes
 	hero.dress(profile.gear)
 	var destination="user://ridge_check.json" if ridge_checks else "user://check.json" if checks else save_path
@@ -480,13 +492,14 @@ func _spawn():
 		actors.append(actor)
 
 func update_people(delta):
+	people.tick(self,delta)
 	var in_street=in_town and not shop.visible
 	hero.sprite.modulate=town.sprite_light(hero.here(),world_time) if in_street else world_time.figure_light(hero.here(),shop.visible)
 	porch.mother.modulate=world_time.figure_light(porch.SEAT,false)
 	porch.fold.modulate=hero.sprite.modulate
 	for actor in actors:
 		var speaking=actor.sprite==dialogue.speaker
-		var working=actor.name!="何玉麒" and not shop.visible and (world_time.on_duty(actor) or speaking)
+		var working=actor.name!="何玉麒" and not shop.visible and (people.on_duty(self,actor) or speaking)
 		actor.sprite.visible=working
 		actor.shadow.visible=working
 		if not working: continue
@@ -674,6 +687,7 @@ func rotate_view(angle):
 
 func _process(delta):
 	if preparing or not ui or arriving: return
+	if community.busy():return
 	ui.queue_redraw()
 	porch.tick(delta)
 	if farewell:
@@ -691,21 +705,34 @@ func _process(delta):
 		update_view(delta)
 		update_people(0.)
 		return
-	world_time.tick(delta)
+	world_time.tick(delta*life_speed)
+	if economy.sync():save_game()
+	var flood=world_time.preview<0 and profile.life.event=="河汛"
+	var water_level=move_toward(flood_height,.20 if flood else 0.,delta*.15)
+	if water_level!=flood_height:
+		flood_height=water_level
+		town.river_surface.set_shader_parameter("flood",flood_height)
 	if not (checks or bridge_preview or farewell_preview):
 		autosave+=delta
 		if autosave>=30: save_game()
 	town.step(delta,hero.position.x)
+	if flood_height>0. and town.visible:
+		for row in town.boats:row[0].position.y+=flood_height
 	rotate_view(delta*1.32*sensitivity*(int(Input.is_key_pressed(KEY_R))-int(Input.is_key_pressed(KEY_Q))))
 	var input = Vector2(int(held(KEY_D,KEY_RIGHT))-int(held(KEY_A,KEY_LEFT)),int(held(KEY_S,KEY_DOWN))-int(held(KEY_W,KEY_UP)))
 	var running = Input.is_key_pressed(KEY_SHIFT)
 	if input!=Vector2.ZERO: overview=false
 	if input!=Vector2.ZERO or hero.route: ridge.looking=false
 	var remain = min(delta,0.13)
+	var before_step=hero.here()
 	while remain>0:
 		var span = min(remain,0.016)
 		hero.move(span,input,running,camera_angle())
 		remain-=span
+	if before_step.y>=-70. and hero.position.z< -70. and world_time.preview<0 and economy.sealed():
+		hero.warp(before_step)
+		hero.route.clear()
+		notice("北门积雪　按 L 打开岁时，协助清雪后通行")
 	if hero.current_action!="idle" and clock>step_clock:
 		sound("walk")
 		step_clock = clock+(0.19 if running else 0.31)
@@ -852,6 +879,7 @@ func rest(index):
 	var wake=world_time.rest_target(index)
 	ui.show_panel("")
 	world_time.restore(wake)
+	economy.sync()
 	until=0.
 	update_people(0.)
 	update_view(0,true)
@@ -906,7 +934,9 @@ func nearby():
 		if hero.here().distance_to(hospitality.INN_DOOR)<1.23: return "进入长风驿"
 		if hero.here().distance_to(hospitality.TEA_DOOR)<1.23: return "进入春江茶肆"
 	var point = hero.here()
-	if on_ridge: return ridge.action(point)
+	if on_ridge:
+		var original=ridge.action(point)
+		return original if original else community.nearby(point)
 	var stage = profile.stage
 	if stage<ACTIONS.size():
 		var dist = point.distance_to(TARGETS[stage])
@@ -924,7 +954,7 @@ func nearby():
 			choice = "对话 · "+actor.name
 	var well = point.distance_to(Vector2(13.62,0.28))
 	if well<=1.62 and well-0.68<best: return "打水"
-	return choice
+	return choice if choice else community.nearby(point)
 
 func interact():
 	if bridge_scene or farewell or arriving or ui.mode: return
@@ -940,6 +970,7 @@ func interact():
 		notice("走近人物或物件，再按 E")
 		return
 	hero.route.clear()
+	if community.interact(choice):return
 	if choice.begins_with("休息 · "):
 		ui.show_panel("rest")
 		return
@@ -974,14 +1005,14 @@ func interact():
 			sound("tap")
 			change_floor(choice=="上楼 · 客房")
 		"对话 · 何玉麒":
-			converse(hospitality.waiter.sprite,"何玉麒",["小心，汤烫！要去落霞山？明早我给你留两个热馒头，赶路吃。"])
+			converse(hospitality.waiter.sprite,"何玉麒",people.indoor(self,"何玉麒",["小心，汤烫！要去落霞山？明早我给你留两个热馒头，赶路吃。"]))
 		"查看书案":
 			say("阿禾","上个住客在纸背画了座山。山腰那道石阶，怎么画到一半就断了？")
 		"品茶 · 余茶娘":
 			sound("bowl")
-			converse(hospitality.tea_host,"余茶娘",["这碗春茶算我请的。你慢慢喝，瞧窗外，山头的雾快散了。"])
+			converse(hospitality.tea_host,"余茶娘",people.indoor(self,"余茶娘",["这碗春茶算我请的。你慢慢喝，瞧窗外，山头的雾快散了。"]))
 		"问诊 · 方药师":
-			converse(shop.staff,"方药师",["阿禾，进来歇歇。柜上那杆小秤，一粒种子也称得出来。"])
+			converse(shop.staff,"方药师",people.indoor(self,"方药师",["阿禾，进来歇歇。柜上那杆小秤，一粒种子也称得出来。"]))
 		"翻阅药方":
 			sound("paper")
 			say("阿禾","纸角沾了几滴药汁，底下还能认出一行小字，写着青溪村。")
@@ -1001,6 +1032,7 @@ func interact():
 			pack.hide()
 			if not save_game():
 				profile=before
+				economy.bind(profile,world_time)
 				hero.dress(profile.gear)
 				pack.show()
 				return
@@ -1043,7 +1075,12 @@ func interact():
 								if collect("farmer",["grain","grain","grain","herb"]): words="今年的新稻和这把青叶草，捎点回去。"
 							"aunt":
 								if collect("aunt",["food","scroll"]): words="给你留了碗粥。你娘的采药札记也一并带走。"
-				converse(actor.sprite,actor.name,[words] if words else actor.words)
+				var lines=[words] if words else actor.words.duplicate()
+				var greeting=people.greet(self,actor)
+				if not greeting.is_empty():
+					lines.append_array(greeting)
+					save_game()
+				converse(actor.sprite,actor.name,lines)
 				break
 	if choice in ACTIONS:
 		profile.stage+=1
@@ -1065,6 +1102,7 @@ func _notification(what):
 
 func _input(event):
 	if preparing or not ui or arriving: return
+	if community.busy():return
 	if farewell:
 		farewell.input_event(event)
 		return
@@ -1086,6 +1124,15 @@ func _input(event):
 			ui.key(event.keycode)
 			return
 		match event.keycode:
+			KEY_L:community.open_book()
+			KEY_G:community.visit("garden")
+			KEY_Y:community.visit("yard")
+			KEY_J:community.open_book(1)
+			KEY_T:
+				if world_time.preview<0:
+					var speeds=[1,12,60,120]
+					life_speed=speeds[(speeds.find(life_speed)+1)%speeds.size()]
+					notice("时光流速　×%d"%life_speed)
 			KEY_F6,KEY_F7,KEY_F8,KEY_F9:
 				world_time.cycle(event.keycode)
 				update_view(0,true)
@@ -1133,6 +1180,30 @@ func _input(event):
 					var point = pick_ground(event.position)
 					if point!=null: hero.navigate(point)
 				press = null
+
+func life_changed():
+	if not save_game():notice("存档写入失败，本次变动仅在本局生效。")
+
+func life_advance(days:int):
+	if world_time.preview>=0 or days<1:return
+	world_time.restore((world_time.day+days)*1440.+420.)
+	economy.sync()
+	life_changed()
+	if not community.in_annex():life_refresh()
+
+func life_refresh():
+	update_people(0.)
+	update_view(0,true)
+	ui.queue_redraw()
+
+func life_close_garden(to_book=false):
+	community.leave.call_deferred(to_book)
+
+func life_sell_panel():
+	community.open_book.call_deferred(1)
+
+func life_selling():
+	return community.book_open()
 
 func pick_ground(pixel):
 	var origin = camera.project_ray_origin(pixel)

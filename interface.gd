@@ -240,6 +240,13 @@ func draw_hud():
 	text_at(title,77,60,33)
 	text_at(area,79,88,16,GOLD)
 	draw_time()
+	if game.world_time.preview<0 and not game.farewell and not game.dialogue.speaker:
+		button(Rect2(32,172,114,32),"L  生活簿")
+		button(Rect2(150,172,62,32),"种田")
+		button(Rect2(216,172,64,32),"卖菜")
+		var festival=game.profile.life.event
+		if festival or game.life_speed!=1:
+			text_at(festival+("　×%d"%game.life_speed if game.life_speed!=1 else ""),37,227,18,GOLD)
 	var mini = "luoxia_mini" if game.on_ridge else "qinghe" if game.in_town else "lane" if outside else "mini"
 	draw_texture_rect(pic(mini),thumb,false,Color(.79,.78,.73))
 	draw_rect(thumb,GOLD,false,2)
@@ -305,6 +312,11 @@ func draw_time():
 
 func click(point):
 	if clean: return false
+	if game.world_time.preview<0 and Rect2(32,172,248,32).has_point(point):
+		if point.x<148:game.community.open_book()
+		elif point.x<214:game.community.visit("garden")
+		else:game.community.open_book(1)
+		return true
 	if thumb.has_point(point): show_panel("atlas")
 	elif prompt.has_point(point): game.interact()
 	elif Rect2(1050,thumb.end.y+7,62,30).has_point(point): game.mute()

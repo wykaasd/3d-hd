@@ -7,8 +7,9 @@ uniform float rain;
 uniform float frost;
 uniform float cloud;
 uniform float dusk;
+uniform float flood = 0.;
 varying vec2 place;
-void vertex(){place=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;}
+void vertex(){VERTEX.y+=flood;place=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;}
 
 #include "res://flow_noise.gdshaderinc"
 void fragment(){

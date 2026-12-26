@@ -161,12 +161,13 @@ func _ready():
 func place_staff(actors):
 	for actor in actors:
 		if actor.name!="方药师": continue
-		staff=actor.sprite.duplicate()
+		staff=preload("res://people/figure.gd").new()
 		staff_shadow=actor.shadow.duplicate()
 		add_child(staff)
+		staff.setup(actor.kind,actor.name,actor.height)
 		add_child(staff_shadow)
-		staff.position=Vector3(-.26,.415+actor.height*.46,-2.37)
-		staff_shadow.position=Vector3(-.26,.035,-2.59)
+		staff.position=Vector3(-.26,.012,-2.46)
+		staff_shadow.position=staff.position
 		return
 
 func action(point):
@@ -188,5 +189,4 @@ func look(game,delta,snap):
 	relight(game,paint,sun_disk,lamps,haze)
 	var speaking=game.dialogue.speaker==staff
 	var heading=game.hero.here()-CENTER-Vector2(staff.position.x,staff.position.z) if speaking else Vector2.DOWN
-	var facing=posmod(roundi((PI*.5-heading.angle()-angle)*2./PI),4)
-	staff.frame=(facing*4+int(speaking)*3)*8+int(game.clock*4.)%8
+	staff.animate(delta,heading.normalized(),3 if speaking else 0)

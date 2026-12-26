@@ -17,8 +17,9 @@ static func reflect(game):
 	viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	water.set_shader_parameter("reflection",viewport.get_texture())
 	water.set_shader_parameter("aspect",size.aspect()/Vector2(viewport.size).aspect())
-	game.mirror.position=Vector3(eye.x,-.76-eye.y,eye.z)
-	game.mirror.look_at(Vector3(aim.x,-.76-aim.y,aim.z))
+	var level=-.76+2.*game.flood_height
+	game.mirror.position=Vector3(eye.x,level-eye.y,eye.z)
+	game.mirror.look_at(Vector3(aim.x,level-aim.y,aim.z))
 
 # Sample the projected footprint instead of drawing the canal reflection all
 # the way across town. Fade out at the margin or at long viewing distances.
@@ -31,7 +32,7 @@ static func _visible(game) -> float:
 		for x in [.5,0.,1.]:
 			var dir=cam.project_ray_normal(size*Vector2(x,y))
 			if dir.y>=-.01:continue
-			var distance=(-.38-cam.position.y)/dir.y
+			var distance=(-.38+game.flood_height-cam.position.y)/dir.y
 			if distance>97.:continue
 			var point=cam.position+dir*distance
 			var west=town.profile_at(town.layout.westRiver,point.z)

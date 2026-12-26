@@ -153,6 +153,7 @@ func build(data: Dictionary):
 		if p.y>=-74: h=lerpf(-1.4,.19+7.*smoothstep(99.,128.,p.x),smoothstep(98.,99.,p.x))
 		ground[i]=h
 	school_terrace(data.school)
+	preload("res://tangmen/terraces.gd").prepare(self)
 	# Interpolate from the last plank to the bank over a full grid cell.
 	for i in COUNT:
 		if deck[i] > 0: continue

@@ -8,7 +8,7 @@ var terrain = preload("res://luoxia/land.gd").new()
 var forest = preload("res://luoxia/forest.gd").new()
 var assets := {}
 var scenery := []
-var sight=preload("res://sight.gd").new()
+var sight=preload("res://luoxia/cover.gd").new()
 var paint := ShaderMaterial.new()
 var lake_material: ShaderMaterial
 var fall:=ShaderMaterial.new()
@@ -76,6 +76,7 @@ func _ready():
 	var medicine=preload("res://luoxia/medicine.gd").new()
 	add_child(medicine)
 	medicine.build(self)
+	sight.prepare(scenery)
 	var masonry=preload("res://luoxia/masonry.gd").new()
 	instance("Footpaths",masonry.build(terrain,data),paint)
 	water_and_clouds()
@@ -152,15 +153,15 @@ func architecture():
 	prop("StonePagoda",Vector2(189.55,-101))
 	terrain.reserve(Vector2(189.55,-101),1.29,true)
 	for item in [[156,-102,.71],[187,-110,.78],[130,-125,.9],[144,-141,1.13],
-			[187,-157,.81],[167,-174,.96],[146,-194,1.26],[131,-190,1.0],[215,-158,.79]]:
+			[187,-157,.81],[131,-190,1.0],[215,-158,.79]]:
 		var p := Vector2(item[0],item[1])
 		prop("OldPine",p,item[0]*1.33,-1,item[2])
 		terrain.reserve(p,1.84)
 	for item in [[178.5,-77],[185.5,-77],[171.54,-90],[176.46,-90],[171.54,-108],[176.46,-108],
 			[183.7,-97],[150.5,-95],[163,-117.6],[156,-113.6],[143,-123.2],[129,-119.7],
 			[124,-131.1],[144.8,-135],[165,-139.4],[181,-149.5],[197.1,-145.0],
-			[196.9,-161.5],[183.5,-160.35],[172,-166.4],[158.1,-165.4],[144,-164.4],[131,-175.3],
-			[129.7,-182.4],[135.9,-185.2],[142.1,-185.2]]:
+			[196.9,-161.5],[183.5,-160.35],[144,-164.4],[131,-175.3],
+			[129.7,-182.4],[135.9,-185.2]]:
 		var p:=Vector2(item[0],item[1])
 		var post:=prop("StoneLamp",p)
 		terrain.reserve(p,.55,true)
@@ -220,6 +221,25 @@ func step(eye:Vector3, feet:Vector3, wide:bool, delta:float, calendar, clean:boo
 	time+=delta
 	visible=feet.x>95 and (feet.z< -21 or wide)
 	if not visible: return
+	school.parts["EastRotor"].rotation.z=time*.29
+	var camera:=get_viewport().get_camera_3d()
+	if wide and school.panorama and camera:
+		eye=school.overlook(camera)
+	if not wide:school.panorama=false
+	if not wide and reveal==0. and "town_env" in get_parent():
+		var estate:float=smoothstep(129.,143.,-feet.z)
+		var env:Environment=get_parent().town_env
+		env.fog_depth_end+=estate*60.
+		env.fog_depth_begin+=estate*16.
+		var adjusted:Vector3=school.frame(camera,feet,eye)
+		if not adjusted.is_equal_approx(eye):
+			eye=adjusted
+			var lift:=camera_lift(feet+Vector3.UP*.78,eye)
+			if lift>.001:
+				var aim:=eye-camera.global_basis.z*eye.distance_to(feet)
+				eye.y+=lift
+				camera.global_position=eye
+				camera.look_at(aim)
 	residents.tick(eye,feet,wide,delta,clean)
 	# Keep the early-autumn height gradient while sharing the town calendar.
 	var climate:=Vector4(calendar.spring,smoothstep(.48,1.,calendar.summer),calendar.snow,calendar.darkness)
@@ -232,25 +252,22 @@ func step(eye:Vector3, feet:Vector3, wide:bool, delta:float, calendar, clean:boo
 	fall.set_shader_parameter("night",calendar.darkness)
 	for material in pools:
 		material.set_shader_parameter("climate",climate)
+	var cut:float=school.threshold(eye,feet,wide,delta)
 	for entry in scenery:
-		var node=entry[0]
-		var covered:bool=not wide and entry[1].grow(.95).intersects_segment(eye,feet+Vector3.UP)!=null
-		if node.name=="MountainGate":
-			# A single bound encloses the empty opening and the projecting eaves.
-			# Preserve the plaque when approaching from outside the gate.
-			var doorway=node.global_position.z
-			if feet.z>=doorway+.4 and eye.z>doorway: covered=false
-		if node.name.begins_with("MaplePavilion") and feet.distance_to(node.position)<1.35:
-			covered=false
-		sight.building(node,entry[1],eye,feet+Vector3.UP,covered,delta,delta==0. or wide)
+		var front:bool=entry[0].name in school.FRONT
+		sight.update(entry,eye,feet+Vector3.UP*.832,delta,wide,cut if front else 0.)
 	var evening:=smoothstep(.035,.78,calendar.darkness)
 	for light in lights:
 		var falloff:=1.-smoothstep(205.,325.,light.position.distance_squared_to(feet))
-		light.visible=not wide and evening*falloff>.001
+		if wide and school.panorama:
+			falloff=1. if light.position.z< -140. else 0.
+		light.visible=(not wide or school.panorama) and evening*falloff>.001
 		if light.visible: light.light_energy=(1.28+.05*sin(time*3.+light.position.x))*evening*falloff
 	var opacity=smoothstep(11.,22.,Vector2(feet.x,feet.z).distance_to(LODGE))
 	for cloud in clouds:
-		cloud.set_shader_parameter("density",lerpf(.055,.81+.12*sin(time*.32),opacity*(1.-reveal)))
+		var mist:=lerpf(.055,.39+.08*sin(time*.32),opacity*(1.-reveal))
+		cloud.set_shader_parameter("density",mist*(.57 if wide else 1.))
+		cloud.set_shader_parameter("mist_color",Color("f0e6db").lerp(Color("6c7994"),evening))
 
 func action(point:Vector2) -> String:
 	if looking: return "收回目光"

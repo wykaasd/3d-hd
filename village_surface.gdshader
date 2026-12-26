@@ -3,6 +3,7 @@ render_mode cull_disabled;
 #include "res://sight.gdshaderinc"
 #include "res://qinghe_relief.gdshaderinc"
 
+uniform int material_quality = 1;
 uniform sampler2D surface_map : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D fibres : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D paving : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -69,17 +70,21 @@ void fragment() {
 	vec2 projected = axis.y > .64 ? spot.xz : wall;
 	vec2 shift = vec2(seed, fract(7.71 * seed));
 	vec2 coordinates = kind == TIMBER ? plane : projected;
-	vec3 fine = texture(fibres, coordinates * .56 + shift).rgb;
 	vec3 wash = texture(fibres, coordinates * .187).rgb;
-	float mineral = .34 * (fine.g - .5) + .25 * (wash.b - .5);
+	vec3 fine = .5 + .66 * (wash.brg - .5);
+	if (material_quality > 0) {
+		fine = texture(fibres, coordinates * .56 + shift).rgb;
+	}
+	float mineral = .23 * (fine.g - .5) + .26 * (wash.b - .5);
 	// Smoothed cylinders share normals with their caps. Use the actual
 	// facet slope for accumulation so snow never coats a vertical post.
-	vec3 facet = cross(dFdx(spot), dFdy(spot));
+	vec3 dx = dFdx(spot), dy = dFdy(spot);
+	vec3 facet = cross(dx, dy);
 	float skyward = facet.y * sign(dot(facet, facing)) / max(.00000001, length(facet));
 	float upward = smoothstep(.27, .94, skyward);
 	float foot = 1. - smoothstep(.05, .76, spot.y + .27 * (wash.g - .5));
-	float edge = max(length(dFdx(spot)), length(dFdy(spot)));
-	float detail = 1. - smoothstep(.035, .15, edge);
+	float edge = max(length(dx), length(dy));
+	float detail = 1. - smoothstep(.026, .128, edge);
 	float height = .006 * fine.g;
 	float rough = .84;
 	float sheen = .12;
@@ -89,11 +94,12 @@ void fragment() {
 	if (kind == SOIL) {
 		// Preserve the hand-painted paths, grass margins and seasonal albedo.
 		vec3 ground = texture(surface_map, UV * tiling).rgb * paint;
-		vec3 grit = texture(fibres, spot.xz * 1.32).rgb;
+		vec3 grit = fine;
+		if (material_quality == 2) grit = texture(fibres, spot.xz * 1.19).rgb;
 		float road = smoothstep(.02, .16, ground.r - ground.g);
 		float flecks = smoothstep(.67, .92, grit.g) * road;
-		paint = ground * (.957 + mineral * .63 + .155 * (grit.b - .5));
-		paint += vec3(.09, .08, .062) * flecks;
+		paint = ground * (.957 + mineral * .63 + .10 * (grit.b - .5));
+		paint += vec3(.065, .056, .044) * flecks * detail;
 		height = .012 * fine.g + .0045 * grit.b + .005 * flecks;
 		rough = .95 - .1 * road;
 		float hollow = .48 * wash.g + .37 * wash.b + .15 * grit.g;
@@ -103,12 +109,13 @@ void fragment() {
 		// deliberately cut from different parts of the same timber sheet.
 		vec2 atlas = plane * vec2(.34, .62) + shift;
 		vec3 oak = texture(surface_map, atlas).rgb;
-		float vein = texture(fibres, plane.yx * vec2(.69, .13) + shift).r;
+		float vein = .54 + .84 * (oak.g - .26);
+		if (material_quality > 0) vein = texture(fibres, plane.yx * vec2(.69, .13) + shift).r;
 		vec2 margin = half_span - abs(plane);
 		float rim = 1. - smoothstep(.001, .014 + edge * .65, min(margin.x, margin.y));
 		float narrow = 1. - smoothstep(.28, .58, half_span.y);
 		paint *= mix(oak, vec3(.475, .308, .206), .30 + .28 * narrow);
-		paint *= 1.02 + .52 * (vein - .5) + mineral * .85 + .12 * (seed - .5);
+		paint *= 1.025 + .40 * (vein - .5) + mineral * .85 + .11 * (seed - .5);
 		paint *= 1. - .21 * rim * detail - .105 * foot;
 		paint += vec3(.04, .035, .026) * smoothstep(.57, .77, vein);
 		height = .006 * vein + .008 * oak.g - .005 * rim;
@@ -125,14 +132,16 @@ void fragment() {
 		rough = .94;
 	} else if (kind == STONE) {
 		vec3 stone = texture(paving, projected * vec2(.12, .144)).rgb;
+		// The pavilion uses the white default with a baked stone tint. Keep
+		// that source on the light path as well as the village masonry map.
 		vec3 masonry = texture(surface_map, projected * vec2(.34, .64)).rgb;
 		vec3 face = mix(masonry, vec3(.487, .487, .456), .2);
 		if (upward > .52) {
-			face = vec3(.68, .68, .65) * (.37 + stone.g * .89 + stone.b * .18);
+			face = vec3(.68, .68, .65) * (.525 + stone.g * .71 + stone.b * .135);
 		}
 		paint *= face * (1. + mineral);
 		paint = mix(paint, vec3(.156, .217, .17), foot * smoothstep(.46, .76, wash.g) * .54);
-		height = mix(masonry.g * .021, stone.r * .027, upward) + .007 * fine.g;
+		height = mix(masonry.g * .017, stone.r * .022, upward) + .004 * fine.g;
 		sheen = .19 + .49 * stone.r;
 	} else if (kind == STRAW) {
 		vec3 straw = texture(surface_map, UV * tiling).rgb;
@@ -149,16 +158,17 @@ void fragment() {
 		paint *= .96 + mineral * 1.34;
 		paint += vec3(.055, .067, .063) * smoothstep(.39, .84, wash.b);
 		height = .009 * fine.g;
-		sheen = .67;
-		rough = .65;
-		spec = .23;
+		sheen = .46;
+		rough = .76;
+		spec = .17;
 	} else {
 		// Pigment is baked per instance, including untextured vermilion rails,
 		// earthenware, bedding, pebbles and the stream banks.
 		float rock = 1. - smoothstep(.035, .17, abs(paint.r - paint.b));
 		vec2 wood_uv = plane.yx * vec2(.49, .135);
-		float grain = texture(fibres, wood_uv + shift).r;
-		paint *= .976 + mineral * mix(.82, 1.66, rock) + (grain - .5) * .207 * (1. - rock);
+		float grain = fine.r;
+		if (material_quality > 0) grain = texture(fibres, wood_uv + shift).r;
+		paint *= .976 + mineral * mix(.82, 1.29, rock) + (grain - .5) * .17 * (1. - rock);
 		// Oxidised lacquer on painted rails, with restrained edge wear.
 		float lacquer = smoothstep(.17, .32, paint.r - paint.g) * (1. - smoothstep(.11, .18, paint.g - paint.b));
 		float ridge = min((half_span - abs(plane)).x, (half_span - abs(plane)).y);
@@ -188,9 +198,10 @@ void fragment() {
 	paint = mix(paint, vec3(.799, .865, .947) * (.882 + .153 * fine.g), snow * .86);
 	float grazing = 1. - clamp(abs(dot(NORMAL, VIEW)), 0., 1.);
 	light += vec3(.176, .235, .275) * film * (.17 + .83 * grazing) * (1. - .77 * night);
-	NORMAL = from_height(VERTEX, NORMAL, height * detail * (1. - .57 * snow));
+	NORMAL = surface_relief(VERTEX, NORMAL, height * detail * (1. - .57 * snow), material_quality);
+	paint = soften_pigment(paint, kind == LAMP ? 0. : .046);
 	ALBEDO = OUTPUT_IS_SRGB ? paint : pow(max(paint, vec3(0.)), vec3(2.2));
-	ROUGHNESS = mix(clamp(rough + .105 * (fine.b - .5) - .34 * wet - .18 * film, .28, 1.), .96, snow);
-	SPECULAR = spec + wet * .13;
+	ROUGHNESS = mix(clamp(rough + .072 * (fine.b - .5) - .30 * wet - .14 * film, .36, 1.), .96, snow);
+	SPECULAR = spec + wet * (kind == TILE ? .078 : .11);
 	EMISSION = light;
 }

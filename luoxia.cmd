@@ -12,7 +12,7 @@ if not exist "%engine%" (
   exit /b 1
 )
 set "needs_import="
-for %%M in (luoxia tang_school tang_mingwei tan_xianggui gu_jiacheng tan_bozhi) do if not exist ".godot\imported\%%M.glb-*.scn" set "needs_import=1"
+for %%M in (luoxia tang_school estate tm_guard tm_smith tm_bow tang_mingwei tan_xianggui gu_jiacheng tan_bozhi) do if not exist ".godot\imported\%%M.glb-*.scn" set "needs_import=1"
 if defined needs_import (
   start "" /wait "%engine%" --headless --path . --import
   if errorlevel 1 exit /b 1

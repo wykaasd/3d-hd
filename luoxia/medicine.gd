@@ -1,6 +1,7 @@
 extends Node3D
 
-# The two waymarkers, terrace rails and stone banks share a static mesh.
+# Keep each waymarker separate so an orbit can pass behind it without
+# affecting the banks, rails, or the sign on the far side of the valley.
 const Builder = preload("res://luoxia/masonry.gd")
 const WOOD := Color("ab6845")
 const BARK := Color("844934")
@@ -76,7 +77,15 @@ func _sign(ridge,p:Vector2,title:String):
 	var tip:=q+Vector3(-.80,1.47,0)
 	for d in [-1.,1.]:
 		b.beam(tip,tip+Vector3(d*.13,-.52,.08),.09,.024,CORD)
-	ridge.sign_at(self,title,q+Vector3(0,1.78,.112),.0052,Color("ffe6a5"))
+	var marker:=MeshInstance3D.new()
+	marker.mesh=b.st.commit()
+	marker.mesh.surface_set_material(0,ridge.paint)
+	add_child(marker)
+	ridge.scenery.append([marker,marker.get_aabb()])
+	ridge.sign_at(marker,title,q+Vector3(0,1.78,.112),.0052,Color("ffe6a5"))
+	marker.get_child(-1).double_sided=false
+	b.st.clear()
+	b.st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	b.rock(q+Vector3(.3,-.05,.02),.36,.29)
 	b.rock(q+Vector3(-.24,-.06,.04),.24,.22)
 

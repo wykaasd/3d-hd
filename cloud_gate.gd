@@ -8,6 +8,7 @@ const RED=Color("904631")
 var surface=SurfaceTool.new()
 var stone_shader=ShaderMaterial.new()
 var traveller=MeshInstance3D.new()
+var rider=preload("res://people/figure.gd").new()
 var trail=MeshInstance3D.new()
 var ribbon=ImmediateMesh.new()
 
@@ -109,15 +110,8 @@ func _ready():
 
 func build_rider():
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var ink=Color("192337")
-	block(Vector3(0,.34,0),.086,.086,.08,ink)
-	block(Vector3(-.02,.4,0),.05,.047,.05,ink)
-	block(Vector3(-.025,.23,0),.108,.155,.09,ink)
-	block(Vector3(-.086,.163,0),.21,.03,.095,BRASS)
-	block(Vector3(-.05,.06,0),.042,.13,.05,ink)
-	block(Vector3(-.158,.06,0),.04,.13,.05,ink)
-	panel(Vector3(-.06,.24,0),Vector3(-.38,.086,0),Vector3(-.17,.05,0),Vector3(.01,.12,0),EAVES)
-	panel(Vector3(-.04,.32,.03),Vector3(-.42,.29,.01),Vector3(-.27,.25,.01),Vector3(.01,.27,.03),RED)
+	# Leave the luminous blade and wake in the original flight coordinates.
+	panel(Vector3(-.04,.29,.03),Vector3(-.42,.26,.01),Vector3(-.27,.224,.01),Vector3(.01,.24,.03),RED)
 	block(Vector3(-.046,-.006,0),.93,.023,.055,Color("d2faff"))
 	block(Vector3(-.34,-.005,0),.023,.09,.06,BRASS)
 	traveller.mesh=surface.commit()
@@ -127,6 +121,10 @@ func build_rider():
 	cloak.cull_mode=BaseMaterial3D.CULL_DISABLED
 	traveller.material_override=cloak
 	add_child(traveller)
+	traveller.add_child(rider)
+	rider.setup("rider","御剑人",.42)
+	rider.position=Vector3(-.05,.006,0.)
+	rider.rotation.y=PI*.5
 	trail.mesh=ribbon
 	var light=StandardMaterial3D.new()
 	light.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -149,6 +147,12 @@ func animate(seconds,tint):
 	traveller.visible=progress>0. and progress<1.
 	ribbon.clear_surfaces()
 	if not traveller.visible:return
+	rider.bend("chest",.17+.08*cos(seconds*3.))
+	rider.bend("head",-.13)
+	rider.bend("upper_arm.L",-.63,0.,.39)
+	rider.bend("upper_arm.R",.54,0.,-.24)
+	rider.bend("thigh.L",-.19)
+	rider.bend("thigh.R",.19)
 	ribbon.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for sample in 26:
 		var fade=sample/25.

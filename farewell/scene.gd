@@ -4,7 +4,7 @@ extends CanvasLayer
 # Neither the player route nor the village save location doubles as a camera rail.
 const HOLD=.8
 const DURATION=18.
-const STAND=Vector2(-4.53,.575)
+const STAND=Vector2(-4.21,.544)
 const SHOULDER=Vector2(-3.45,.54)
 const LANDING=Vector2(-3.34,.97)
 const LINES=[
@@ -24,7 +24,6 @@ const SOUNDS=[
 var game
 var porch
 var hero
-var insert
 var lines=preload("res://conversation.gd").new()
 var active_line=-1
 var age=0.
@@ -34,7 +33,6 @@ var skipping=false
 var start:Vector2
 var home:Transform3D
 var home_target:Vector3
-var shoulder_y:float
 var fast_until=0.
 
 func _ready():
@@ -45,7 +43,6 @@ func _ready():
 	home=game.camera.transform
 	home_target=game.target
 	start=hero.here()
-	shoulder_y=hero.sprite.position.y
 	hero.route.clear()
 	hero.move(0.,Vector2.ZERO,false,game.yaw)
 	game.press=null
@@ -53,11 +50,6 @@ func _ready():
 	game.until=0.
 	game.hide_at=0.
 	game.ui.prompt=Rect2()
-	insert=preload("res://farewell/strap_closeup.gd").new()
-	add_child(insert)
-	insert.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	insert.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	insert.hide()
 	game.ui.queue_redraw()
 
 func input_event(event):
@@ -90,13 +82,16 @@ func step(delta):
 	game.ui.self_modulate.a=1. if bars>0. else hud_opacity()
 	actors()
 	game.update_view(delta)
+	if age>=1.49 and age<=14.52:
+		var nod=sin(PI*smoothstep(13.73,14.33,age))
+		var shrug=sin(PI*smoothstep(5.3,5.94,age))
+		var glance=smoothstep(3.6,4.73,age)-smoothstep(6.25,7.42,age)
+		var shoulder_turn=smoothstep(1.49,2.25,age)-smoothstep(10.52,11.14,age)
+		hero.sprite.bend("chest",.02+.11*nod-.06*shrug)
+		hero.sprite.bend("head",.22*nod-.10*shrug,-.16*shoulder_turn-.48*glance,-.07*glance)
 	game.update_people(delta)
 	camera_rig()
 	hero.orient(lerp_angle(.04,game.yaw,smoothstep(15.18,17.94,age)))
-	insert.visible=age>=2.93 and age<=7.08
-	if insert.visible:
-		insert.modulate.a=smoothstep(2.93,3.04,age)*(1.-smoothstep(6.96,7.08,age))
-		insert.seek(clampf(age-3.,0.,4.))
 	var index=LINES.find_custom(func(row):return row[0]<=age and row[1]>age)
 	if index!=active_line:
 		active_line=index
@@ -109,17 +104,11 @@ func step(delta):
 func actors():
 	var rise=smoothstep(.31,1.37,age)
 	var sit=smoothstep(14.86,16.24,age)
-	var mother_at=porch.SEAT.lerp(STAND,smoothstep(.92,1.86,age)*(1.-sit))
-	var frame=16+int(age*4.)%8
-	if age<.31:frame=int(game.clock*3.5)%8
-	elif age<1.37:frame=8+roundi(rise*7.)
-	elif age<7.03:frame=24+roundi(smoothstep(1.51,3.77,age)*7.)
-	elif age<8.83:frame=32+roundi(smoothstep(7.04,8.63,age)*7.)
-	elif age<10.2:frame=40+roundi(smoothstep(8.83,10.16,age)*7.)
-	elif age>16.24:frame=int(game.clock*3.5)%8
-	elif age>14.86:frame=15-roundi(sit*7.)
-	porch.mother.texture=porch.LINEN if age>=8.84 else porch.BLUE
-	porch.pose(frame,mother_at)
+	var approach=smoothstep(.92,1.86,age)-smoothstep(14.2,15.37,age)
+	var reach=smoothstep(1.29,2.21,age)-smoothstep(8.82,10.16,age)
+	var tuck=smoothstep(6.31,8.29,age)-smoothstep(8.62,9.51,age)
+	porch.pose(porch.SEAT.lerp(STAND,approach),rise-sit,reach,tuck,age>=porch.TUCK,age,approach)
+	porch.place_fold()
 	var turn=smoothstep(.45,1.32,age)
 	var drop=smoothstep(10.97,11.77,age)
 	var feet=start.lerp(SHOULDER,turn).lerp(LANDING,drop)
@@ -131,16 +120,13 @@ func actors():
 	elif age<15.21:hero.heading=Vector2(-1,.65)
 	else:hero.heading=Vector2.DOWN
 	hero._set_action("walk" if walking else "idle")
-	var nod=sin(PI*smoothstep(13.73,14.33,age))
-	hero.sprite.position.y=shoulder_y-.041*nod+.04*sin(PI*smoothstep(5.3,5.94,age))
-	hero.sprite.rotation.z=.043*nod
 
 func camera_rig():
 	# update_view has already solved the live exploration camera, including
 	# the saved orbit and zoom. Blend towards that exact pose at the landing.
 	var cam=game.camera
 	var approach=smoothstep(.03,2.28,age)
-	var after=smoothstep(6.6,11.62,age)
+	var after=smoothstep(2.28,11.62,age)
 	var hold=smoothstep(11.52,15.7,age)
 	var release=smoothstep(15.24,17.91,age)
 	var aim=Vector3(-4.,1.37,.51).lerp(Vector3(-3.89,1.39,.71),after)
@@ -169,10 +155,7 @@ func draw(ui):
 	ui.draw_rect(Rect2(0,0,ui.size.x,height),Color("080a0e"))
 	ui.draw_rect(Rect2(0,ui.size.y-height,ui.size.x,height),Color("080a0e"))
 	if lines.speaker:
-		var anchor=null
-		if insert.visible:
-			anchor=Vector2(345 if lines.title=="娘" else 913,232)
-		lines.draw(ui,false,anchor,height+15.)
+		lines.draw(ui,false,null,height+15.)
 	if skipping:
 		ui.text_at("长按 Esc 跳过",ui.size.x-156,ui.size.y-25,17,Color("e7d6b9"))
 		ui.draw_rect(Rect2(ui.size.x-156,ui.size.y-17,110.*held/HOLD,2),ui.GOLD)
@@ -180,17 +163,15 @@ func draw(ui):
 func finish():
 	porch.stop_cues()
 	porch.cluck_at=14.
-	insert.hide()
 	hero.warp(LANDING)
 	hero.heading=Vector2.DOWN
-	hero.sprite.rotation.z=0.
-	hero.sprite.position.y=shoulder_y
 	hero.route.clear()
 	hero.move(0.,Vector2.ZERO,false,game.camera_angle())
 	game.farewell=null
 	game.ui.self_modulate.a=1.
 	game.profile.mother_entrusted=true
 	porch.rest_pose()
+	porch.place_fold()
 	game.update_view(0.,true)
 	game.update_people(0.)
 	game.save_game()

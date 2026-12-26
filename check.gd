@@ -1,4 +1,5 @@
 extends RefCounted
+const Figure=preload("res://people/figure.gd")
 var game
 var failures = 0
 
@@ -14,7 +15,8 @@ func shot(title):
 	await game.get_tree().create_timer(0.4).timeout
 	await RenderingServer.frame_post_draw
 	var image = game.get_viewport().get_texture().get_image()
-	image.save_png("res://screenshots/"+title+".png")
+	var output=OS.get_environment("RESULTS")
+	image.save_png((output if output else "res://screenshots").path_join(title+".png"))
 
 func finish_dialogue():
 	for press in 16:
@@ -60,8 +62,9 @@ func run(scene):
 		var completed=load("res://farewell/check.gd").new().run(self)
 		game.get_tree().quit(1 if failures or not completed else 0)
 		return
-	verify(game.hero.sprite is AnimatedSprite3D and game.hero.sprite.sprite_frames.has_animation("run_front"),"original pixel hero")
-	verify(game.ui.model.scene_file_path=="res://models/avatar.scn","original inventory and atlas model")
+	verify(game.hero.sprite.rig.get_bone_count()==17,"skinned hero")
+	verify(game.ui.model.figure.scene_file_path==game.hero.sprite.figure.scene_file_path,"inventory uses the in-world character")
+	verify(game.actors.filter(func(a): return a.name!="" and a.sprite is Figure).size()==84,"all named residents use 3D models")
 	verify(game.land.get_node("Village/Batch0").multimesh.get_instance_transform(0).basis.determinant()!=0,"mesh transforms")
 	await shot("start")
 	var start = game.hero.here()

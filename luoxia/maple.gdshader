@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, unshaded, world_vertex_coords;
 #include "res://sight.gdshaderinc"
+#include "res://luoxia/clearance.gdshaderinc"
 
 uniform sampler2D crown : source_color, filter_linear_mipmap, repeat_disable;
 uniform int species;
@@ -8,7 +9,6 @@ uniform vec4 climate;
 uniform vec3 eye;
 uniform vec3 focus;
 uniform bool overview;
-uniform bool moving;
 uniform float wind_time;
 varying float ripeness;
 varying float brightness;
@@ -43,11 +43,15 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 texel = texture(crown,UV);
-	if (texel.a < .43) discard;
+	// Distant mips merge the holes between fine branches. Compensate for
+	// that extra coverage continuously and keep the silhouette in opaque depth.
+	vec2 footprint = fwidth(UV)*vec2(textureSize(crown,0));
+	float distant = smoothstep(1.5,7.,max(footprint.x,footprint.y));
+	vec4 texel = texture(crown,UV,.18+.25*distant);
+	if (texel.a < .43+.051*distant) discard;
 	if (!overview && !IN_SHADOW_PASS) {
-		float mask=sight_mask(VERTEX,(VIEW_MATRIX*vec4(focus,1.)).xyz);
-		if(sight_noise(FRAGCOORD.xy)<smoothstep(.19,.56,mask)) discard;
+		float mask=ridge_mask(VERTEX,(VIEW_MATRIX*vec4(focus,1.)).xyz,0.);
+		if(sight_noise(FRAGCOORD.xy)<mask) discard;
 	}
 	vec3 rgb = texel.rgb;
 	if (!OUTPUT_IS_SRGB) rgb = pow(rgb,vec3(1./2.2));
@@ -58,10 +62,10 @@ void fragment() {
 		mask *= (1.-smoothstep(.76,.84,UV.y));
 		float detail = dot(rgb,vec3(.54,.4,.06));
 		float t = ripeness + .072*(.45-detail);
-		vec3 tint = mix(vec3(.44,.56,.215),vec3(.89,.65,.165),smoothstep(-.10,.27,t));
-		tint = mix(tint,vec3(.95,.394,.09),smoothstep(.20,.56,t));
-		tint = mix(tint,vec3(.81,.149,.061),smoothstep(.46,.82,t));
-		tint = mix(tint,vec3(.655,.066,.078),smoothstep(.74,1.055,t));
+		vec3 tint = mix(vec3(.44,.56,.215),vec3(.837,.638,.214),smoothstep(-.10,.27,t));
+		tint = mix(tint,vec3(.89,.425,.145),smoothstep(.20,.56,t));
+		tint = mix(tint,vec3(.77,.223,.092),smoothstep(.46,.82,t));
+		tint = mix(tint,vec3(.62,.137,.106),smoothstep(.74,1.055,t));
 		tint = mix(tint, mix(vec3(.48,.72,.22),vec3(.77,.78,.32),t),climate.x);
 		tint = mix(tint, mix(vec3(.19,.48,.18),vec3(.48,.63,.18),t),climate.y);
 		vec3 pigment = tint*detail*1.56;

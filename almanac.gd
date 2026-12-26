@@ -176,12 +176,12 @@ func illuminate(game,district,distance):
 	var env=game.town_env
 	var sun=game.sunlight
 	var night=Color("354d83")
-	var mist=Color("e3d5b8").lerp(Color(.72,.78,.84),district)
-	var shade=Color("b1c3dc").lerp(Color(.55,.66,.88),district)
+	var mist=Color("e4ddca").lerp(Color(.74,.79,.81),district)
+	var shade=Color("b1c3dc").lerp(Color(.63,.72,.84),district)
 	env.fog_light_color=night.lerp(mist,daylight).lerp(Color("ffaf80"),twilight*(.56+.22*district))
-	env.ambient_light_color=Color("526bb4").lerp(shade,daylight).lerp(Color("ac84a2"),twilight*.47)
+	env.ambient_light_color=Color("677fa8").lerp(shade,daylight).lerp(Color("ac84a2"),twilight*.47)
 	env.ambient_light_energy=lerpf(.34,.54-.065*district,daylight)
-	sun.light_color=Color("98caff").lerp(Color("ffe4bc"),daylight).lerp(Color("ffa560"),twilight)
+	sun.light_color=Color("98caff").lerp(Color("ffebd2"),daylight).lerp(Color("ffb97c"),twilight)
 	sun.light_energy=lerpf(.18,.74+.12*district,daylight)+twilight*.26
 	var arc=clampf((hour-5.)/14.,0.,1.)
 	sun.rotation_degrees=Vector3(-13.-46.*sin(arc*PI)-darkness*23.,lerpf(-88,88,arc)+92.*smoothstep(19.,24.,hour)-92.*(1.-smoothstep(0.,5.,hour)),0)
@@ -191,9 +191,8 @@ func illuminate(game,district,distance):
 		canopy_paint.set_shader_parameter("sky_light",Vector2(twilight*(1.-air.x),air.x))
 	for grain in fields:
 		grain.set_shader_parameter("sky_light",Vector2(twilight*(1.-air.x),air.x))
-	sun.directional_shadow_blend_splits=true
 	sun.shadow_blur=1.51+.14*district+.26*air.x
-	sun.shadow_opacity=.97-.11*daylight-air.x*.32
+	sun.shadow_opacity=.89-.14*daylight-air.x*.29
 	game.hearth.light_energy=.54+.94*darkness+.19*air.x
 	game.porch_lamp.light_energy=(.81*darkness+.26*twilight)*(1.+.024*sin(game.clock*3.8))
 	game.porch_lamp.visible=game.porch_lamp.light_energy>.01 and game.hero.position.x<12.
@@ -218,7 +217,7 @@ func illuminate(game,district,distance):
 		env.fog_light_color=env.fog_light_color.lerp(Color("9eacaa"),daylight*.32)
 		env.ambient_light_color=env.ambient_light_color.lerp(Color("a9bcca"),daylight*.62)
 		env.ambient_light_energy+=.049*daylight+air.x*.065
-		sun.light_color=sun.light_color.lerp(Color("ffe3bb"),daylight*.34)
+		sun.light_color=sun.light_color.lerp(Color("ffead0"),daylight*.34)
 		sun.light_energy*=.83
 		game.fill_light.light_energy+=daylight*.033
 		var cast=-sun.global_basis.z

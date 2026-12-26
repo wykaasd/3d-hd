@@ -49,63 +49,6 @@ def slab(x,z,w,d,y,c,edge):
     face(inset,c)
 
 
-def stone_yard():
-    box(0,-.373,0,24,.74,18,'686664')
-    for z in range(-11,12):
-        size = .736
-        centers = [0] + [n*1.322*s for n in range(1,8) for s in (-1,1)]
-        for xx in centers:
-            x = xx+(.661 if z%2 else 0)
-            if abs(x)>8.2 or z<-8 or (z>9 and abs(x)>3.): continue
-            c = rng.choice(('c3b69d','c7bda5','beb49d','c4b9a2','c0b299','b1ad9e'))
-            slab(x,z*size,1.313,.726,.012,c,'8e897f')
-    # Shallow stone dais. The ring is flush, allowing clips to play anywhere.
-    for y,rad,c,r in [(.013,3.18,'6f7771',3.08),(.014,3.06,'b6894f',3.017),
-                      (.014,2.99,'647172',2.84),(.014,2.815,'756e61',2.79),
-                      (.014,.9,'746e62',.847),(.015,.812,'94846a',.779)]:
-        disc(0, y, .05, rad,c,r)
-    for j in range(12):
-        a=tau*j/12
-        for r in (2.685,2.732):
-            disc(0,.015,.05,r,'887353',r-.021,a-.13,a+.13,6)
-        t=p(sin(a),0,cos(a))
-        v=up.cross(t)
-        for r,height,width in [(2.92,.064,.108),(2.53,.142,.08),(.988,.081,.046)]:
-            pt=p(0,.016,.05)+t*r
-            face([pt-t*height,pt+v*width,pt+t*height,pt-v*width],gold if r>2.9 else '8b714e')
-    for j in range(6):
-        t=p(sin(j*tau/6),0,cos(j*tau/6))
-        v=up.cross(t)
-        center = p(0,.016,.05)
-        for s in (-1,1):
-            face([center+t*.1,center+t*.36+v*.122*s,center+t*.727], 'ae8852' if s<0 else '908069')
-    # Bands of ochre, gold and slate mark the outer margins of the practice court.
-    for s in (-1,1):
-        for k in range(13):
-            slab(-6.9+k*1.15,5.44*s,1.14,.48,.017,'887d6f','61594f')
-        for k in range(9):
-            slab(7.18*s,4.6-k*1.15,.48,1.14,.017,'887d6f','61594f')
-        for shift, w, c in [(-.1,.024,'cab488'),(.108,.05,'525759')]:
-            box((7.18+shift)*s,.018,0,w,.003,10.36,c)
-            box(0,.018,(5.44+shift)*s,14.36,.003,w,c)
-    # Loose maple leaves concentrated towards the edges of the yard.
-    for i in range(400):
-        x = rng.uniform(-7.6,7.6)
-        z = rng.uniform(-5.7,6.97)
-        if (x*x+z*z < 23 and rng.random()<.9) or (z>5.2 and abs(x)>5.8): continue
-        a=rng.random()*tau
-        r=rng.uniform(.032,.088)
-        v=p(sin(a)*r,0,cos(a)*r)
-        at=p(x,.024,z)
-        w=up.cross(v)
-        tip = at+v*1.26+up*r*.102
-        color =rng.choice(('dc481b','bc2518','e77d28','df892e','993120'))
-        for j in (-1,1):
-            face([at-v*.69,at+w*.53*j-v*.11,at+w*.73*j+v*.56,at+v*.44],color)
-            face([at,at+w*.26*j+v*.12,tip],color)
-    complete('TrainingCourt')
-
-
 def wooden_plinth(w,d,h,deck=True):
     for y,height,width,depth,c in [(-.05,.36,w+.18,d+.22,grey),(.112,.09,w+.22,d+.27,stone),
                 (.208,.122,w+.11,d+.15,timber), (h-.044,.09,w+.21,d+.28,brass)]:
@@ -166,52 +109,6 @@ def crossed_brace(x,y,z,sign):
     for i,c in enumerate((timber,brass)):
         beam(a+p(0,-.57-.16*i,0),a+p(sign*(.85+.27*i),0,0),.089-.058*i,c,4)
     beam(a+p(sign*.306,0,0),a+p(sign*.306,-.402,0),.039,teal,5)
-
-
-def hall():
-    wooden_plinth(15.77,3.38,.341)
-    for k in range(3):
-        box(0,.058+.13*k,2.06-.22*k,3.42,.115,.48,(stone,pale,stone)[k])
-    facade(p(-6.9,.382,.34),p(6.9,.382,.34),3.39,9,True)
-    box(0,2.014,-.716,13.77,3.34,2.084,red)
-    for s in (-1,1):
-        for x in (1.864,4.615,7.208):
-            column(x*s,1.513,3.4,.382,.176)
-            crossed_brace(x*s,3.449,1.486,-s)
-        for x in (2.59,5.93):
-            lantern(p(x*s,3.532,1.768),.968)
-        balustrade(p(s*1.874,.38,1.523),p(s*7.208,.38,1.523),15)
-        for x in (3.65,5.014):
-            box(s*x,.725,1.267,.997,.105,.32,timber)
-        # Woven narrow blue banners at the far ends.
-        for j in range(7):
-            k0=j/7
-            k1=(j+1)/7
-            def flag(u,v):
-                return p((6.316+.614*u)*s,3.29-1.795*v-.209*v*(1-abs(u-.5)*2),
-                         1.73+sin(u*5.8+.3)*.06*v)
-            for v0,v1,c in ((0,.115,brass),(.115,.89,dark),(.89,.945,gold),(.945,1.,teal)):
-                face([flag(k0,v0),flag(k1,v0),flag(k1,v1),flag(k0,v1)],c)
-    ceiling(3.976,15.44,3.45)
-    plaque(0,3.046,1.804,4.39,.724)
-    # Gold-edged diamond friezes along the eave.
-    for s in (-1,1):
-        for j in range(9):
-            x=s*(2.38+.567*j)
-            anchor=p(x,3.59,1.885)
-            a=p(.21,0,0)
-            face([anchor-up*.08,anchor+a,anchor+up*.08,anchor-a],gold)
-    complete('AncestralHall',0,-7.55)
-    hip_roof(3.95,8.67,2.58,6.83,.124,1.8,.724)
-    crest(0,5.81,0,6.92)
-    turned(p(0,5.824,0),[(0,.196,slate),(.119,.122,gold),(.207,.156,brass),(.427,.015,gold)])
-    for s in (-1,1):
-        for k in (-1,1):
-            for i in range(3):
-                t=.19+.128*i
-                at=p((8.67-(8.67-6.83)*t)*s,3.955+1.80*t**1.72+.724*(1-t)**2,(2.58-2.456*t)*k)
-                turned(at,[(0,.103,slate),(.118,.092,lip),(.158,.074,brass),(.271,.025,lip)],6)
-    complete('AncestralRoof',0,-7.55)
 
 
 def side_lodge(west):
@@ -291,37 +188,6 @@ def bowl(at):
 def jar(at,scale=1.):
     turned(at,[(y*scale,r*scale,c) for y,r,c in [(0,.212,ink),(.092,.256,timber),(.42,.331,plume),
             (.629,.311,'924926'),(.701,.188,timber),(.751,.22,brass),(.812,.219,red),(.86,.042,vermilion)]],11)
-
-
-def gate():
-    for s in (-1,1):
-        column(s*2.371,0,3.584,0,.22)
-        column(s*3.476,0,3.384,0,.144)
-        crossed_brace(s*2.374,3.022,0,-s)
-        for j in range(4):
-            box(s*2.931,.541+.641*j,0,1.069,.062,.244,brass if j==3 else red)
-        for j in range(3):
-            box(s*(2.634+.282*j),1.502,0,.067,1.945,.17,teal)
-        for j in range(3):
-            for a in (-1,1):
-                top=p(s*2.931,1.138+.641*j,.137*a)
-                left=p(s*2.55,.866+.641*j,.137*a)
-                bottom=p(s*2.931,.579+.641*j,.137*a)
-                right=p(s*3.331,.866+.641*j,.137*a)
-                for start,end in [(left,top),(top,right),(right,bottom),(bottom,left)]:
-                    beam(start,end,.03,gold,5)
-        lantern(p(s*1.725,3.144,.382),.811)
-    for y,w,h,c in [(2.942,7.606,.152,ink),(3.04,7.788,.052,brass),
-                    (3.16,7.858,.178,teal),(3.284,7.96,.061,gold),(3.414,7.824,.179,red)]:
-        box(0,y,0,w,h,.471,c)
-    plaque(0,2.99,1.061,2.484,.92)
-    for s in (-1,1):
-        box(.908*s,3.312,.566,.11,.172,1.064,red)
-    for i in range(19):
-        box(.388*(i-9),3.499,0,.103,.124,2.03,timber)
-    hip_roof(3.704,4.449,1.356,3.038,.084,.979,.551)
-    crest(0,4.716,0,3.136)
-    complete('MountainGate',0,8.5)
 
 
 def front_wall():
@@ -483,12 +349,17 @@ def little_assets():
 
 
 def build():
-    stone_yard()
-    hall()
+    from tang_court import build_court
+    from tang_hall import build_hall
+    from tang_gate import build_gate
+    from tang_flanks import build_flanks
+    build_court()
+    build_hall()
     side_lodge(True)
     side_lodge(False)
-    gate()
+    build_gate()
     front_wall()
+    build_flanks()
     rollcall()
     water()
     training()

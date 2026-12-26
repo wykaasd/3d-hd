@@ -336,6 +336,10 @@ func run(scene):
 	await check_pharmacy()
 	await check_hospitality()
 	await check_trades()
+	# In fixed-fps runs the last sound can still be queued on the audio thread.
+	for player in game.find_children("*","AudioStreamPlayer",true,false):
+		player.stop()
+	await game.get_tree().create_timer(.25).timeout
 	print("FINISHED failures=",failures)
 	game.get_tree().quit(failures)
 

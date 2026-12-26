@@ -189,6 +189,46 @@ func checks():
 	var hit=game.pick_ground(pixel)
 	if hit==null or hit.distance_to(target)>=.01: issue("北坡点选",str(xy(hit)))
 
+func check_rendering():
+	var start=hero.here()
+	var yaw=game.orbit
+	var houses=0
+	var variants={}
+	for row in game.town.obstacles:
+		var house=row[0]
+		if not house.name.begins_with("House"):continue
+		houses+=1
+		var mesh=house.mesh
+		variants[mesh]=true
+		if mesh.get_surface_count()!=2 or mesh.surface_get_material(0)!=mesh.surface_get_material(1):
+			issue("房屋立面/"+house.name,"主体与门窗应共用材质")
+		if mesh.shadow_mesh and mesh.shadow_mesh.get_surface_count()!=mesh.get_surface_count():
+			issue("房屋阴影/"+house.name,"阴影表面不匹配")
+	stats.facades=houses
+	stats.variants=variants.size()
+	if houses!=game.town.layout.houses.size():issue("立面总数",str(houses))
+	if root.msaa_3d<Viewport.MSAA_4X:issue("抗锯齿","主视口未开启 4 倍多重采样")
+	var surfaces=0
+	for node in game.town.get_children():
+		if not node is MeshInstance3D or node.material_override!=game.town.river_surface:continue
+		surfaces+=1
+		if node.layers & game.mirror.cull_mask:issue("水面反射/"+node.name,"镜像中包含水面本身")
+	if surfaces!=3:issue("河面总数",str(surfaces))
+	hero.warp(Vector2(182,49))
+	for i in 12:
+		game.orbit=TAU*i/12.
+		game.update_view(0,true)
+		if game.reflected.render_target_update_mode!=SubViewport.UPDATE_ALWAYS:
+			issue("石桥倒影/"+str(i),"旋转时意外关闭")
+	game.overview=true
+	game.update_view(0,true)
+	if game.reflected.render_target_update_mode!=SubViewport.UPDATE_DISABLED:
+		issue("全景倒影","远景仍渲染镜面")
+	game.overview=false
+	game.orbit=yaw
+	hero.warp(start)
+	game.update_view(0,true)
+
 func shops():
 	for key in SHOPS:
 		var spec=SHOPS[key]
@@ -258,6 +298,7 @@ func _audit():
 	game.update_people(0.)
 	await RenderingServer.frame_post_draw
 	print("QA ",DisplayServer.get_name()," ",Engine.get_version_info().string," spawn=",report.spawn)
+	check_rendering()
 	residents()
 	checks()
 	shops()

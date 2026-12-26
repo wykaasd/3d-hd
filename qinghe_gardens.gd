@@ -3,7 +3,9 @@ extends "res://luoxia/masonry.gd"
 # Low planting is deliberately restricted to verge pixels. Higher branches
 # and the only solid trunks are placed by the town layout.
 var mask:Image
-var shade:=Image.create(800,600,false,Image.FORMAT_R8)
+# Red stores contact shade. Green holds the projected canopy footprint and
+# blue the lantern pools, independent of the per-object light count limit.
+var shade:=Image.create(800,600,false,Image.FORMAT_RGB8)
 var town
 const GRASS=[Color("9c9c4f"),Color("657d46"),Color("968249"),Color("48674b")]
 const BUSH=[Color("425e43"),Color("8c9244"),Color("68672e"),Color("aa702f")]
@@ -21,6 +23,24 @@ func plant(scene):
 		var dx=Vector2.RIGHT.rotated(-entry[2]*PI*.5)
 		for step in [-1,0,1]:daub(p+dx*step*2.7,5.25,.73)
 	for entry in town.layout.stalls:daub(Vector2(entry[0],entry[1]),2.72,.51)
+	for prop in town.additions:
+		var pos=Vector2(prop.position.x,prop.position.z)
+		var size=prop.get_aabb().size
+		daub(pos,clampf(maxf(size.x,size.z)*.81,.62,2.54),.62)
+	for lamp in town.lamps:
+		daub(Vector2(lamp.position.x,lamp.position.z),4.7,.93,2)
+	for row in town.obstacles:
+		var node=row[0]
+		if node.name.begins_with("Lamp"):
+			daub(Vector2(node.position.x,node.position.z),1.12,.84)
+		elif node.name.begins_with("Festival"):
+			for j in [-1,0,1]:
+				var spot=node.to_global(Vector3(2.46*j,0.,0.))
+				daub(Vector2(spot.x,spot.z),3.66,.75,2)
+		elif node.name.begins_with("House"):
+			for side in [-1,1]:
+				var spot=node.to_global(Vector3(side*2.41,0.,3.75))
+				daub(Vector2(spot.x,spot.z),3.7,.6,2)
 	for entry in town.layout.walls:
 		for i in range(1,entry.size()):
 			var a=Vector2(entry[i-1][0],entry[i-1][1])
@@ -33,6 +53,7 @@ func plant(scene):
 					if open(p):shrub(p,rng.randf_range(.36,.77))
 	for tree in town.layout.trees:
 		var p=Vector2(tree[0],tree[1])
+		daub(p,tree[3]*.69,1.,1)
 		daub(p,tree[3]*.66,.55)
 		daub(p,1.4,.8)
 		for j in 8:
@@ -62,9 +83,11 @@ func plant(scene):
 			var q=p+Vector2(rng.randf_range(-.49,.49),rng.randf_range(-.49,.49))
 			grass(at(q)-UP*.035,height,GRASS[i%4],i%12==0)
 	daub(Vector2(173,3),5.1,.66)
+	daub(Vector2(173,3),6.9,1.,1)
 	daub(Vector2(187,6),1.92,.72)
 	daub(Vector2(182,-10),10.,.76)
 	daub(Vector2(157,-46),4.5,.62)
+	town.light_field=shade
 	shade.generate_mipmaps()
 	town.pavement.set_shader_parameter("shelter",ImageTexture.create_from_image(shade))
 	var bush=MeshInstance3D.new()
@@ -82,15 +105,17 @@ func open(p:Vector2,threshold=.27):
 	var pixel=Vector2i((p-Vector2(75,-74))*12.)
 	return mask.get_pixel(pixel.x,pixel.y).r<threshold and town.elevation(p)>=.0
 
-func daub(p:Vector2,r:float,amount:float):
+func daub(p:Vector2,r:float,amount:float,channel:=0):
 	var center=(p-Vector2(75,-74))*4.
 	r*=4.
 	for i in range(maxi(0,int(center.x-r)),mini(800,int(center.x+r+1))):
 		for j in range(maxi(0,int(center.y-r)),mini(600,int(center.y+r+1))):
 			var w=1.-Vector2(i,j).distance_squared_to(center)/(r*r)
 			if w>0.:
-				var tone=amount*w*w
-				if shade.get_pixel(i,j).r<tone:shade.set_pixel(i,j,Color(tone,0,0))
+				var old=shade.get_pixel(i,j)
+				var coverage=w if channel==1 else w*w
+				old[channel]=maxf(old[channel],coverage*amount)
+				shade.set_pixel(i,j,old)
 
 func at(p:Vector2)->Vector3:
 	return Vector3(p.x,town.ground(p),p.y)

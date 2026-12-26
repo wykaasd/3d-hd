@@ -10,6 +10,8 @@
 
 在镇内按 M 打开本地舆图。左边选 15 处街坊之一，再按「循路前往」，或点右边的六家店，角色会走到门外。手动移动可随时接管。建议从西门沿百铺街走到问仙塔，在银杏树下向南转，过石拱桥到清河埠。沿南岸往西是渔市和木桥，往东是仓街和廊桥。回到塔前向北上石阶，经过书院可以继续去落霞岭。
 
+在回春堂转动镜头可近看木门、窗棂和布幌。在石拱桥上按 F6 切换晨昏，按 F8 切换天气，可查看水面倒影、湿瓦和雨圈。按 F9 恢复正常时间。
+
 ### 主线与其他入口
 
 双击 `bridge_preview.cmd` 可单独试玩「云海仙门」，从桥心开始，试玩不会读取或写入角色存档。
@@ -40,6 +42,16 @@
 - 使用 Godot 图形模式运行 `--path . -- --check --seasons`，复查原有流程与新增时间测试，只写入 season_ 开头的实机图，使用独立测试存档。
 
 ## 工程
+
+### 清河镇的材质与光照
+
+- `qinghe_facades.gd` 给原有房屋添加第二个网格表面，64 栋房屋共用 8 套组合。构件和主体共用材质与遮挡过渡。替换房屋模型时请保留 `blender/qinghe.py` 的局部原点、顶点颜色与楼层高度。
+- `tools/materials.cjs` 生成三张可平铺的数据贴图。木纹、灰泥和雨痕分别存入 `qinghe_fibres.png` 的红、绿、蓝通道，瓦片与石板的三通道存储高度、接缝明暗和色差。贴图已提交，安装与 chart.cjs 相同的依赖后可用 `node tools/materials.cjs` 重新生成。导入时保留多级纹理，材质按非颜色数据读取。
+- `qinghe_gardens.gd` 在开局生成接触阴影、树冠和灯笼的覆盖图。街道与人物共用它。水面使用渲染层 2，倒影相机只看层 1，避免水面自反射。俯瞰时关闭镜面视口，保留桥船、岸石的接触阴影和低频水纹。
+- 兼容渲染器默认使用 4 倍 MSAA。镇内 3D 画面在较小窗口下最高按 1.5 倍边长渲染，额外采样以 2560 × 1440 的像素总量为限，大窗口保持原分辨率。界面与舆图在后续画布层绘制。检查脚本也复查房屋阴影表面和石桥转向时的倒影开关。
+
+### 场景与路网
+
 - 清河镇场景在 main.tscn 中的 Qinghe 节点。layout.json 定义路网、河岸、房屋、树木和街坊。建筑朝向的单位是四分之一圈，可以取小数。qinghe.gd 组装街区、地形、遮挡和碰撞。qinghe_banks.gd 构建驳岸与桥梁，qinghe_landmarks.gd、qinghe_gardens.gd、qinghe_fishing.gd 分别生成地标、植被与滨水陈设。blender/qinghe.py 构建房屋等模块并导出 blender/quarters.blend 和 models/quarters.glb。
 - 路面和舆图已生成。若修改路网，先在工程外安装 Node.js 依赖 `@napi-rs/canvas@1.2.1` 并把依赖目录 node_modules 加入 NODE_PATH，在工程根目录运行 `node tools/chart.cjs` 重新生成 art/ways.png 和 art/qinghe.png，再用 Godot 导入。检查 qinghe_atlas.gd 里的街坊落点，运行图形模式 `godot --path . -- --check` 检查 15 个街坊和 6 个店铺的引路。
 - townsfolk.json 保存镇民路线与对白。node tools/townsfolk.cjs --new 只重绘新增的 36 位镇民，并保留现有路线和对白。省略 --new 则重绘全部镇民。使用 Godot 重新导入生成的 PNG 和 GLB 后运行检查。

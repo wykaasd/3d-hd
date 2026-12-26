@@ -1,5 +1,7 @@
 extends Node3D
 
+const QingheWater=preload("res://qinghe_water.gd")
+
 var data = JSON.parse_string(FileAccess.get_file_as_string("res://journey.json"))
 var hero = preload("res://hero.gd").new()
 @onready var land = $Landscape
@@ -415,6 +417,8 @@ func _spawn():
 		actors.append(actor)
 
 func update_people(delta):
+	var in_street=in_town and not shop.visible
+	hero.sprite.modulate=town.sprite_light(hero.here(),world_time) if in_street else Color.WHITE
 	for actor in actors:
 		var speaking=actor.sprite==dialogue.speaker
 		var working=actor.name!="何玉麒" and not shop.visible and (world_time.on_duty(actor) or speaking)
@@ -467,6 +471,8 @@ func update_people(delta):
 		var frame = int(8*actor.phase if mode==1 else clock*4)%8
 		actor.sprite.frame = (["front","right","back","left"].find(actor.dir)*4+mode)*8+frame
 		var point = actor.point
+		if actor.get("town",false):
+			actor.sprite.modulate=town.sprite_light(point,world_time)
 		var ground = max(hero.floor_at(point),0)
 		actor.shadow.position = Vector3(point.x,ground+0.017,point.y)
 		actor.sprite.position = actor.shadow.position+Vector3.UP*actor.height*0.46
@@ -485,6 +491,13 @@ func update_view(delta,snap=false):
 	ridge.reveal=move_toward(ridge.reveal,1. if ridge.looking else 0.,delta*.72)
 	var gaze=smoothstep(0.,1.,ridge.reveal)
 	town.visible = left>49 and not shop.visible
+	# Supersample thin latticework and leaf silhouettes in smaller windows.
+	# Leave the separate canvas UI at native resolution and cap the extra work.
+	var viewport=get_viewport()
+	var pixels=get_window().size.x*get_window().size.y
+	var scale_3d=clampf(sqrt(3686400./maxi(pixels,1)),1.,1.5) if in_town else 1.
+	if not is_equal_approx(viewport.scaling_3d_scale,scale_3d):
+		viewport.scaling_3d_scale=scale_3d
 	land.visible=not shop.visible
 	$Pavilion.visible=not shop.visible
 	sky.visible=not shop.visible
@@ -537,6 +550,7 @@ func update_view(delta,snap=false):
 		focus_effect.set_shader_parameter("dialogue",framing)
 		focus_effect.set_shader_parameter("panorama",maxf(float(overview),maxf(.33*mountain,gaze)))
 		focus_effect.set_shader_parameter("urban",district*(1.-.29*mountain))
+		focus_effect.set_shader_parameter("town",district*(1.-mountain) if not shop.visible else 0.)
 	world_time.illuminate(self,district,distance)
 	if shop.visible:
 		sunlight.light_energy=.24
@@ -562,6 +576,8 @@ func update_view(delta,snap=false):
 		mirror.look_at(Vector3(target.x,-0.82-target.y,target.z))
 	else:
 		ridge.reflection(reflected,mirror,camera.position,target,on_ridge and not overview and point.distance_to(Vector2(166,-99))<28.)
+		if town.visible and not on_ridge and not shop.visible:
+			QingheWater.reflect(self)
 	atmosphere()
 	sky.texture = preload("res://art/road.webp") if outside else preload("res://art/valley.webp")
 	sky.position = Vector2(-247+214*sin(orbit)-minf(left,80)*.64,0)

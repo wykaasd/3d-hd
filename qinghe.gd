@@ -15,6 +15,7 @@ var paints=[]
 var pavement=ShaderMaterial.new()
 var river_surface=ShaderMaterial.new()
 var lamps = []
+var light_field:Image
 var litter
 var leaves = []
 var additions = []
@@ -146,6 +147,7 @@ func join_road(land):
 		if origin.x>81 and origin.x<87 and origin.z>0 and origin.z<4:
 			batch.hide()
 	typeface.font_names = PackedStringArray(["KaiTi","STKaiti","Microsoft YaHei"])
+	typeface.generate_mipmaps=true
 	blocked.clear()
 	var prefabs = preload("res://models/quarters.glb").instantiate()
 	for node in prefabs.find_children("*","MeshInstance3D",true,false):
@@ -157,12 +159,18 @@ func join_road(land):
 		surface.set_shader_parameter("lit_windows",kind.begins_with("House") or kind=="SevenStoreys")
 		surface.set_shader_parameter("lit_lamps",kind.begins_with("House") or kind.begins_with("Awning") or kind in ["Lamp","Festival","Bridge","Barge","WestGate"])
 		if kind.begins_with("House"):
-			var tones=[Vector3(.96,1.06,1.07),Vector3(.98,.98,1.),Vector3(1.13,1.07,1.),Vector3(1.23,1.13,1.03)]
-			surface.set_shader_parameter("tile_glaze",tones[int(kind.right(1))])
+			var style=int(kind.right(1))
+			var tones=[Vector3(.92,1.04,1.02),Vector3(.94,.97,1.),Vector3(1.04,1.02,.96),Vector3(1.1,1.04,.98)]
+			surface.set_shader_parameter("tile_glaze",tones[style])
+			surface.set_shader_parameter("house_width",layout.widths[style])
+		if kind.begins_with("House") or kind in ["SevenStoreys","WestGate","Wall","Barge","Festival","Lamp"] or kind.begins_with("Awning"):
+			surface.set_shader_parameter("built",true)
+		surface.set_shader_parameter("can_clear",true)
 		surface.set_shader_parameter("lighting_offset",posmod(hash(kind),31)*.01)
 		paints.append(surface)
 	prefabs.free()
 	build_streets()
+	preload("res://qinghe_facades.gd").new().build(self)
 	build_ground()
 	preload("res://qinghe_landmarks.gd").new().build(self)
 	build_waterfront()
@@ -172,11 +180,16 @@ func join_road(land):
 	create_lights()
 	dress_districts()
 	preload("res://qinghe_gardens.gd").new().plant(self)
-	for surface in paints:surface.set_shader_parameter("town_palette",true)
+	for surface in paints:
+		surface.set_shader_parameter("town_palette",true)
+		surface.set_shader_parameter("fibres",preload("res://art/qinghe_fibres.png"))
+		surface.set_shader_parameter("tiles",preload("res://art/qinghe_tiles.png"))
 
 func build_ground():
 	pavement.shader=preload("res://street.gdshader")
 	pavement.set_shader_parameter("coverage",preload("res://art/ways.png"))
+	pavement.set_shader_parameter("flags",preload("res://art/qinghe_stone.png"))
+	pavement.set_shader_parameter("weathering",preload("res://art/qinghe_fibres.png"))
 	river_surface.shader=preload("res://river.gdshader")
 	var backing=ShaderMaterial.new()
 	backing.shader=preload("res://foothills.gdshader")
@@ -205,11 +218,16 @@ func piece(id,spot,turns,base,fade=true):
 func sign_on(parent,words,anchor,flip=false):
 	if not words: return
 	var label=Label3D.new()
-	label.font=typeface
-	label.font_size=59
-	label.pixel_size=.008
-	label.outline_size=6
-	label.modulate=Color("ffe79d")
+	var brush=FontVariation.new()
+	brush.base_font=typeface
+	brush.variation_embolden=.54
+	label.font=brush
+	label.font_size=80
+	label.pixel_size=.006
+	label.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	label.outline_size=4
+	label.outline_modulate=Color("361e11")
+	label.modulate=Color("ffe7a4")
 	label.text=words
 	label.position=anchor
 	if flip: label.rotation.y=PI
@@ -264,6 +282,8 @@ func foundation(spot,radius,base,turn):
 	var stone=StandardMaterial3D.new()
 	stone.albedo_texture=preload("res://art/stone.webp")
 	stone.uv1_triplanar=true
+	stone.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	stone.albedo_color=Color("918676")
 	stone.uv1_scale=Vector3.ONE*.39
 	slab.mesh=BoxMesh.new()
 	slab.mesh.size=Vector3(radius.x*2,4,radius.y*2)
@@ -274,7 +294,7 @@ func foundation(spot,radius,base,turn):
 
 func build_waterfront():
 	for row in layout.boats:
-		var boat=piece("Barge",Vector2(row[0],row[1]),row[2],-.26,false)
+		var boat=piece("Barge",Vector2(row[0],row[1]),row[2],-.325,false)
 		boats.append([boat,boat.position])
 
 func decorate():
@@ -534,6 +554,19 @@ func dress_districts():
 		add_child(light)
 		lamps.append(light)
 
+# Pixel characters are unshaded by design. Sample the same light field as the
+# paving so they pick up lantern colour without losing their drawn outlines.
+func sprite_light(point:Vector2,weather)->Color:
+	var uv=((point-Vector2(75,-74))*4.).clamp(Vector2.ZERO,Vector2(798,598))
+	var x=floori(uv.x)
+	var y=floori(uv.y)
+	var a=light_field.get_pixel(x,y).lerp(light_field.get_pixel(x+1,y),uv.x-x)
+	var b=light_field.get_pixel(x,y+1).lerp(light_field.get_pixel(x+1,y+1),uv.x-x)
+	var shade=a.lerp(b,uv.y-y)
+	var daylight=Color.WHITE.lerp(Color(.78,.82,.89),clampf(.58*shade.r+.42*shade.g+.56*weather.air.x,0.,1.))
+	var lamp=Color(.63,.713,.91).lerp(Color(1.,.858,.692),shade.b)
+	return daylight.lerp(Color(1.,.875,.766),weather.twilight*.48).lerp(lamp,weather.darkness)
+
 func check_sight(eye,feet,overview,delta,snap):
 	if wide_view!=overview or last_center.distance_squared_to(feet)>4:
 		last_center=feet
@@ -548,12 +581,20 @@ func check_sight(eye,feet,overview,delta,snap):
 	for surface in paints: surface.set_shader_parameter("night",night)
 	for lantern in lamps:
 		lantern.visible=not overview and lantern.position.distance_squared_to(feet)<370
-		if lantern.visible: lantern.light_energy=.61+night*(3.55+.38*sin(lantern.position.x*3.))+.11*sin(town_clock*4.7+lantern.position.x)
+		if lantern.visible: lantern.light_energy=.12+night*(2.45+.26*sin(lantern.position.x*3.)+.07*sin(town_clock*3.+lantern.position.x))
 	var focus=feet+Vector3.UP*.93
 	for row in obstacles:
 		var node=row[0]
 		var bounds=row[1]
 		var covered=not overview and bounds.grow(.95).intersects_segment(eye,focus)!=null
+		if covered and node.name.begins_with("House"):
+			# A world-aligned box includes empty space beside rotated gables.
+			# Check the roof and the wall in the house's own coordinate system.
+			var local_box=node.get_aabb()
+			local_box.size.y-=1.0
+			covered=local_box.grow(.3).intersects_segment(node.to_local(eye),node.to_local(focus))!=null
+		elif covered and bounds.size.y<6.:
+			covered=node.get_aabb().grow(.17).intersects_segment(node.to_local(eye),node.to_local(focus))!=null
 		if covered and node.name.begins_with("WestGate"):
 			var local= node.to_local(focus)
 			if abs(local.x)<1.5 and abs(local.z)<2.4: covered=false
@@ -566,5 +607,5 @@ func step(delta,left):
 	orb.position.y=38.65+sin(town_clock*1.7)*.32
 	for row in boats:
 		var boat=row[0]
-		boat.position=row[1]+Vector3(0,.06*sin(town_clock*1.8),0)
+		boat.position=row[1]+Vector3(0,.032*sin(town_clock*1.45+row[1].x),0)
 		boat.rotation.x=.036*sin(town_clock*1.28+row[1].x)

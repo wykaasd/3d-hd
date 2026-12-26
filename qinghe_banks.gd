@@ -4,6 +4,8 @@ extends "res://luoxia/masonry.gd"
 # the walkable mesh are also the control points of the stone quay.
 var town
 var plan
+# Cache the stones that actually touch the water, in 4 m cells.
+var water_rocks={}
 const LAND_N=0
 const LAND_S=1
 const STREAM=2
@@ -18,9 +20,9 @@ func build_banks(scene):
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	sheet(LAND_N,254,164)
 	sheet(LAND_S,254,35)
-	sheet(STREAM,12,230)
-	sheet(CANAL,248,12)
-	sheet(LAKE,234,18)
+	sheet(STREAM,18,342)
+	sheet(CANAL,370,19)
+	sheet(LAKE,356,34)
 	bridge(Vector3(89,.19,3),Vector3(99,.19,3),5.0,true)
 	for bx in plan.bridges:
 		var cut=town.profile_at(plan.river,bx)
@@ -55,6 +57,9 @@ func commit_section(label,can_fade):
 	var paint=ShaderMaterial.new()
 	paint.shader=preload("res://painted.gdshader")
 	paint.set_shader_parameter("lit_lamps",can_fade)
+	paint.set_shader_parameter("can_clear",can_fade)
+	paint.set_shader_parameter("quay",true)
+	paint.set_shader_parameter("stone_blocks",preload("res://art/qinghe_stone.png"))
 	node.mesh.surface_set_material(0,paint)
 	town.paints.append(paint)
 	town.add_child(node)
@@ -64,7 +69,8 @@ func ground_point(mode,u,v):
 	if mode==STREAM:
 		var z=lerpf(-101.,111.,v)
 		var cut=town.profile_at(plan.westRiver,z)
-		return Vector3(cut.x+(u*2.-1.)*(cut.y+.48),-.38,z)
+		# Lower the western sheet at the confluence to avoid coplanar flicker.
+		return Vector3(cut.x+(u*2.-1.)*(cut.y+.48),-.38-.032*smoothstep(25.,37.,z),z)
 	if mode>=CANAL:
 		var x=lerpf(92.,344.,u)
 		var cut=town.profile_at(plan.river,x)
@@ -84,6 +90,7 @@ func ground_point(mode,u,v):
 func sheet(mode,cols,rows):
 	var points=PackedVector3Array()
 	var uv=PackedVector2Array()
+	var water_data=PackedVector2Array()
 	var idx=PackedInt32Array()
 	var stride=cols+1
 	for j in rows+1:
@@ -92,6 +99,7 @@ func sheet(mode,cols,rows):
 			var v=j/float(rows)
 			var pos=ground_point(mode,u,v)
 			points.append(pos)
+			if mode>=STREAM:water_data.append(preload("res://qinghe_water.gd").shade(pos,town,water_rocks))
 			uv.append(Vector2(v if mode!=STREAM else u,float(mode)))
 			if i<cols and j<rows:
 				var a=j*stride+i
@@ -106,12 +114,14 @@ func sheet(mode,cols,rows):
 	arrays[Mesh.ARRAY_VERTEX]=points
 	arrays[Mesh.ARRAY_TEX_UV]=uv
 	arrays[Mesh.ARRAY_NORMAL]=normals
+	if mode>=STREAM:arrays[Mesh.ARRAY_TEX_UV2]=water_data
 	arrays[Mesh.ARRAY_INDEX]=idx
 	var lane=MeshInstance3D.new()
 	lane.mesh=ArrayMesh.new()
 	lane.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	lane.material_override=town.pavement if mode<STREAM else town.river_surface
 	lane.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if mode>=STREAM:lane.layers=2
 	town.add_child(lane)
 	if mode<STREAM:
 		quay(points,rows*stride,1,cols,mode==LAND_N)
@@ -141,9 +151,19 @@ func quay(points,start,step,count,north):
 				var off=Vector3.LEFT if step!=1 else Vector3.BACK if north or center.z>61 else Vector3.FORWARD
 				for t in 3:
 					var r=rng.randf_range(.34,1.23)
-					rock(center+off*r+Vector3(rng.randf()-.5,-.61,rng.randf()-.5),r,r*.89)
+					var foot=center+off*r+Vector3(rng.randf()-.5,-.61,rng.randf()-.5)
+					rock(foot,r,r*.89)
+					if absf(foot.y+.38)<r:index_stone(Vector2(foot.x,foot.z),r)
 			continue
 		rail(a,end,north,i%27==15)
+
+func index_stone(pos,r):
+	var cell=Vector2i((pos/4.).floor())
+	for dx in [-1,0,1]:
+		for dz in [-1,0,1]:
+			var k=cell+Vector2i(dx,dz)
+			if not water_rocks.has(k):water_rocks[k]=[]
+			water_rocks[k].append([pos,r])
 
 func flight(a,b,width):
 	var dir=Vector3(b.x-a.x,0,b.y-a.y).normalized()

@@ -39,6 +39,7 @@ const RidgeAtlas = preload("res://luoxia/atlas.gd")
 func _ready():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	font.font_names = PackedStringArray(["KaiTi","STKaiti","Microsoft YaHei"])
+	prepare_minimaps()
 	view.size = Vector2i(380,430)
 	view.own_world_3d = true
 	view.transparent_bg = true
@@ -68,14 +69,23 @@ func _ready():
 				poly.append(Vector2(pair[0],pair[1]))
 			region.poly = poly
 
+func prepare_minimaps():
+	# Decode the four walking maps together during scene setup. Crossing a
+	# district must not trigger a texture load or read back the ridge map.
+	var pending = {}
+	for id in ["mini","lane","qinghe","luoxia"]:
+		var path = "res://art/"+id+".png"
+		if ResourceLoader.load_threaded_request(path,"Texture2D")==OK:
+			pending[id]=path
+	for id in pending:
+		pictures[id]=ResourceLoader.load_threaded_get(pending[id])
+	# Filter the fine terrain lines once before drawing at HUD size.
+	var small = pic("luoxia").get_image()
+	small.resize(198,198,Image.INTERPOLATE_LANCZOS)
+	pictures["luoxia_mini"] = ImageTexture.create_from_image(small)
+
 func pic(id):
 	if not pictures.has(id):
-		if id=="luoxia_mini":
-			# Filter the fine terrain lines once before drawing at HUD size.
-			var small = pic("luoxia").get_image()
-			small.resize(198,198,Image.INTERPOLATE_LANCZOS)
-			pictures[id] = ImageTexture.create_from_image(small)
-			return pictures[id]
 		var ext = ".webp" if id in ["pack","food","tiannan","kingdom","prefecture","county","valley","road"] else ".png"
 		pictures[id] = load("res://art/"+id+ext)
 	return pictures[id]
@@ -96,10 +106,10 @@ func button(rect,caption,active=false):
 
 func _process(delta):
 	age+=delta
-	if mode in ["bag","trade"] or (mode=="atlas" and level>=4):
+	if mode=="bag" or (mode=="trade" and game.shop.room!="Feast") or (mode=="atlas" and level==4 and not game.in_town):
 		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		var look = game.profile.gear.duplicate()
-		if mode=="trade" and game.shop.room!="Feast":
+		if mode=="trade":
 			var preview_id=game.OFFERS[game.shop.room][offer_index][0]
 			look[game.data.library[preview_id][1]]=preview_id
 		var item = current()
@@ -243,11 +253,12 @@ func draw_hud():
 	var active=tracking()
 	var objective=active[0]
 	var mark=active[1]
+	var action = game.nearby()
 	if mark!=null:
 		var center = mini_point(mark)
 		draw_circle(center,6,INK)
 		draw_colored_polygon(PackedVector2Array([center+Vector2.UP*6,center+Vector2.RIGHT*6,center+Vector2.DOWN*6,center+Vector2.LEFT*6]),Color("ffc23e"))
-		if stage<game.TARGETS.size() and not outside and not game.on_ridge and not game.nearby():
+		if stage<game.TARGETS.size() and not outside and not game.on_ridge and not action:
 			var goal = [Vector3(-2.08,1.73,-2.58) if game.inside else Vector3(-4,1.47,0.64),Vector3(-2.32,1.47,0.39)][stage]
 			var hint = game.camera.unproject_position(goal)+Vector2(0,sin(age*3)*4)
 			if Rect2(40,115,983,495).has_point(hint) and not game.camera.is_position_behind(goal):
@@ -255,8 +266,9 @@ func draw_hud():
 				draw_colored_polygon(PackedVector2Array([hint+Vector2.UP*12,hint+Vector2.RIGHT*7,hint+Vector2.DOWN*12,hint+Vector2.LEFT*7]),GOLD)
 				draw_circle(hint,3,CREAM)
 	var arrow = PackedVector2Array()
+	var player_spot=mini_point(position_world)
 	for point in [Vector2(0,-9),Vector2(6,6),Vector2(0,3),Vector2(-6,6),Vector2(0,-9)]:
-		arrow.append(mini_point(position_world)+point.rotated(-game.yaw))
+		arrow.append(player_spot+point.rotated(-game.yaw))
 	draw_polyline(arrow,INK,3,true)
 	draw_colored_polygon(arrow,Color("59f9e3"))
 	for index in 3:
@@ -264,7 +276,6 @@ func draw_hud():
 	text_at("WASD 行走　 Shift 跑步　 E 互动　 M 舆图　 B 行囊　 Esc 操作",36,687,16)
 	text_at(objective,917,688,21,GOLD,320)
 	prompt = Rect2()
-	var action = game.nearby()
 	if action:
 		var spot = game.camera.unproject_position(game.hero.position+Vector3.UP*2.13)
 		if game.ridge.looking: spot=Vector2(640,487)

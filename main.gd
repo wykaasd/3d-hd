@@ -34,6 +34,8 @@ var motes = []
 var camera = Camera3D.new()
 var sky = TextureRect.new()
 var music = AudioStreamPlayer.new()
+var footsteps := AudioStreamPlayer.new()
+var preparing := false
 var ui
 var meal
 var pack
@@ -112,8 +114,19 @@ func _ready():
 		add_child(interior)
 		interior.place_staff(actors)
 	reset(false)
-	if not pending_farewell():start_location()
 	hero.dress(profile.gear)
+	footsteps.stream=preload("res://audio/walk.wav")
+	footsteps.volume_db=-6
+	footsteps.max_polyphony=3
+	add_child(footsteps)
+	build_interface()
+	if not checks and DisplayServer.get_name()!="headless":
+		preparing=true
+		var card=preload("res://dawn/preparation.gd").new()
+		add_child(card)
+		await card.prepare(self)
+		preparing=false
+	if not pending_farewell():start_location()
 	add_child(music)
 	music.stream = load("res://audio/village.wav")
 	porch.hush=1. if pending_farewell() or (profile.stage<2 and hero.position.x<-.4) else 0.
@@ -123,7 +136,6 @@ func _ready():
 		muted=true
 	else:
 		music.play()
-	build_interface()
 	if not checks and not bridge_preview and not farewell_preview and (get_tree().has_meta("dawn_slot") or pending_farewell()):
 		resume_at_save()
 	if not checks and get_tree().get_meta("dawn_new",false):
@@ -269,13 +281,14 @@ func restore(location):
 		profile.thread_delivered=state.get("thread_delivered",false)
 
 func save_game():
+	if preparing:return false
 	# During the scene the hero is being staged. Keep the porch checkpoint.
 	if farewell:return true
+	autosave=0.0
 	if bridge_preview or farewell_preview:
 		hero.dress(profile.gear)
 		return true
 	profile.minutes=world_time.minutes
-	autosave=0.0
 	hero.dress(profile.gear)
 	var destination="user://ridge_check.json" if ridge_checks else "user://check.json" if checks else save_path
 	var spot=shop.entrance if shop.visible else hero.here()
@@ -291,6 +304,9 @@ func save_game():
 
 func sound(key):
 	if muted: return
+	if key=="walk":
+		footsteps.play()
+		return
 	var player = AudioStreamPlayer.new()
 	add_child(player)
 	player.stream = load("res://audio/"+key+".wav")
@@ -657,7 +673,7 @@ func rotate_view(angle):
 	orbit = wrapf(orbit+angle,-PI,PI)
 
 func _process(delta):
-	if not ui or arriving: return
+	if preparing or not ui or arriving: return
 	ui.queue_redraw()
 	porch.tick(delta)
 	if farewell:
@@ -676,8 +692,9 @@ func _process(delta):
 		update_people(0.)
 		return
 	world_time.tick(delta)
-	autosave+=delta
-	if autosave>=30 and not checks: save_game()
+	if not (checks or bridge_preview or farewell_preview):
+		autosave+=delta
+		if autosave>=30: save_game()
 	town.step(delta,hero.position.x)
 	rotate_view(delta*1.32*sensitivity*(int(Input.is_key_pressed(KEY_R))-int(Input.is_key_pressed(KEY_Q))))
 	var input = Vector2(int(held(KEY_D,KEY_RIGHT))-int(held(KEY_A,KEY_LEFT)),int(held(KEY_S,KEY_DOWN))-int(held(KEY_W,KEY_UP)))
@@ -1033,7 +1050,7 @@ func interact():
 		save_game()
 
 func _notification(what):
-	if checks: return
+	if checks or preparing: return
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and ui: save_game()
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and ui:
 		if farewell:farewell.cancel_skip()
@@ -1047,7 +1064,7 @@ func _notification(what):
 		music.stream_paused = ui.mode!=""
 
 func _input(event):
-	if not ui or arriving: return
+	if preparing or not ui or arriving: return
 	if farewell:
 		farewell.input_event(event)
 		return

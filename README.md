@@ -10,6 +10,17 @@
 - `almanac.gd` 调节天光与季节色。`village_surfaces.gd`、`tangmen/finish.gd` 和 `luoxia/mineral.gdshader` 处理不同建筑与地貌的材质。`flow_noise.gdshaderinc` 提供水流噪声。
 - `shop_lighting/` 已包含室内所需的光照贴图。改动家具布局后，可在工程根目录用 `python shop_lighting/source/bake.py` 重新生成，再让 Godot 导入图片。仅此步骤需要 NumPy、SciPy 和 Pillow。
 
+## 首次加载和寻路
+
+进入游戏时，章节画面会显示准备进度。程序在这段时间绘制村庄、道路、镇内外、店铺和山岭的代表性视角，提前建立阴影、水面和遮挡所需的着色器缓存。首次启动或显卡驱动更新后可能需要多等一会儿。准备期间禁止写入人物存档，结束后再恢复玩家位置与剧情。无图形测试会跳过这个阶段。
+
+室外鼠标寻路直接恢复 `navigation.json` 中的两张障碍网格，首次绕路无需重新遍历全图。修改地形、建筑、可通行区域后，请在项目根目录重新生成并校验。若修改了 `hero.gd` 中的地面或转角判定代码，先递增 `NAV_VERSION`。数据签名不匹配时，游戏会在加载阶段回退到原有碰撞检测并输出警告。
+
+```text
+godot --headless --path . --script res://tools/navigation.gd -- --bake
+godot --headless --path . --script res://tools/navigation.gd
+```
+
 ## 试玩
 
 ### 第一章 · 母亲的嘱托

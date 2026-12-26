@@ -20,7 +20,6 @@ var page="main"
 var elapsed=0.
 var intro=0.
 var closing=0.
-var fresh=false
 var wind=Vector2.ZERO
 var canvas:TextureRect
 var brush:TextureRect
@@ -165,7 +164,8 @@ func paint():
 		panel()
 	if closing>0.:
 		overlay.draw_rect(Rect2(0,0,1280,720),Color(INK,smoothstep(0.,.95,closing)))
-		if fresh:word("第一章　·　过桥要数人",0,369,31,Color(GOLD,smoothstep(.39,.94,closing)),1280)
+		word("第一章　·　过桥要数人",0,336,31,Color(GOLD,smoothstep(.39,.94,closing)),1280)
+		word("正在准备　青溪村",0,422,18,Color(PAPER,smoothstep(.6,1.,closing)),1280)
 
 func disabled(i):
 	if page=="main":return i in [0,2] and latest<0
@@ -254,7 +254,6 @@ func enter(slot_id,new_story):
 		return
 	get_tree().set_meta("dawn_slot",slot_id)
 	get_tree().set_meta("dawn_new",new_story)
-	fresh=new_story
 	closing=.001
 
 func choose():

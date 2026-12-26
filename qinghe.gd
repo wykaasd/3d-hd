@@ -7,10 +7,14 @@ static var blocked = {}
 var districts = layout.districts
 var assets = {}
 var obstacles = []
+var _sight_cells := {}
+var _sight_window := Rect2i()
+var _sight_candidates := {}
 var tree_groups = {}
 var sight=preload("res://sight.gd").new()
 var boats = []
 var night=0.0
+var _painted_night = -1.
 var paints=[]
 var pavement=ShaderMaterial.new()
 var river_surface=ShaderMaterial.new()
@@ -18,6 +22,9 @@ var lamps = []
 var light_field:Image
 var litter
 var leaves = []
+var _leaf_origins := PackedVector3Array()
+var _falling := MultiMesh.new()
+var _first_leaf := 0
 var additions = []
 var last_center=Vector3.INF
 var wide_view=false
@@ -180,6 +187,7 @@ func join_road(land):
 	create_lights()
 	dress_districts()
 	preload("res://qinghe_gardens.gd").new().plant(self)
+	_index_sight()
 	for surface in paints:
 		surface.set_shader_parameter("town_palette",true)
 		surface.set_shader_parameter("fibres",preload("res://art/qinghe_fibres.png"))
@@ -485,6 +493,16 @@ func autumn():
 	batch.instance_count=spots.size()*40
 	litter.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(litter)
+	# One moving batch shares the seasonal material of the fallen leaves.
+	# Preserve the original sibling indices as seeds for the drift animation.
+	_first_leaf=get_child_count()
+	_falling.transform_format=MultiMesh.TRANSFORM_3D
+	_falling.mesh=leaf_mesh
+	var airborne=MultiMeshInstance3D.new()
+	airborne.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	airborne.multimesh=_falling
+	add_child(airborne)
+	leaves.append(airborne)
 	var index=0
 	for spot in spots:
 		for sample in range(40):
@@ -494,12 +512,8 @@ func autumn():
 			batch.set_instance_transform(index,Transform3D(rot,Vector3(point.x,floor_height+.026,point.y)))
 			index+=1
 			if sample>=5: continue
-			var leaf=MeshInstance3D.new()
-			leaf.mesh=leaf_mesh
-			leaf.set_meta("origin",Vector3(point.x,floor_height,point.y))
-			leaf.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(leaf)
-			leaves.append(leaf)
+			_leaf_origins.append(Vector3(point.x,floor_height,point.y))
+	_falling.instance_count=_leaf_origins.size()
 
 func dress_districts():
 	autumn()
@@ -567,26 +581,61 @@ func sprite_light(point:Vector2,weather)->Color:
 	var lamp=Color(.63,.713,.91).lerp(Color(1.,.858,.692),shade.b)
 	return daylight.lerp(Color(1.,.875,.766),weather.twilight*.48).lerp(lamp,weather.darkness)
 
+# Static obstacles only. Index the same padded boxes as the ray test, after
+# the façades and quays have finished updating their bounds.
+const SIGHT_MARGIN = .95
+
+func _index_sight():
+	for row in obstacles:
+		var bounds:AABB=row[1].grow(SIGHT_MARGIN)
+		var low=key_for(Vector2(bounds.position.x,bounds.position.z))
+		var high=key_for(Vector2(bounds.end.x,bounds.end.z))
+		for x in range(low.x,high.x+1):
+			for z in range(low.y,high.y+1):
+				var cell=Vector2i(x,z)
+				if not _sight_cells.has(cell):_sight_cells[cell]=[]
+				_sight_cells[cell].append(row)
+
+func _select_sight(eye:Vector3,focus:Vector3,overview:bool):
+	var window:=Rect2i()
+	if not overview:
+		var a:Vector2i=key_for(Vector2(eye.x,eye.z))
+		var b:Vector2i=key_for(Vector2(focus.x,focus.z))
+		window=Rect2i(a.min(b),(a-b).abs()+Vector2i.ONE)
+	if window==_sight_window:return
+	_sight_window=window
+	# An object leaving the ray still needs to finish fading back in.
+	var next:Dictionary={}
+	for node in sight.states:next[node]=_sight_candidates[node]
+	for x in range(window.position.x,window.end.x):
+		for z in range(window.position.y,window.end.y):
+			for row in _sight_cells.get(Vector2i(x,z),[]):
+				next[row[0]]=row[1]
+	_sight_candidates=next
+
 func check_sight(eye,feet,overview,delta,snap):
 	if wide_view!=overview or last_center.distance_squared_to(feet)>4:
 		last_center=feet
 		wide_view=overview
 		for detail in additions: detail.visible=overview or detail.position.distance_squared_to(feet)<1849
-	for leaf in leaves:
-		var phase=fposmod(town_clock*.143+leaf.get_index()*.618,1.)
-		var origin=leaf.get_meta("origin")
-		var drift=Vector3(sin(town_clock*1.81+leaf.get_index())*.64+phase*1.43,5.4*(1.-phase),cos(phase*8.+leaf.get_index())*.63)
-		leaf.position=origin+drift
-		leaf.rotation=Vector3(town_clock*2.45+leaf.get_index(),phase*TAU,phase*11.0)
-	for surface in paints: surface.set_shader_parameter("night",night)
+	if litter.visible:
+		for i in _leaf_origins.size():
+			var seed_index:=_first_leaf+i
+			var phase=fposmod(town_clock*.143+seed_index*.618,1.)
+			var drift=Vector3(sin(town_clock*1.81+seed_index)*.64+phase*1.43,5.4*(1.-phase),cos(phase*8.+seed_index)*.63)
+			var spin=Basis.from_euler(Vector3(town_clock*2.45+seed_index,phase*TAU,phase*11.0))
+			_falling.set_instance_transform(i,Transform3D(spin,_leaf_origins[i]+drift))
+	if _painted_night!=night:
+		for surface in paints: surface.set_shader_parameter("night",night)
+		_painted_night=night
 	for lantern in lamps:
 		lantern.visible=not overview and lantern.position.distance_squared_to(feet)<370
 		if lantern.visible: lantern.light_energy=.12+night*(2.45+.26*sin(lantern.position.x*3.)+.07*sin(town_clock*3.+lantern.position.x))
 	var focus=feet+Vector3.UP*.93
-	for row in obstacles:
-		var node=row[0]
-		var bounds=row[1]
-		var covered=not overview and bounds.grow(.95).intersects_segment(eye,focus)!=null
+	_select_sight(eye,focus,overview)
+	for node in _sight_candidates:
+		var bounds:AABB=_sight_candidates[node]
+		var covered=not overview and bounds.grow(SIGHT_MARGIN).intersects_segment(eye,focus)!=null
 		if covered and node.name.begins_with("House"):
 			# A world-aligned box includes empty space beside rotated gables.
 			# Check the roof and the wall in the house's own coordinate system.
@@ -601,9 +650,11 @@ func check_sight(eye,feet,overview,delta,snap):
 		sight.building(node,bounds,eye,focus,covered,delta,snap)
 
 func step(delta,left):
-	visible=left>49
-	if not visible:return
+	# main.update_view owns visibility, including when a shop is open.
+	# Setting it here too toggled the entire town twice per indoor frame.
+	if left<=49:return
 	town_clock+=delta
+	if not visible:return
 	orb.position.y=38.65+sin(town_clock*1.7)*.32
 	for row in boats:
 		var boat=row[0]

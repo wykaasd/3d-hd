@@ -1,6 +1,8 @@
 extends Node3D
 
 const QingheWater=preload("res://qinghe_water.gd")
+const Figure=preload("res://people/figure.gd")
+const Animal=preload("res://people/animal.gd")
 
 var data = JSON.parse_string(FileAccess.get_file_as_string("res://journey.json"))
 var hero = preload("res://hero.gd").new()
@@ -33,6 +35,7 @@ var porch_lamp=OmniLight3D.new()
 var autosave=0.0
 var town_env
 var focus_effect
+var graphics=preload("res://quality/graphics.gd").new()
 var reflected = SubViewport.new()
 var mirror = Camera3D.new()
 var motes = []
@@ -61,7 +64,7 @@ var roof_sight=preload("res://sight.gd").new()
 var outside = false
 var muted = false
 var met = false
-var step_clock = 0.0
+var run_preview = farewell_preview and OS.get_cmdline_user_args().has("--run-preview")
 var panorama = 0.0
 var info = ""
 var until = 0.0
@@ -126,6 +129,7 @@ func _ready():
 	footsteps.max_polyphony=3
 	add_child(footsteps)
 	build_interface()
+	graphics.bind(self)
 	if not checks and DisplayServer.get_name()!="headless":
 		preparing=true
 		var card=preload("res://dawn/preparation.gd").new()
@@ -154,6 +158,8 @@ func _ready():
 			arriving=true
 			add_child(preload("res://dawn/arrival.gd").new())
 		save_game()
+	if not checks and OS.get_cmdline_user_args().has("--graphics"):
+		open_graphics.call_deferred()
 	if checks:
 		verifier = load("res://luoxia/check_ridge.gd" if ridge_checks else "res://check.gd").new()
 		verifier.run(self)
@@ -176,6 +182,15 @@ func start_location():
 		var tea=OS.get_cmdline_user_args().has("--tea")
 		hero.warp(hospitality.TEA_DOOR if tea else hospitality.INN_DOOR)
 		switch_shop(true,"Tea" if tea else "Inn")
+	elif run_preview:
+		world_time.preview=212*1440+925
+		world_time.manual=0
+		world_time.refresh()
+		hero.warp(Vector2(40.,2.85))
+		hero.heading=Vector2.RIGHT
+		orbit=0.
+		zoom=2.10
+		update_view(0.,true)
 	elif OS.get_cmdline_user_args().has("--market"):
 		hero.warp(Vector2(122,4.35))
 		orbit = -.32
@@ -190,6 +205,7 @@ func start_location():
 		profile.mother_entrusted=true
 		collect("porch",["pack"])
 		profile.gear["背饰"]="pack"
+		hero.dress(profile.gear)
 		hero.warp(Vector2(3.5,3.))
 		hero.heading=Vector2.RIGHT
 		update_view(0,true)
@@ -461,17 +477,18 @@ func prop(id,left,height,depth,width,tall):
 func _spawn():
 	for definition in data.actors:
 		var actor = definition.duplicate(true)
-		var sprite = Sprite3D.new()
-		sprite.texture = load("res://art/"+actor.kind+".png")
-		sprite.hframes = 8
-		sprite.vframes = 16
-		sprite.pixel_size = actor.height/72
-		sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-		sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED if actor.get("town",false) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(sprite)
+		var sprite
+		if actor.name:
+			sprite=Figure.new()
+			add_child(sprite)
+			sprite.setup(actor.kind,actor.name,actor.height)
+		else:
+			sprite=Animal.new()
+			add_child(sprite)
+			sprite.setup(actor.kind,actor.height)
 		var shadow = MeshInstance3D.new()
+		shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shadow.visibility_range_end = 38.
 		var plane = PlaneMesh.new()
 		plane.size = Vector2(actor.height*0.81,actor.height*0.48)
 		shadow.mesh = plane
@@ -488,16 +505,15 @@ func _spawn():
 			actor.shelter={"方药师":Vector2(136,.32),"小药童":Vector2(139.85,.31),"阿豆":Vector2(120.9,1.5),"小砚":Vector2(150,-43.6),"林小竹":Vector2(181.55,-2.7)}[actor.name]
 		actor.shadow = shadow
 		actor.sprite = sprite
-		actor.phase = 0.0
+		actor.pose_elapsed=0.
 		actors.append(actor)
 
-func update_people(delta):
+func update_people(delta,pose_delta=-1.):
+	# Dialogue pauses route movement, but the actors keep breathing and talking.
+	if pose_delta<0.: pose_delta=delta
 	people.tick(self,delta)
-	var in_street=in_town and not shop.visible
-	hero.sprite.modulate=town.sprite_light(hero.here(),world_time) if in_street else world_time.figure_light(hero.here(),shop.visible)
-	porch.mother.modulate=world_time.figure_light(porch.SEAT,false)
-	porch.fold.modulate=hero.sprite.modulate
 	for actor in actors:
+		if bridge_scene and bridge_scene.stage>=2 and actor.sprite==bridge_scene.boy.sprite: continue
 		var speaking=actor.sprite==dialogue.speaker
 		var working=actor.name!="何玉麒" and not shop.visible and (people.on_duty(self,actor) or speaking)
 		actor.sprite.visible=working
@@ -515,7 +531,6 @@ func update_people(delta):
 			direction=actor.shelter-actor.point
 			if direction.length()>.02:
 				actor.point=actor.point.move_toward(actor.shelter,delta*1.75)
-				actor.phase+=delta*2.1
 				mode=1
 			else:
 				direction=Vector2.DOWN
@@ -523,7 +538,6 @@ func update_people(delta):
 			direction=actor.return_from_rain-actor.point
 			actor.point=actor.point.move_toward(actor.return_from_rain,delta*1.45)
 			mode=1
-			actor.phase+=delta*1.8
 			if actor.point==actor.return_from_rain: actor.return_from_rain=null
 		elif actor.wait>0:
 			actor.wait-=delta
@@ -533,29 +547,40 @@ func update_people(delta):
 			var dest = Vector2(mark[0],mark[1])
 			direction = dest-actor.point
 			actor.point = actor.point.move_toward(dest,delta*actor.speed)
-			actor.phase+=delta*actor.speed*1.24
 			mode = 1
 			if actor.point.distance_to(dest)<0.001:
 				actor.index = next
 				actor.wait = mark[2]
 		if direction.length()>0: actor.heading = direction.normalized()
-		direction = actor.heading.rotated(yaw)
-		if direction.length()>0:
-			if abs(direction.x)>abs(direction.y) or not actor.name:
-				actor.dir = "right" if direction.x>0 else "left"
+		var point:Vector2=actor.point
+		if delta==0. or point.x!=actor.shadow.position.x or point.y!=actor.shadow.position.z:
+			var ground = max(hero.floor_at(point),0)
+			actor.shadow.position = Vector3(point.x,ground+0.017,point.y)
+			actor.sprite.position = actor.shadow.position
+		# Distant residents continue following their schedules. Only pose a
+		# skeleton when it is near enough to see or engaged in dialogue.
+		var range_sq:float=hero.here().distance_squared_to(point)
+		if speaking or range_sq<38.*38.:
+			# Movement and schedules run every tick. Accumulate elapsed time only
+			# for distant bone poses, always updating the actor facing the hero.
+			var elapsed:float=pose_delta
+			if pose_delta>0. and not speaking and graphics.settings.detail<2 and range_sq>49.:
+				var interval:=.05 if range_sq<256. else .09
+				if graphics.settings.detail==1:interval*=.66
+				if not camera.is_position_in_frustum(actor.sprite.position+Vector3.UP):interval=.18
+				elapsed+=actor.pose_elapsed
+				if elapsed<interval:
+					actor.pose_elapsed=elapsed
+					continue
+			actor.pose_elapsed=0.
+			if actor.sprite is Figure:
+				if not close and mode==0 and actor.kind in ["farmer","aunt"] and (actor.get("outside") or actor.get("life_shift")==1):
+					mode=Figure.WORK
+				actor.sprite.animate(elapsed,actor.heading,mode)
+				if actor.sprite.carrying: people.props.follow_hand(actor)
 			else:
-				actor.dir = "front" if direction.y>0 else "back"
-		if not close and mode==0 and ((actor.get("outside") and actor.kind in ["farmer","aunt"]) or (not actor.name and sin(clock*1.7)>-0.45)): mode = 2
-		var frame = int(8*actor.phase if mode==1 else clock*4)%8
-		actor.sprite.frame = (["front","right","back","left"].find(actor.dir)*4+mode)*8+frame
-		var point = actor.point
-		if actor.get("town",false):
-			actor.sprite.modulate=town.sprite_light(point,world_time)
-		else:
-			actor.sprite.modulate=world_time.figure_light(point,false)
-		var ground = max(hero.floor_at(point),0)
-		actor.shadow.position = Vector3(point.x,ground+0.017,point.y)
-		actor.sprite.position = actor.shadow.position+Vector3.UP*actor.height*0.46
+				if mode==0 and sin(clock*1.7+actor.route[0][0])>-.45: mode=2
+				actor.sprite.animate(elapsed,actor.heading,mode)
 
 func update_view(delta,snap=false):
 	var point = hero.here()
@@ -571,21 +596,15 @@ func update_view(delta,snap=false):
 	ridge.reveal=move_toward(ridge.reveal,1. if ridge.looking else 0.,delta*.72)
 	var gaze=smoothstep(0.,1.,ridge.reveal)
 	town.visible = left>49 and not shop.visible
-	# A fixed pixel budget prevents new MSAA targets on every map boundary.
-	# The separate canvas UI always stays at native resolution.
-	var viewport=get_viewport()
-	var pixels=get_window().size.x*get_window().size.y
-	var scale_3d=clampf(sqrt(3240000./maxi(pixels,1)),1.,1.5)
-	if not is_equal_approx(viewport.scaling_3d_scale,scale_3d):
-		viewport.scaling_3d_scale=scale_3d
 	land.visible=not shop.visible
 	$Pavilion.visible=not shop.visible
 	sky.visible=not shop.visible
 	town_env.background_mode=Environment.BG_COLOR if shop.visible else Environment.BG_CANVAS
 	town_env.fog_enabled=not shop.visible
 	town_env.background_color=Color("191219") if shop.visible else Color(.58,.51,.39)
-	# Once the insert fills the frame the walls can return off camera.
-	var show_roof=not inside or (farewell!=null and farewell.age>=3.1)
+	# Keep the eaves out of the porch two-shot, even after Ahe steps outside.
+	# Restore them during the pullback, or once a seated conversation ends.
+	var show_roof=not inside and dialogue.speaker!=porch.mother and (farewell==null or farewell.age>=15.7)
 	roof_sight.cutaway(land.get_node("Roof"),show_roof,delta,snap)
 	land.get_node("Mill").rotation.z = -clock*0.35
 	meal.visible = profile.stage==0
@@ -593,14 +612,16 @@ func update_view(delta,snap=false):
 	var country = smoothstep(12,21,left)
 	var framing=dialogue.step(delta,snap)
 	yaw = camera_angle()+dialogue.turn*framing
-	hero.orient(yaw)
-	hero.sprite.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED if not inside or shop.visible else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hero.orient(yaw,delta)
 	var district = smoothstep(79,102,left)
 	var forward = Vector3(-sin(yaw),0,-cos(yaw))
 	var aim = Vector3(left+.5*(1-country),lerpf(1.07,1.72,country),depth)+forward*lerpf(1.86,.58,country)
 	if inside: aim = Vector3(-4,.91,-1.55)
 	var slope = .71 if inside else lerpf(.355,.204,country)
 	var distance = (8.8 if inside else 15.7)/zoom
+	if run_preview and not inside and not overview:
+		var lane := smoothstep(19.,24.,left)*(1.-smoothstep(72.,79.,left))
+		aim.y=lerpf(aim.y,.97,lane*smoothstep(1.52,2.1,zoom))
 	if district>0:
 		aim = aim.lerp(hero.position+Vector3.UP*1.42+forward*1.55,district)
 		slope = lerpf(slope,.53,district)
@@ -635,6 +656,7 @@ func update_view(delta,snap=false):
 		focus_effect.set_shader_parameter("town",district*(1.-mountain) if not shop.visible else 0.)
 		focus_effect.set_shader_parameter("interior",float(inside))
 	world_time.illuminate(self,district,distance)
+	if graphics.game:graphics.light(distance)
 	surfaces.step(self)
 	if shop.visible:
 		sunlight.light_energy=.24
@@ -655,7 +677,13 @@ func update_view(delta,snap=false):
 		canopy.set_shader_parameter("sight_enabled",not overview and not shop.visible)
 	if town.visible:town.check_sight(camera.position,hero.position,overview,delta,snap or overview)
 	reflected.render_target_update_mode=SubViewport.UPDATE_DISABLED
-	if left<=17:
+	if not graphics.settings.reflection:
+		ridge.lake_material.set_shader_parameter("mirrored",false)
+		if town.visible and not on_ridge and not shop.visible:
+			town.river_surface.set_shader_parameter("reflected",0.)
+			town.river_surface.set_shader_parameter("dusk",world_time.twilight*(1.-world_time.air.x))
+			town.river_surface.set_shader_parameter("cloud",world_time.air.x)
+	elif left<=17:
 		reflect_creek(target)
 	else:
 		ridge.reflection(reflected,mirror,camera.position,target,on_ridge and not overview and point.distance_to(Vector2(166,-99))<28.)
@@ -703,7 +731,7 @@ func _process(delta):
 		return
 	if dialogue.speaker:
 		update_view(delta)
-		update_people(0.)
+		update_people(0.,delta)
 		return
 	world_time.tick(delta*life_speed)
 	if economy.sync():save_game()
@@ -733,11 +761,9 @@ func _process(delta):
 		hero.warp(before_step)
 		hero.route.clear()
 		notice("北门积雪　按 L 打开岁时，协助清雪后通行")
-	if hero.current_action!="idle" and clock>step_clock:
-		sound("walk")
-		step_clock = clock+(0.19 if running else 0.31)
 	if hospitality.visible: hospitality.step(self,delta)
 	update_view(delta)
+	if hero.current_action!="idle" and hero.sprite.footfall:sound("walk")
 	update_people(delta)
 	if world_time.preview>=0 or shop.visible: return
 	if profile.stage==2 and profile.mother_entrusted and BRIDGE_CENTER.has_point(hero.here()):
@@ -1100,6 +1126,15 @@ func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_IN and ui:
 		music.stream_paused = ui.mode!=""
 
+func open_graphics()->bool:
+	if preparing or not ui or arriving or community.busy():return false
+	if dialogue.speaker or bridge_scene or farewell or not ui.mode in ["","pause"]:return false
+	ui.show_panel("quality")
+	return true
+
+func set_quality(level:int,persist:=true)->bool:
+	return graphics.change("preset",level,persist)
+
 func _input(event):
 	if preparing or not ui or arriving: return
 	if community.busy():return
@@ -1139,6 +1174,7 @@ func _input(event):
 				update_people(0)
 			KEY_B: ui.show_panel("bag")
 			KEY_M: ui.show_panel("atlas")
+			KEY_F5: open_graphics()
 			KEY_ESCAPE,KEY_P: ui.show_panel("pause")
 			KEY_Z: cycle("衣装")
 			KEY_X: cycle("兵器")
@@ -1170,7 +1206,7 @@ func _input(event):
 					drag = false
 				elif event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 					ridge.looking=false
-					zoom = clampf(zoom*(1.08 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1/1.08),0.81,1.52)
+					zoom = clampf(zoom*(1.08 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1/1.08),0.81,2.45 if run_preview else 1.52)
 			elif event.button_index==drag_button and press!=null:
 				if not drag and not overview and drag_button==MOUSE_BUTTON_LEFT:
 					if ridge.looking:

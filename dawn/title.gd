@@ -1,17 +1,21 @@
 extends Control
 
 const Journal=preload("res://dawn/journal.gd")
+const Graphics=preload("res://quality/graphics.gd")
+const QualityPanel=preload("res://quality/panel.gd")
 const GOLD=Color("ffd995")
 const PAPER=Color("fff1d2")
 const INK=Color("081b23")
 const ITEMS=["继续游戏","开始游戏","读取存档","游戏设置","退出游戏"]
-const OPTIONS=["显示模式","总音量","帧率上限","镜头速度","开场运镜","返回"]
+const OPTIONS=["显示模式","总音量","帧率上限","镜头速度","开场运镜","画质预设","返回"]
+const QUALITY_ROW=5
 const KEYS=["fullscreen","volume","fps","speed","cinema"]
 const DEFAULT=[false,80,60,100,true]
 const VALUES=[[false,true],[0,10,20,30,40,50,60,70,80,90,100],[30,60,90,120,0],[50,75,100,125,150],[false,true]]
-const BYPASS=["--check","--check-ridge","--ridge","--market","--town","--pharmacy","--inn","--tea","--forge","--silk","--feast","--farewell-preview","--bridge-preview"]
+const BYPASS=["--graphics","--check","--check-ridge","--ridge","--market","--town","--pharmacy","--inn","--tea","--forge","--silk","--feast","--farewell-preview","--bridge-preview"]
 var font=SystemFont.new()
 var config=Journal.preferences()
+var quality_settings: Dictionary
 var saves=[]
 var latest=-1
 var cursor=1
@@ -40,6 +44,7 @@ func _ready():
 	brush=TextureRect.new()
 	overlay=Control.new()
 	font.font_names=PackedStringArray(["KaiTi","STKaiti","Microsoft YaHei"])
+	quality_settings=Graphics.read_config(config)
 	Journal.apply(config)
 	for i in 3:
 		saves.append(Journal.read_slot(i))
@@ -174,7 +179,7 @@ func disabled(i):
 	return false
 
 func count_rows():
-	return {"main":5,"new":4,"load":4,"settings":6,"quit":2}[page]
+	return {"main":5,"new":4,"load":4,"settings":OPTIONS.size(),"quit":2}[page]
 
 func region(i):
 	match page:
@@ -186,6 +191,7 @@ func region(i):
 func panel():
 	var exiting=page=="quit"
 	var bounds=Rect2(323,255 if exiting else 102,634,216 if exiting else 515)
+	if page=="settings":bounds.size.y+=58
 	overlay.draw_rect(Rect2(0,0,1280,720),Color(.014,.041,.066,.59))
 	overlay.draw_rect(bounds,Color("0b232afa"))
 	overlay.draw_rect(bounds,Color("ad8850"),false,1.5)
@@ -203,11 +209,11 @@ func panel():
 			overlay.draw_rect(box,Color("23464a"))
 			overlay.draw_rect(box,Color("b99456"),false,1.)
 		if page=="settings":
-			if i==5:
+			if i==OPTIONS.size()-1:
 				word("返回",p.x,p.y+33,22,tone,box.size.x)
 			else:
 				word(OPTIONS[i],p.x+33,p.y+33,22,tone)
-				var labels=["全屏" if option(0) else "窗口",str(option(1))+"%",str(option(2))+" FPS" if option(2) else "不限",str(option(3))+"%","开启" if option(4) else "关闭"]
+				var labels=["全屏" if option(0) else "窗口",str(option(1))+"%",str(option(2))+" FPS" if option(2) else "不限",str(option(3))+"%","开启" if option(4) else "关闭",QualityPanel.preset_name(quality_settings.preset)]
 				word("‹",p.x+264,p.y+33,22,tone)
 				word(labels[i],p.x+286,p.y+33,21,tone,146)
 				word("›",p.x+453,p.y+33,22,tone)
@@ -225,9 +231,9 @@ func panel():
 				word(time.date_text()+"　"+time.time_text(),p.x+117,p.y+61,16,tone)
 			else:word("空白存档" if data==null else "存档异常，已保留",p.x+117,p.y+48,21,tone)
 	if not exiting:
-		var hint="左右调整　·　Esc 返回" if page=="settings" else "选择进度继续旅程" if page=="load" else "新旅程只使用空白存档"
+		var hint="左右调整　·　进入游戏后按 F5 细调画质　·　Esc 返回" if page=="settings" else "选择进度继续旅程" if page=="load" else "新旅程只使用空白存档"
 		if page=="new" and cursor==3 and not saves.has(null):hint="存档已满，请返回读取已有进度"
-		word(note if note else hint,0,581,17,GOLD,1280)
+		word(note if note else hint,0,bounds.end.y-36,17,GOLD,1280)
 
 func select_page(next,index):
 	page=next
@@ -237,7 +243,19 @@ func select_page(next,index):
 	overlay.queue_redraw()
 
 func adjust(direction):
-	if page!="settings" or cursor>=5:return
+	if page!="settings" or cursor==OPTIONS.size()-1:return
+	note=""
+	if cursor==QUALITY_ROW:
+		var level:=QualityPanel.next_preset(quality_settings.preset,direction)
+		var chosen: Dictionary=Graphics.preset(level)
+		chosen.fps=quality_settings.fps
+		Graphics.write_config(config,chosen)
+		if config.save(Journal.PREFS)==OK:
+			quality_settings=chosen
+		else:
+			Graphics.write_config(config,quality_settings)
+			note="画质设置保存失败"
+		return
 	var values=VALUES[cursor]
 	var index=posmod(values.find(option(cursor))+direction,values.size())
 	config.set_value("menu",KEYS[cursor],values[index])
@@ -268,7 +286,7 @@ func choose():
 				3:select_page("settings",0)
 				4:select_page("quit",0)
 		"settings":
-			if cursor==5:select_page("main",origin_row)
+			if cursor==OPTIONS.size()-1:select_page("main",origin_row)
 			else:adjust(1)
 		"quit":
 			if cursor==1:get_tree().quit()
@@ -312,6 +330,6 @@ func _input(event):
 			if disabled(i) or not region(i).has_point(event.position):continue
 			cursor=i
 			if click and event.button_index==MOUSE_BUTTON_LEFT:
-				if page=="settings" and i<5 and event.position.x<734:adjust(-1)
+				if page=="settings" and i<OPTIONS.size()-1 and event.position.x<734:adjust(-1)
 				else:choose()
 			break

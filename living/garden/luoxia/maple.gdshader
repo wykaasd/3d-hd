@@ -61,8 +61,10 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 texel = texture(crown,UV);
-	if (texel.a < .43) discard;
+	vec2 footprint = fwidth(UV)*vec2(textureSize(crown,0));
+	float distant = smoothstep(1.5,7.,max(footprint.x,footprint.y));
+	vec4 texel = texture(crown,UV,.18+.25*distant);
+	if (texel.a < .43+.051*distant) discard;
 	if (cover < 1.) {
 		float noise = fract(52.982*fract(dot(FRAGCOORD.xy, vec2(.06711056,.00583715))));
 		if (noise >= cover) discard;

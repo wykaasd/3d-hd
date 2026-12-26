@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 
+uniform bool mirrored=true;
 uniform sampler2D reflection : filter_linear, repeat_disable;
 uniform sampler2D grain : filter_linear_mipmap, repeat_enable;
 uniform float rain;
@@ -30,8 +31,9 @@ void fragment() {
 	vec3 aqua = mix(vec3(.11,.302,.34),vec3(.303,.591,.54),.23+.65*shallow+.22*current.b);
 	vec2 drift = vec2((current.g-.5)*.013+.002*wave,.004*wave+(eddy.g-.5)*.017);
 	vec2 uv = vec2(SCREEN_UV.x,1.-SCREEN_UV.y)+drift;
-	vec3 mirrored = texture(reflection,clamp(uv,vec2(.002),vec2(.998))).rgb;
-	vec3 water = mix(aqua,mirrored,.422-.162*shallow);
+	vec3 sky = mix(vec3(.43,.58,.56),vec3(.68,.77,.79),current.g);
+	vec3 glint = mirrored ? texture(reflection,clamp(uv,vec2(.002),vec2(.998))).rgb : sky;
+	vec3 water = mix(aqua,glint,.422-.162*shallow);
 	water += vec3(.021,.049,.049)*(wave+.82*(eddy.g-.5));
 	water += vec3(.36,.351,.285)*(crest*(.38+.48*current.g)+fleck*.27);
 	float splash = length((place-vec2(-7.53,-5.39))*vec2(1.,.81));

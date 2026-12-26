@@ -8,7 +8,11 @@ var clean = false
 var font = SystemFont.new()
 var pictures = {}
 var view = SubViewport.new()
-var model = preload("res://models/avatar.scn").instantiate()
+const Figure = preload("res://people/figure.gd")
+var model = Figure.new()
+var likeness: Figure
+var sitter := ""
+var portrait_view: SubViewport
 var model_camera = Camera3D.new()
 var turn = 0.0
 var scale_factor = 1.0
@@ -35,32 +39,35 @@ const FILTER = ["全部","装备","药品","食物","材料","杂物"]
 const SHEETS = ["tiannan","kingdom","prefecture","county","village","lane","qinghe","luoxia"]
 const TownAtlas = preload("res://qinghe_atlas.gd")
 const RidgeAtlas = preload("res://luoxia/atlas.gd")
+const QUALITY_ENTRY = Rect2(480,206,320,45)
+var quality = preload("res://quality/panel.gd").new()
 
 func _ready():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	font.font_names = PackedStringArray(["KaiTi","STKaiti","Microsoft YaHei"])
 	prepare_minimaps()
-	view.size = Vector2i(380,430)
+	view.size = Vector2i(610,690)
 	view.own_world_3d = true
 	view.transparent_bg = true
-	view.msaa_3d = Viewport.MSAA_2X
+	view.msaa_3d = Viewport.MSAA_4X
 	view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(view)
 	view.add_child(model)
+	model.setup("hero","阿禾",1.64)
 	view.add_child(model_camera)
 	model_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	model_camera.position = Vector3(0,2.09,8)
-	model_camera.look_at(Vector3(0,1.174,0))
+	model_camera.position = Vector3(0,1.69,8)
+	model_camera.look_at(Vector3(0,.84,0))
 	for direction in [-1,1]:
 		var sun = DirectionalLight3D.new()
 		sun.rotation_degrees = Vector3(-30,direction*42,0)
-		sun.light_energy = 0.84 if direction<0 else 0.42
+		sun.light_energy = 0.45 if direction<0 else 0.22
 		view.add_child(sun)
 	var world = WorldEnvironment.new()
 	world.environment = Environment.new()
 	world.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	world.environment.ambient_light_color = Color("e4d8ce")
-	world.environment.ambient_light_energy = 0.56
+	world.environment.ambient_light_energy = 0.34
 	view.add_child(world)
 	for page in game.data.maps:
 		for region in page.regions:
@@ -68,6 +75,36 @@ func _ready():
 			for pair in region.points:
 				poly.append(Vector2(pair[0],pair[1]))
 			region.poly = poly
+
+# Render the selected resident once, independently of indoor visibility,
+# time of day and the equipment preview. Keep just one portrait in memory.
+func portrait(person: Dictionary) -> Texture2D:
+	if not portrait_view:
+		portrait_view = SubViewport.new()
+		portrait_view.size = Vector2i(256,256)
+		portrait_view.transparent_bg = true
+		portrait_view.own_world_3d = true
+		portrait_view.msaa_3d = Viewport.MSAA_4X
+		add_child(portrait_view)
+		for light in view.get_children():
+			if light is DirectionalLight3D or light is WorldEnvironment:
+				portrait_view.add_child(light.duplicate())
+		var lens := Camera3D.new()
+		portrait_view.add_child(lens)
+		lens.projection = Camera3D.PROJECTION_ORTHOGONAL
+		lens.size = .94
+		lens.position = Vector3(0,1.73,4)
+		lens.look_at(Vector3(0,1.44,0))
+	if sitter != person.name:
+		if likeness:
+			likeness.free()
+		sitter = person.name
+		likeness = Figure.new()
+		portrait_view.add_child(likeness)
+		likeness.setup(person.kind,sitter,1.8)
+		likeness.rotation.y = .20
+		portrait_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	return portrait_view.get_texture()
 
 func prepare_minimaps():
 	# Decode the four walking maps together during scene setup. Crossing a
@@ -115,11 +152,11 @@ func _process(delta):
 		var item = current()
 		if mode=="bag" and item and look.has(game.data.library[item.id][1]):
 			look[game.data.library[item.id][1]] = item.id
-		for group in model.get_children():
-			group.visible = str(group.name)=="base" or str(group.name) in look.values() or (str(group.name)=="linen" and not look["衣装"])
+		model.dress(look)
+		model.set_fold(game.profile.mother_entrusted)
+		model.animate(delta,Vector2.DOWN,Figure.IDLE)
 		model.rotation.y = turn if mode in ["bag","trade"] else -0.06
-		model.position.y = sin(age*2.18)*0.019
-		model_camera.size = 2.78/(scale_factor if mode=="bag" else 1.0)
+		model_camera.size = 1.98/(scale_factor if mode=="bag" else 1.0)
 	else:
 		view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
@@ -134,6 +171,9 @@ func _draw():
 	if game.bridge_scene:
 		game.bridge_scene.draw(self)
 		return
+	if mode=="quality":
+		quality.draw(self)
+		return
 	if mode:
 		draw_rect(Rect2(0,0,1280,720),Color("100d09af"))
 		if mode=="trade": draw_trade()
@@ -147,9 +187,10 @@ func _draw():
 				button(Rect2(480,277+index*62,320,46),["1　小憩一个时辰","2　歇到傍晚   18:00","3　睡到明早   07:00"][index])
 			text_at("按数字键选择　　Esc 离开",410,513,17,GOLD,460)
 		if mode=="pause":
-			box(Rect2(410,176,460,392))
-			text_at("青 溪 初 晓",410,239,32,GOLD,460)
-			text_at("行走时预览　F6 时刻　F7 四季　F8 天气　F9 复原",300,579,18,GOLD,680)
+			box(Rect2(410,117,460,451))
+			text_at("青 溪 初 晓",410,180,32,GOLD,460)
+			button(QUALITY_ENTRY,"画质设置　F5")
+			text_at("行走时预览　F6 时刻　F7 四季　F8 天气　F9 复原",300,606,18,GOLD,680)
 			var leave="结束预览（不存档）" if game.farewell_preview or game.bridge_preview else "保存并返回主菜单"
 			for index in 5:
 				button(Rect2(480,265+index*59,320,45),["继续行走","重温清晨","恢复声音" if game.muted else "静音","退出游戏",leave][index])
@@ -327,6 +368,7 @@ func click(point):
 	return true
 
 func show_panel(next):
+	if next=="quality": quality.open(mode)
 	mode = next
 	game.hero.route.clear()
 	game.press = null
@@ -594,6 +636,12 @@ func draw_map():
 		text_at(detail.substr(19,19),origin.x+17,origin.y+89,16)
 
 func key(code):
+	if mode=="quality":
+		quality.key(self,code)
+		return
+	if mode=="pause" and code==KEY_F5:
+		show_panel("quality")
+		return
 	if mode=="trade" and code!=KEY_ESCAPE:
 		if code in [KEY_1,KEY_2,KEY_UP,KEY_DOWN]:
 			offer_index=code-KEY_1 if code in [KEY_1,KEY_2] else 1-offer_index
@@ -618,6 +666,9 @@ func key(code):
 		if code in [KEY_MINUS,KEY_KP_SUBTRACT]: change(0.78,board.get_center())
 
 func mouse(event):
+	if mode=="quality":
+		quality.mouse(self,event)
+		return
 	var point = event.position
 	if event is InputEventMouseMotion:
 		if grab!=null:
@@ -669,6 +720,9 @@ func mouse(event):
 				game.rest(index)
 				return
 	elif mode=="pause":
+		if QUALITY_ENTRY.has_point(point):
+			show_panel("quality")
+			return
 		for index in 5:
 			if Rect2(480,265+index*59,320,45).has_point(point):
 				if index==4:

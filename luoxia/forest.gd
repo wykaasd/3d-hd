@@ -17,7 +17,6 @@ var _batches = {}
 var _far_stands: Array[MultiMeshInstance3D] = []
 var _rng = RandomNumberGenerator.new()
 var _clock := 0.0
-var _last_eye := Vector3.ZERO
 
 func build(ridge):
 	_rng.seed = 254198
@@ -106,6 +105,22 @@ func _plant_horizon(ridge):
 			var kind := Kind.CAMPHOR if _rng.randf()<.25 else Kind.MAPLE
 			_place(kind,Vector3(p.x,y-1.22,p.y),Basis.from_scale(Vector3(h,h,1.)),ridge.autumn(y)+patch*.049)
 
+# Crown height is fixed at planting time. Along the uphill view, graduate the
+# front row into small trees and keep the taller silhouettes behind the path.
+# Use the actual road elevations so the trees below a cliff stay full size.
+func _trail_height(land, p: Vector2, root: float, height: float) -> float:
+	var limit := height
+	for dz in range(3,20):
+		var q := p - Vector2(0,dz)
+		if q.y < -204.: break
+		var i: int = land.index_at(q)
+		var edge: float = land.distance[i]
+		if edge > 1.8: continue
+		var clearance: float = land.road_y[i] - root + .56*dz + .08
+		var weight := 1.-smoothstep(-.94,1.8,edge)
+		limit = minf(limit,lerpf(height,maxf(1.65+.132*height,clearance),weight))
+	return limit
+
 func _plant_groves(ridge):
 	# Variable-radius rejection sampling leaves irregular glades between thickets.
 	var occupied = {}
@@ -132,6 +147,7 @@ func _plant_groves(ridge):
 			height *= .69
 		elif _rng.randf() < lerpf(.26,.08,autumn):
 			species = Kind.CAMPHOR
+		height = _trail_height(ridge.terrain,p,y,height)
 		var width := height * _rng.randf_range(.72,1.15)
 		# The trunk is a billboard. Store the local grade in both axes so
 		# its roots can follow the hillside as the player rotates the view.
@@ -249,14 +265,11 @@ func _grass_mesh() -> ArrayMesh:
 func update_view(eye: Vector3, feet: Vector3, overview: bool, delta: float, climate:Vector4):
 	for stand in _far_stands: stand.visible=overview
 	_clock = fposmod(_clock+delta,3600.)
-	var moving := eye.distance_squared_to(_last_eye) > .000004
-	_last_eye = eye
 	for i in _materials.size():
 		var shader := _materials[i]
 		shader.set_shader_parameter("climate",climate)
 		shader.set_shader_parameter("wind_time",_clock)
 		shader.set_shader_parameter("overview",overview)
 		if i < Kind.GRASS:
-			shader.set_shader_parameter("moving",moving)
 			shader.set_shader_parameter("eye",eye)
-			shader.set_shader_parameter("focus",feet+Vector3.UP*.98)
+			shader.set_shader_parameter("focus",feet+Vector3.UP*.832)

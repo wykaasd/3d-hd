@@ -112,6 +112,7 @@ func _mount():
 	scene.name="Visit"
 	scene.game=game
 	annex.add_child(scene)
+	if "graphics" in game:game.graphics.attach_annex(annex,scene)
 	if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
 	switching=false
 	door.hide()

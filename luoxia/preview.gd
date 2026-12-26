@@ -7,7 +7,7 @@ const STOPS=[
 	[9,0.,.30,14.1], [10,-.6,.52,18.], [0,-.18,.4,13.],
 	[1,.83,.39,23.], [2,-.72,.38,17.], [3,-1.08,.37,19.],
 	[4,.87,.46,21.], [5,-.23,.33,21.], [6,-.98,.4,22.],
-	[7,.17,.44,22.], [8,.72,.39,22.], [-1,-.12,.23,21.]
+	[7,.17,.44,22.], [8,.72,.39,22.], [11,.1,.29,25.], [12,0.,.14,43.], [13,-.25,.22,45.], [14,-.12,.23,21.]
 ]
 @onready var ridge=$Luoxia
 @onready var camera:Camera3D=$Camera
@@ -72,7 +72,9 @@ func visit(place:int):
 		center=Vector3(164.15,24.49,-155.91)
 		feet=Vector3(164.,23.3,-152.)
 	elif shot[0]==0: center.z-=3.2
-	elif shot[0]<0: center.y+=2.3
+	elif shot[0]==14: center.y+=2.3
+	elif shot[0] in [12,13]:center.y+=7.8
+	elif shot[0]==11:center.y+=2.
 	_show(site[0])
 
 func inspect_person(which:int):
@@ -134,4 +136,4 @@ func _unhandled_input(event):
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			var change=.9 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1./.9
-			radius=clampf(radius*change,90. if wide else 1.7,325. if wide else 38.)
+			radius=clampf(radius*change,90. if wide else 1.7,325. if wide else 56.)

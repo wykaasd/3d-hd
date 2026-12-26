@@ -10,7 +10,10 @@ if not exist "%engine%" (
   pause
   exit /b 1
 )
-if not exist ".godot\imported\pharmacy.png-*.ctex" (
+set "needs_import="
+if not exist ".godot\imported\pharmacy.png-*.ctex" set "needs_import=1"
+for %%M in (models\people\*.glb models\estate.glb) do if not exist ".godot\imported\%%~nxM-*.scn" set "needs_import=1"
+if defined needs_import (
   start "" /wait "%engine%" --headless --path . --import
   if errorlevel 1 exit /b 1
 )

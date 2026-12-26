@@ -35,13 +35,6 @@ func build(ground, data: Dictionary) -> Mesh:
 	box(Vector3(211.31,29.94,-160.85),Vector3(1.36,.092,.19),DARK)
 	for x in [207.8,211.3]:
 		beam(Vector3(x,20,-169),Vector3(x+.81,25,-169.42),.32,.34,DARK)
-	# At the lookout the railing opens toward the final stairs.
-	for i in range(8):
-		var a := 3.35+i*.34
-		var b := a+.34
-		var start := Vector3(161+5.52*cos(a),35.8,-169+5.52*sin(a))
-		var end := Vector3(161+5.52*cos(b),35.8,-169+5.52*sin(b))
-		rail(start,end,true,true)
 	# The lodge foundation keys into the cliff behind the terrace.
 	box(Vector3(139,42.48,-193),Vector3(9.3,1.04,6.9),ROCK)
 	# Broken rock faces flank the steps and the waterfall.

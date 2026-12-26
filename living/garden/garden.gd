@@ -66,7 +66,7 @@ func _ready():
 	add_child(patch)
 	patch.build(land,state)
 	add_child(hero)
-	hero.build()
+	hero.build(game.profile)
 	hero.position=Vector3(-1.05,0,4.13)
 	hero.rotation.y=.44
 	add_child(ui)

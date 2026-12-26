@@ -68,11 +68,24 @@ func run(suite):
 	for k in [KEY_B,KEY_M,KEY_V,KEY_F6,KEY_H]:key(k)
 	click(Vector2(-4,1.4))
 	expect(not g.ui.mode and not g.ui.clean and not g.hero.route and not g.press and g.world_time.preview<0,"scene locks input and clears path")
+	var porch_in_view=true
+	var cloth_in_hand=false
+	var cloth_tucked=false
 	var speech=[]
 	var last=""
 	for frame in 1090:
 		if not g.farewell:break
 		g._process(1./60.)
+		if g.farewell and g.farewell.active_line in [1,2]:
+			var shot=g.get_viewport().get_visible_rect()
+			for actor in [g.porch.mother,g.hero.sprite]:
+				for h in [0.,actor.height]:
+					porch_in_view=porch_in_view and shot.has_point(g.camera.unproject_position(actor.global_position+Vector3.UP*h))
+			for child in g.farewell.get_children():
+				if child is Control and child.visible and child.get_global_rect().encloses(shot):porch_in_view=false
+			cloth_in_hand=g.porch.blue.visible and not g.hero.sprite.fold.visible
+		if g.farewell and g.farewell.active_line==4:
+			cloth_tucked=not g.porch.blue.visible and g.hero.sprite.fold.visible
 		if g.farewell and g.farewell.lines.speaker:
 			var current=g.farewell.lines.pages[g.farewell.lines.index]
 			if last!=current:
@@ -80,6 +93,8 @@ func run(suite):
 				last=current
 		if frame==1050:expect(g.farewell!=null,"still playing at 17.5 s")
 	expect(not g.farewell and g.profile.mother_entrusted and g.profile.stage==2,"auto finish after 18 s")
+	expect(porch_in_view,"both speakers stay on the porch without a full-screen cutaway")
+	expect(cloth_in_hand and cloth_tucked,"the blue fold moves from mother's hand to Ahe's basket")
 	expect(speech==["等会儿。","还勒不勒？","不勒了。","药交给回春堂的方先生。","别搁门口。","回来捎包针线。","记着呢。"],"spoken instructions "+str(speech))
 	expect(is_equal_approx(g.orbit,.32) and is_equal_approx(g.zoom,1.17) and not g.ui.clean,"camera and HUD restored")
 	var final_camera=g.camera.transform
@@ -89,10 +104,10 @@ func run(suite):
 	g.hero.heading=Vector2.RIGHT
 	g.hero.orient(0.)
 	g.porch.place_fold()
-	expect(g.porch.fold.visible,"blue cloth travels with the basket")
+	expect(g.hero.sprite.fold.visible,"blue cloth travels with the basket")
 	g.profile.gear["背饰"]=""
 	g.porch.place_fold()
-	expect(not g.porch.fold.visible,"no floating cloth when the basket is unequipped")
+	expect(not g.hero.sprite.fold.visible,"no floating cloth when the basket is unequipped")
 	g.profile.gear["背饰"]="pack"
 	var normal=JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	expect(normal.mother_entrusted and not normal.medicine_delivered and not normal.thread_delivered and not "vista" in normal.seen,"independent story flags without spoilers")

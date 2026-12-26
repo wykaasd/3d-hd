@@ -52,12 +52,44 @@ func check_connected(grid):
 			if not visited.has(cell) and not grid.is_point_solid(cell): lost+=1
 	verify(lost==0,"no isolated A* cells north of gate, isolated %d" % lost)
 
+func check_sight(ridge):
+	var school=ridge.school
+	var gate=school.parts["MountainGate"]
+	var sight=ridge.sight
+	var at:Vector3=gate.global_position
+	var eye:=at+Vector3(0,2,6)
+	var focus:=at+Vector3(0,1,-2)
+	verify(not sight.blocks(gate,eye,focus),"a sightline through the open gateway stays clear")
+	verify(sight.blocks(gate,eye+Vector3.RIGHT*2.68,focus+Vector3.RIGHT*2.68),"the solid gate pier blocks sight")
+	var hit:=0.
+	for fps in [30,60,120]:
+		var dt:float=1./fps
+		sight.advance(gate,false,0.,true)
+		for i in roundi(.14*fps):hit=sight.advance(gate,true,dt,false)
+		verify(hit==0.,"no expansion on a brush at %d fps"%fps)
+		for i in fps:hit=sight.advance(gate,true,dt,false)
+		for i in roundi(.32*fps):hit=sight.advance(gate,false,dt,false)
+		verify(hit==1.,"hold across a brief gap at %d fps"%fps)
+		for i in fps:hit=sight.advance(gate,false,dt,false)
+		verify(hit==0. and not sight.states.has(gate),"fully restored at %d fps"%fps)
+	# Jitter on both sides of the sill must not toggle the entry cutaway.
+	school.threshold(eye,at+Vector3.BACK,false,0.)
+	var stable:=true
+	for j in 90:
+		if school.threshold(eye,at+Vector3.BACK*.25*sin(j),false,.016)>0.:stable=false
+	for j in 30:school.threshold(eye,at+Vector3.FORWARD,false,.016)
+	for j in 90:
+		if school.threshold(eye,at+Vector3.BACK*.25*sin(j),false,.016)<1.:stable=false
+	verify(stable,"one threshold crossing despite repeated reversals on the sill")
+	verify(school.threshold(eye,focus,true,.016)==0.,"overview restores gate and belfries")
+
 func run(scene):
 	game=scene
 	var ridge=game.ridge
 	var hero=game.hero
 	var ui=game.ui
 	await game.get_tree().process_frame
+	check_sight(ridge)
 	hero.warp(Vector2(182,-65))
 	verify(hero.clear_line(Vector2(182,-67),Vector2(182,-80)),"continuous north gate")
 	verify(is_equal_approx(hero.floor_at(Vector2(182,-70.01)),7.19),"flush with north road")
@@ -109,10 +141,34 @@ func run(scene):
 	travel(164,-142)
 	hero.heading=Vector2.UP
 	await shot("gate",0.)
+	var inside_frame:=true
+	var viewpoints:=[Vector2(164,-142),Vector2(164,-145),Vector2(164,-148),Vector2(164,-150),
+		Vector2(164,-154),Vector2(164,-161),Vector2(164,-171),Vector2(164,-184),
+		Vector2(121,-152),Vector2(203,-184),Vector2(142,-153),Vector2(186,-184),
+		Vector2(144,-186),Vector2(160,-191),Vector2(168,-191)]
+	for spot in viewpoints:
+		hero.warp(spot)
+		for factor in [.81,1.,1.52]:
+			game.zoom=factor
+			for i in 12:
+				game.orbit=i*TAU/12.
+				game.update_view(0.,true)
+				for height in [0.,1.65]:
+					if not game.camera.is_position_in_frustum(hero.position+Vector3.UP*height):
+						inside_frame=false
+	verify(inside_frame,"feet and head stay in frame at 540 courtyard viewpoints")
+	game.zoom=1.
+	game.orbit=0.
+	hero.warp(Vector2(164,-142))
 	travel(164,-150)
 	hero.heading=Vector2.UP
 	await shot("court",0.,false)
 	var figures=ridge.residents.members
+	var disciples=ridge.get_node("Disciples").get_children()
+	verify(disciples.size()==18 and disciples.all(func(actor):
+		var foot=Vector2(actor.global_position.x,actor.global_position.z)
+		return absf(ridge.surface(foot)+.027-actor.global_position.y)<.05 and hero.floor_at(foot)<0.
+	),"apprentices stand on their reserved ground")
 	verify(figures.size()==4,"four permanent residents")
 	for id in figures:
 		var actor=figures[id]
@@ -125,6 +181,22 @@ func run(scene):
 	game.zoom=1.
 	travel(164,-154)
 	verify(game.nearby()=="" and game.profile.stage==0,"courtyard free of quest triggers")
+	travel(121,-152)
+	await shot("forge")
+	travel(164,-154)
+	travel(164,-171)
+	await shot("landing")
+	travel(164,-184)
+	await shot("palace")
+	travel(160,-191)
+	verify(hero.position.y>42.,"western porch steps")
+	travel(168,-191)
+	verify(hero.position.y>42.,"eastern porch steps")
+	travel(203,-184)
+	await shot("tower")
+	travel(164,-184)
+	travel(139,-187)
+	travel(164,-154)
 	travel(211,-155)
 	await shot("bridge",.13)
 	travel(182,-164)

@@ -33,7 +33,7 @@ func _ready():
 	game.hide_at=0
 	game.hero.move(0.,Vector2.ZERO,false,game.yaw)
 	for actor in game.actors:
-		if actor.kind=="boy":
+		if actor.name=="石头":
 			boy=actor
 			break
 	boy_start=boy.point
@@ -86,7 +86,7 @@ func step(delta):
 			finish()
 			return
 	game.update_view(delta)
-	game.update_people(0.)
+	game.update_people(0.,delta)
 	if waiting:
 		read_time-=delta
 		if read_time<=0.: next_line()
@@ -136,16 +136,15 @@ func step(delta):
 			var progress=minf(1.,move_time/1.65)
 			var entry=Vector2(7.02,3.)
 			boy.point=boy_start.lerp(entry,progress/.32) if progress<.32 else entry.lerp(boy_stop,(progress-.32)/.68)
-			boy.heading=Vector2.LEFT
+			boy.heading=Vector2.UP if stage>=4 else Vector2.LEFT
+			if progress<.32: boy.heading=boy_start.direction_to(entry)
 			var floor_y=game.hero.floor_at(boy.point)
 			boy.shadow.position=Vector3(boy.point.x,floor_y+.017,boy.point.y)
-			boy.sprite.position=boy.shadow.position+Vector3.UP*boy.height*.46
+			boy.sprite.position=boy.shadow.position
 			boy.sprite.visible=true
 			boy.shadow.visible=true
 			var mode=1 if progress<1. else 3 if stage in [2,4] else 0
-			var direction=posmod(roundi((-PI*.5-angle)*2./PI),4)
-			if stage>=4: direction=2
-			boy.sprite.frame=(direction*4+mode)*8+int(game.clock*(12 if mode==1 else 4))%8
+			boy.sprite.animate(delta,boy.heading,mode)
 			if stage==2 and age>=1.78 and not waiting:
 				speak(boy.sprite,"石头","阿禾哥，你看什么呢？")
 			if stage==3:

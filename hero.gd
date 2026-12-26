@@ -1,9 +1,5 @@
 extends Node3D
 
-var sheet: Texture2D
-const DIRECTIONS := ["front", "frontRight", "right", "backRight", "back", "backLeft", "left", "frontLeft"]
-const FRAME_SIZE := Vector2i(156, 128)
-const PIXEL_SIZE := 0.016
 const WALK_SPEED := 3.2
 const RUN_SPEED := 5.35
 const QINGHE := preload("res://qinghe.gd")
@@ -17,29 +13,19 @@ var ridge
 var heading = Vector2.DOWN
 var view_angle = 0.0
 var route = []
-var sprite: AnimatedSprite3D
+var sprite = preload("res://people/figure.gd").new()
 var facing := 0
 var current_action := "idle"
+var _travel := -1.
 var shadow_mesh: MeshInstance3D
 
 func _ready() -> void:
 	_prepare_navigation()
-	sprite = AnimatedSprite3D.new()
-	sprite.name = "HeroSprite"
-	dress({"衣装":"","兵器":"","背饰":""})
-	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	sprite.shaded = false
-	sprite.double_sided = true
-	sprite.pixel_size = PIXEL_SIZE
-	sprite.centered = true
-
-	sprite.position = Vector3(0.0, (116.0 - 64.0) * PIXEL_SIZE, 0.0)
-	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sprite.name = "Ahe"
 	add_child(sprite)
+	sprite.setup("hero","阿禾",1.64)
+	dress({"衣装":"","兵器":"","背饰":""})
 	_add_blob_shadow()
-	sprite.play("idle_front")
 
 func _add_blob_shadow() -> void:
 	var gradient := Gradient.new()
@@ -57,7 +43,7 @@ func _add_blob_shadow() -> void:
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var quad := QuadMesh.new()
-	quad.size = Vector2(1.8, 1.05)
+	quad.size = Vector2(1.08, .69)
 	shadow_mesh = MeshInstance3D.new()
 	shadow_mesh.name = "BlobShadow"
 	shadow_mesh.mesh = quad
@@ -67,36 +53,8 @@ func _add_blob_shadow() -> void:
 	shadow_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(shadow_mesh)
 
-func _build_frames() -> SpriteFrames:
-	var frames := SpriteFrames.new()
-	if frames.has_animation("default"):
-		frames.remove_animation("default")
-	for direction_index in 8:
-		_add_animation(frames, "idle", direction_index, 4, 0, 3.0)
-		_add_animation(frames, "walk", direction_index, 8, 4, 16.0)
-		_add_animation(frames, "run", direction_index, 8, 12, 18.0)
-	return frames
-
-func _add_animation(frames: SpriteFrames, action_name: String, direction_index: int, count: int, start_column: int, fps: float) -> void:
-	var animation_name := "%s_%s" % [action_name, DIRECTIONS[direction_index]]
-	frames.add_animation(animation_name)
-	frames.set_animation_speed(animation_name, fps)
-	frames.set_animation_loop(animation_name, true)
-	for frame_index in count:
-		var atlas := AtlasTexture.new()
-		atlas.atlas = sheet
-		atlas.region = Rect2((start_column + frame_index) * FRAME_SIZE.x, direction_index * FRAME_SIZE.y, FRAME_SIZE.x, FRAME_SIZE.y)
-		atlas.filter_clip = true
-		frames.add_frame(animation_name, atlas)
-
 func dress(gear):
-	var clothes = gear["衣装"] if gear["衣装"] else "linen"
-	var weapon = gear["兵器"] if gear["兵器"] else "none"
-	var skin = load("res://art/%s_%s_%d.png" % [clothes,weapon,int(gear["背饰"]=="pack")])
-	if skin != sheet:
-		sheet = skin
-		sprite.sprite_frames = _build_frames()
-		sprite.play("idle_"+DIRECTIONS[facing])
+	sprite.dress(gear)
 
 func floor_at(point):
 	if in_shop: return interior.floor_at(point)
@@ -314,27 +272,29 @@ func move(delta,input,running,yaw):
 		else:
 			warp(dest)
 			if dest.distance_to(route[0])<0.001: route.pop_front()
-	var direction = input.rotated(-yaw) if input.length()>0 else here()-start
+	var moved: Vector2 = here()-start
+	_travel = maxf(_travel,0.)+moved.length()
+	var direction = moved if moved.length_squared()>1.e-10 else input.rotated(-yaw)
 	if direction.length()>0.00001: heading = direction.normalized()
 	orient(yaw)
-	if here().distance_to(start)<0.00001:
+	if moved.length_squared()<1.e-10:
 		_set_action("idle")
 	else:
 		_set_action("run" if running else "walk")
 
 func _set_action(action_name: String) -> void:
 	current_action = action_name
-	var animation_name := "%s_%s" % [action_name, DIRECTIONS[facing]]
-	if sprite.animation != animation_name or not sprite.is_playing():
-		sprite.play(animation_name)
 
-func orient(yaw):
+func orient(yaw, delta := -1.0):
 	view_angle = yaw
 	var direction = heading.rotated(yaw)
-	var angle_index = posmod(roundi(atan2(direction.x,direction.y)*4/PI),8)
-	if facing!=angle_index:
-		facing = angle_index
-		_set_action(current_action)
+	facing = posmod(roundi(atan2(direction.x,direction.y)*4/PI),8)
+	# Only the world update supplies dt. Path substeps and shot changes may
+	# update the relative compass direction several times in a single frame.
+	if delta >= 0.0:
+		var mode := 4 if current_action=="run" else (1 if current_action=="walk" else 0)
+		sprite.animate(delta,heading,mode,_travel)
+		_travel = -1.
 
 func face_towards(point: Vector3) -> void:
 	var direction := point - position

@@ -1,4 +1,5 @@
 extends Node3D
+const Animal=preload("res://people/animal.gd")
 const Brush=preload("res://living/garden/scenery/brush.gd")
 const Y=Vector3.UP
 const X=Vector3.RIGHT
@@ -73,30 +74,22 @@ func update(camera,hero,delta,time):
 	forest.update_view(camera.global_position,hero.position,false,delta,air)
 	for index in flock.size():
 		var record=flock[index]
-		var a:Sprite3D=record[0]
+		var a:Animal=record[0]
 		var period=fposmod(time-.51*index,14.)
 		var span=clampf(period/3.4,0.,1.)-clampf((period-7.)/3.4,0.,1.)
 		var moving=period<3.4 or (period>7. and period<10.4)
-		var angle=(1 if period<7. else 3)*32
-		a.frame=angle+(8 if moving else 16)+int(time*(9 if moving else 4)+2*index)%8
+		a.animate(delta,Vector2.RIGHT if period<7. else Vector2.LEFT,1 if moving else 2)
 		var x=1.3+span*2.1-index*.45
 		var z=4.18+.19*sin(time*1.1+index*2.6)+index*.17
-		a.position=Vector3(x,.032+record[2]*.46,z)
+		a.position=Vector3(x,.032,z)
 		record[1].position=Vector3(x,.021,z)
 
 func _wildlife():
 	for i in 3:
 		var h=.66 if i==0 else .38
-		var a=Sprite3D.new()
-		a.texture=preload("res://art/hen.png") if i==0 else preload("res://art/chick.png")
-		a.hframes=8
-		a.vframes=16
-		a.pixel_size=h/72.
-		a.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
-		a.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-		a.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		a.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var a=Animal.new()
 		add_child(a)
+		a.setup("hen" if i==0 else "chick",h)
 		var shade=MeshInstance3D.new()
 		shade.mesh=PlaneMesh.new()
 		shade.mesh.size=Vector2(h*1.24,h*.65)
@@ -107,7 +100,7 @@ func _wildlife():
 		shade.material_override=mat
 		shade.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(shade)
-		flock.append([a,shade,h])
+		flock.append([a,shade])
 
 func path_factor(x,z):
 	var s=absf(z-4.02+.22*sin(x*.77))

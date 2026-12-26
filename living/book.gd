@@ -240,9 +240,8 @@ func details():
 	var s=eco.state
 	if page==5:
 		var p=friends[cursor]
-		var face=game.ui.pic(p.kind)
-		var tile=Vector2(face.get_size())/Vector2(8,16)
-		draw_texture_rect_region(face,Rect2(718,205,109,109),Rect2(Vector2.ZERO,tile))
+		box(721,202,102,102,Color("2e4540"),RULE)
+		draw_texture_rect(game.ui.portrait(p),Rect2(722,203,100,100),false)
 		text(p.name,832,245,27,PALE,310)
 		text(p.job+"　·　"+p.relation,832,281,20,GOLD,310)
 		box(727,324,430,1,RULE)

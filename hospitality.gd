@@ -31,6 +31,7 @@ var last_angle=0.
 var entrance=INN_DOOR
 var furnace=OmniLight3D.new()
 const Interior=preload("res://pharmacy.gd")
+const Figure=preload("res://people/figure.gd")
 const LANTERNS={
 	"Inn":[Vector3(-1.84,2.94,-1.43),Vector3(1.89,2.98,-1.37)],
 	"Suite":[Vector3(-.33,2.74,-2.22),Vector3(3.16,2.74,-2.22)],
@@ -159,32 +160,37 @@ func sign_text(parent,words,spot,size):
 	return label
 
 func place_staff(actors):
+	# Local floor heights follow the platforms in blender/trades.py and
+	# blender/hospitality.py. A table guest sits over the stool's centre.
 	var roles={
-		"林铁匠":["Forge",Vector2(.914,-2.46),Vector2.DOWN],
-		"绣娘玉檀":["Silk",Vector2(.33,-2.54),Vector2.DOWN],
-		"桂姨":["Feast",Vector2(-.27,-2.874),Vector2.DOWN],
-		"孟行舟":["Feast",Vector2(-4.46,1.344),Vector2.RIGHT],
-		"吴七":["Feast",Vector2(4.46,1.344),Vector2.LEFT],
-		"何玉麒":["Inn",STOPS[0],Vector2.DOWN],
-		"陆掌柜":["Inn",Vector2(-2.88,-2.53),Vector2.DOWN],
-		"青衫客":["Inn",Vector2(-4.97,1.71),Vector2.RIGHT],
-		"顾行商":["Inn",Vector2(5.14,2.11),Vector2.LEFT],
-		"余茶娘":["Tea",Vector2(-.46,-2.54),Vector2.DOWN],
-		"柳书生":["Tea",Vector2(-4.88,1.14),Vector2.RIGHT]
+		"林铁匠":["Forge",Vector2(.914,-2.46),Vector2.DOWN,.442],
+		"绣娘玉檀":["Silk",Vector2(.33,-2.54),Vector2.DOWN,.442],
+		"桂姨":["Feast",Vector2(-.27,-2.874),Vector2.DOWN,.442],
+		"孟行舟":["Feast",Vector2(-4.46,1.344),Vector2.RIGHT,0.],
+		"吴七":["Feast",Vector2(4.46,1.344),Vector2.LEFT,0.],
+		"何玉麒":["Inn",STOPS[0],Vector2.DOWN,.025],
+		"陆掌柜":["Inn",Vector2(-2.88,-2.59),Vector2.DOWN,.474],
+		"青衫客":["Inn",Vector2(-4.97,1.71),Vector2.RIGHT,0.],
+		"顾行商":["Inn",Vector2(5.12,2.47),Vector2.LEFT,0.],
+		"余茶娘":["Tea",Vector2(-.46,-2.75),Vector2.DOWN,.476],
+		"柳书生":["Tea",Vector2(-4.88,1.14),Vector2.RIGHT,0.]
 	}
 	for actor in actors:
 		if not roles.has(actor.name): continue
 		var role=roles[actor.name]
-		var sprite=actor.sprite.duplicate()
+		var sprite=Figure.new()
 		var shadow=actor.shadow.duplicate()
 		walls[role[0]+"Floor"].add_child(sprite)
+		sprite.setup(actor.kind,actor.name,actor.height)
 		walls[role[0]+"Floor"].add_child(shadow)
-		var person={"room":role[0],"point":role[1],"heading":role[2],"height":actor.height,"sprite":sprite,"shadow":shadow}
+		var seated=actor.name in ["孟行舟","吴七","青衫客","顾行商","柳书生"]
+		var person={"room":role[0],"point":role[1],"heading":role[2],"floor_y":role[3],
+			"height":actor.height,"seated":seated,"sprite":sprite,"shadow":shadow}
 		staff.append(person)
 		if actor.name=="余茶娘": tea_host=sprite
 		if actor.name=="何玉麒":
 			waiter=person
-			var label=sign_text(sprite,actor.name,Vector3.UP*1.21,.0049)
+			var label=sign_text(sprite,actor.name,Vector3.UP*(actor.height+.28),.0049)
 			label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 			label.outline_size=14
 			waiter.label=label
@@ -285,10 +291,10 @@ func look(game,delta,snap):
 	for person in staff:
 		if person.room!=room: continue
 		var speaking=person.sprite==game.dialogue.speaker
-		var heading=game.hero.here()-CENTER-person.point if speaking else person.heading
-		var facing=posmod(roundi((PI*.5-heading.angle()-angle)*2./PI),4)
+		var heading=game.hero.here()-CENTER-person.point if speaking and not person.seated else person.heading
 		var mode=1 if person.get("walking",false) else 0
 		if speaking:mode=3
-		person.sprite.frame=(facing*4+mode)*8+int(game.clock*(10 if mode==1 else 4))%8
-		person.shadow.position=Vector3(person.point.x,.074,person.point.y)
-		person.sprite.position=person.shadow.position+Vector3.UP*(person.height*.46+(.49 if person.point.y< -2. else 0.))
+		if person.seated:mode=5
+		person.shadow.position=Vector3(person.point.x,person.floor_y+.01,person.point.y)
+		person.sprite.position=person.shadow.position
+		person.sprite.animate(delta,heading.normalized(),mode)

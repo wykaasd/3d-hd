@@ -2,6 +2,32 @@
 
 这里是从 Qingxi3D 迁入的开发工程。双击 run.cmd 试玩，双击 open_editor.cmd 打开本机编辑器。也可以在 Godot 4.8 导入 project.godot 后按 F5。运行时无需浏览器、Blender 或 Node.js。
 
+## 版本切换
+
+Windows 用户在完整的 Git 克隆中双击 **versions.cmd**，按数字选择版本。关闭游戏后再次打开菜单即可换版。每版有独立的试玩存档、画质配置和导入缓存。正常游玩已有存档请继续使用各版本自己的 run.cmd。
+
+| 选择 | Git 版本 | 内容 |
+| --- | --- | --- |
+| 1 | feature/3d-models-lighting | 当前工程。全员 3D、唐门山城、光影与 F5 画质设置 |
+| 2 | qingxi-before-remodel | 换模前的原版。保留清河生活、种田、送别与原光影 |
+| 3 | qingxi-original | 当时的 main 版本。较早的清河镇与溪桥剧情 |
+
+菜单用 Git 在本机提取历史版本，首次打开需要等待 Godot 4.8 导入资源。历史文件和试玩存档放在 %LOCALAPPDATA% 下的 QingxiVersions 文件夹。若使用浅克隆，可先执行 git fetch origin --tags。也可安装 Godot 4.8 并通过 GODOT_BIN 指定编辑器路径。
+
+开发时可在完整克隆中运行以下命令，将两版放在不同目录，保留手头工作。
+
+~~~powershell
+git fetch origin --tags
+git worktree add --detach ../qingxi-old qingxi-before-remodel
+git worktree add --detach ../qingxi-3d qingxi-remodel-v1
+~~~
+
+## 全员三维人物
+
+双击 `people.cmd` 打开独立人物图录，不读写游戏存档。共 28 页，109 名角色各有独立模型。按 F 查看面部近景，再按左右键逐人比较。按 Tab 或 M 打开目录，左右翻页，点选人物后拖动旋转、滚轮缩放。按 R 复位，H 隐藏文字，Esc 回到合影。原有的 `tangmen.cmd` 仍可单独查看唐门四人。
+
+主线、村庄、清河镇、店铺、落霞岭、山田和小院共用三维角色。阿禾的衣装、背篓和武器随穿戴变化。黄牛、母鸡、公鸡和雏鸡也有独立模型。分组、源文件位置、重建命令与检查步骤详见[人物制作与校验](people/README.md)。
+
 ## 烟火清河 · 种田与卖菜
 
 从主菜单进入游戏，等到可以自由走动，按 **G** 进山田。第一天就有金星标记的成熟小麦，可以直接试收。
@@ -18,7 +44,7 @@
 
 以清河镇为参照，村庄、溪桥、秋收路、望山亭、落霞岭和唐门沿用同一套时辰、天空光和天气变化。检查木料、瓦、墙灰和石岸时可在清晨、雨后与夜间各看一次。七间室内使用单独的局部光照与贴地阴影。
 
-- `main.gd` 统一管理 3D 视口的超采样倍率。1080p 时按 1.25 倍绘制，低分辨率最多 1.5 倍，高分辨率下最低为原生倍率。界面单独绘制。溪流和镇河共用一张 768 × 432 的反射贴图。
+- [画质设置与调用方式](quality/README.md)涵盖三档预设、渲染比例、抗锯齿、材质、阴影及倒影。轻量档关闭实时倒影，均衡档使用 384 × 216，精致档使用 768 × 432。
 - `almanac.gd` 调节天光与季节色。`village_surfaces.gd`、`tangmen/finish.gd` 和 `luoxia/mineral.gdshader` 处理不同建筑与地貌的材质。`flow_noise.gdshaderinc` 提供水流噪声。
 - `shop_lighting/` 已包含室内所需的光照贴图。改动家具布局后，可在工程根目录用 `python shop_lighting/source/bake.py` 重新生成，再让 Godot 导入图片。仅此步骤需要 NumPy、SciPy 和 Pillow。
 
@@ -89,7 +115,7 @@ godot --headless --path . --script res://tools/navigation.gd
 - `qinghe_facades.gd` 给原有房屋添加第二个网格表面，64 栋房屋共用 8 套组合。构件和主体共用材质与遮挡过渡。替换房屋模型时请保留 `blender/qinghe.py` 的局部原点、顶点颜色与楼层高度。
 - `tools/materials.cjs` 生成三张可平铺的数据贴图。木纹、灰泥和雨痕分别存入 `qinghe_fibres.png` 的红、绿、蓝通道，瓦片与石板的三通道存储高度、接缝明暗和色差。贴图已提交，安装与 chart.cjs 相同的依赖后可用 `node tools/materials.cjs` 重新生成。导入时保留多级纹理，材质按非颜色数据读取。
 - `qinghe_gardens.gd` 在开局生成接触阴影、树冠和灯笼的覆盖图。街道与人物共用它。水面使用渲染层 2，倒影相机只看层 1，避免水面自反射。俯瞰时关闭镜面视口，保留桥船、岸石的接触阴影和低频水纹。
-- 兼容渲染器默认使用 4 倍 MSAA。镇内 3D 画面在较小窗口下最高按 1.5 倍边长渲染，额外采样以 2560 × 1440 的像素总量为限，大窗口保持原分辨率。界面与舆图在后续画布层绘制。检查脚本也复查房屋阴影表面和石桥转向时的倒影开关。
+- 默认均衡档使用 120% 的 3D 渲染比例和 4× MSAA。行走时按 F5 可调至 60% 至 150%，界面与舆图单独绘制。
 
 ### 场景与路网
 
@@ -98,8 +124,8 @@ godot --headless --path . --script res://tools/navigation.gd
 - townsfolk.json 保存镇民路线与对白。node tools/townsfolk.cjs --new 只重绘新增的 36 位镇民，并保留现有路线和对白。省略 --new 则重绘全部镇民。使用 Godot 重新导入生成的 PNG 和 GLB 后运行检查。
 - 使用图形模式运行 `godot --path . --script res://tools/check_qinghe.gd`，可复查镇民路线、避雨点、店铺出入、桥面、码头与各地标间的寻路。报告写入 `user://qinghe_routes.json`，发现问题时进程返回非零退出码。
 - main.tscn 挂载村庄、外道和望山亭。models/geometry.scn 是按材质合批的原生场景，Mill 是水车，Roof 是进屋隐藏的屋顶和外墙。角色、动效、光照与互动在运行时生成。
-- main.gd 管理场景、任务、对话、进度、NPC、镜头和音频。hero.gd 管理碰撞、寻路、八方向精灵。interface.gd 绘制 HUD、行囊和舆图。journey.json 记录原始坐标、路点、物品和区域。
-- blender/ 下保留望山亭源模型和构建脚本。models/avatar.scn 是行囊和舆图共享的分层角色模型。
+- main.gd 管理场景、任务、对话、进度、NPC、镜头和音频。hero.gd 管理碰撞、寻路和朝向，people/figure.gd 驱动三维人物骨架。interface.gd 绘制 HUD、行囊和舆图。journey.json 记录原始坐标、路点、物品和区域。
+- blender/ 下保留场景和角色源模型与构建脚本。阿禾的实机与换装预览共用 models/people/hero.glb，models/avatar.scn 随旧素材保留。
 - audio/ 包含一条由原网页合成器录制的 42 秒循环环境音乐以及七条提示及动作音效。画面使用 Godot 兼容渲染器，界面、雾、倒影和景深经过重新适配。
 - 只需更新原版素材时才运行 tools/export.cjs 和 tools/audio.cjs，它们依赖同级 Qingxi3D 源码、Node.js、Playwright 与 Chrome。重新转换会覆盖导出数据。导入资产后使用 Godot 图形模式运行 --path . --script tools/build.gd 重建两个 scn，不能用 headless 构建 MultiMesh。
 - 用本机 Godot 控制台程序运行 --path . -- --check 执行回归检查。使用 user://check.json 隔离存档，实机图保存在 screenshots。

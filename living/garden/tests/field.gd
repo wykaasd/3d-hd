@@ -138,6 +138,16 @@ func test():
 	await snap("fields")
 	scene.set_process(false)
 	verify(scene.state.current==9,"starter seed")
+	var farmer=scene.hero
+	verify(farmer._actor.rig is Skeleton3D,"field shares the rigged hero")
+	for verb in ["till","water","fill","sow","harvest"]:
+		farmer.play_action(verb)
+		farmer._refresh(.24)
+		var item=farmer._tools[verb]
+		verify(item.visible and item.mesh.get_surface_count()==1,"held mesh "+verb)
+		verify(item.position.distance_to(farmer.Props.grip(farmer._actor,".R"))<.001,"palm attachment "+verb)
+		farmer._refresh(.23)
+		verify(not item.visible and farmer._action=="","release "+verb)
 	var pt=scene.projected(scene.at(2)+Vector3.UP*.14)
 	verify(scene.pick_at(pt)==2,"pick")
 	click(pt)

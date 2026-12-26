@@ -1,6 +1,7 @@
 extends RefCounted
 
-var speaker: SpriteBase3D
+const Figure=preload("res://people/figure.gd")
+var speaker: Figure
 var title := ""
 var pages: Array[String] = []
 var index := 0
@@ -9,7 +10,7 @@ var turn := 0.0
 var focus := Vector3.ZERO
 var spacing := 0.0
 
-func begin(game, person: SpriteBase3D, caption: String, lines: Array):
+func begin(game, person: Figure, caption: String, lines: Array):
 	speaker = person
 	title = caption
 	index = 0
@@ -29,7 +30,8 @@ func begin(game, person: SpriteBase3D, caption: String, lines: Array):
 	if spacing > .1 and absf(bearing.x) < spacing*.58:
 		var lateral := asin(clampf(bearing.x / spacing,-1.,1.))
 		turn = signf(bearing.y) * (lateral - (.62 if lateral>=0 else -.62))
-	focus = (game.hero.position + Vector3.UP*.96).lerp(speaker.global_position,.58)
+	var chest = speaker.figure.global_position + Vector3.UP*speaker.height*.54
+	focus = (game.hero.position + Vector3.UP*.96).lerp(chest,.58)
 
 func advance():
 	if index+1<pages.size():
@@ -64,7 +66,7 @@ func wrap_lines(words: String) -> Array:
 
 func draw(ui,show_key=true,anchor=null,top_edge=12.):
 	var camera=ui.game.camera
-	var crown=speaker.global_position+camera.global_basis.y*(speaker.pixel_size*(54. if speaker is AnimatedSprite3D else 37.))
+	var crown=speaker.figure.global_position+Vector3.UP*speaker.height
 	var head: Vector2=camera.unproject_position(crown) if anchor==null else anchor
 	var lines=wrap_lines(pages[index])
 	var font_size=27

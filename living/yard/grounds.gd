@@ -9,9 +9,7 @@ const FLOWERS=preload("res://art/flowers.webp")
 const MAPLE=preload("res://art/maple.webp")
 const CAMPHOR=preload("res://art/camphor.webp")
 const BAMBOO=preload("res://art/bamboo.webp")
-const OX=preload("res://art/ox.png")
-const HEN=preload("res://art/hen.png")
-const CHICK=preload("res://art/chick.png")
+const Animal=preload("res://people/animal.gd")
 const BEAM=Color("794227")
 const GRAIN=Color("bb7440")
 const TILE=Color("3b4550")
@@ -87,15 +85,12 @@ func light(t):
 	ground.set_shader_parameter("season",float(season))
 	for s in leaves:
 		if is_instance_valid(s):tint_sprite(s)
-	for row in swimmers:
-		if not row[2]:tint_sprite(row[0])
 	for s in lamps:
 		if is_instance_valid(s):s.light_energy=.27+night*2.7
 
 func tint_sprite(s):
 	var col=Color("f0e4cc")
 	if s.texture==MAPLE:col=[Color("c1dc8b"),Color("90c064"),Color("ffdab7"),Color("d6ced7")][season]
-	if s.texture==HEN or s.texture==OX or s.texture==CHICK:col=Color("fff3da")
 	s.modulate=col*Color.WHITE.lerp(Color("7085aa"),night)
 
 func site(i:int):
@@ -356,21 +351,14 @@ func barn(b,host,p):
 			d.lump(Vector3(-.162,.231,0),Vector3(.138,.091,.09),LIME)
 			for side in [-1.,1.]:d.lump(Vector3(.216,.36,.089*side),Vector3(.019,.022,.025),INK_COLOR,5)
 			var a=d.bake(host,true,mat)
-			swimmers.append([a,i,true,0.])
+			swimmers.append([a,i,true])
 		else:
-			var a=Sprite3D.new()
+			var a=Animal.new()
 			var h=(1.1 if i==0 else .72) if cow else (.73 if i==0 else .46)
-			a.texture=OX if cow else (HEN if i==0 else CHICK)
-			a.hframes=8
-			a.vframes=16
-			a.pixel_size=h/72.
-			a.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
-			a.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-			a.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
-			a.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 			host.add_child(a)
-			tint_sprite(a)
-			swimmers.append([a,i,false,h])
+			a.setup("ox" if cow else ("hen" if i==0 else "chick"),h)
+			swimmers.append([a,i,false])
+
 const INK_COLOR=Color("271d19")
 
 func _process(delta):
@@ -383,7 +371,7 @@ func _process(delta):
 			a.position=Vector3(.51*sin(t),.13+.021*sin(2.7*t),.53+.19*cos(t))
 			a.rotation.y=t
 		else:
-			var dir=1 if cos(t)>0. else 3
+			var dir=Vector2.RIGHT if cos(t)>0. else Vector2.LEFT
 			var walk=absf(cos(t))>.33
-			a.frame=dir*32+(8 if walk else 16)+int(age*(8 if walk else 4)+2*i)%8
-			a.position=Vector3(.46*sin(t)+.1,.096+row[3]*.49,.48+.22*cos(t))
+			a.animate(delta,dir,1 if walk else 2)
+			a.position=Vector3(.46*sin(t)+.1,.096,.48+.22*cos(t))

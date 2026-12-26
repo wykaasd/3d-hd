@@ -183,12 +183,12 @@ def tassel(x,y,z,le,rad,cord):
     g.lathe([(z-2.5,rad*.7,rad*.7,x,y),(z-1.1,rad*.74,rad*.74,x,y),(z-.65,rad*.55,rad*.55,x,y)],gold,BRASS,n=12)
     g.orb((x,y,z+.05),(.85,.85,.85),jade,ENAMEL,10,6)
 
-def face_params():
+def face_params(width=1., chin=1., tone=None):
     global profile,skin,expn,eyes,head_w
-    head_w=[1.0,1.058,.969,.976][who]
+    head_w=[1.0,1.058,.969,.976][who]*width
     expn=[2.32,2.34,2.36,2.38][who]
-    skin=['EFC09B','EDB996','EFB79D','F2BD9F'][who]
-    jaw=[1.005,1.067,.937,.969][who]
+    skin=tone or ['EFC09B','EDB996','EFB79D','F2BD9F'][who]
+    jaw=[1.005,1.067,.937,.969][who]*chin
     profile=smooth([(127,2,3,-4.2),(127.85,5.8,7.8,-4.6),(130.2,11.2*jaw,12.9,-2.65),
                  (135.5,15.9*jaw,16.55,-.45),(141.2,18.96*head_w,18.4,.52),
                  (148.4,20.05*head_w,19,1),(156,20.25*head_w,19.55,1.4),
@@ -205,8 +205,8 @@ def fy(x,z):
     yy-=.57*bump(x,z,0,136.1,5.4,1.5)
     return yy
 
-def face():
-    face_params()
+def face(width=1., chin=1., tone=None, **options):
+    face_params(width,chin,tone)
     part('面部 · Face')
     rows=[]
     for z,rx,ry,y in profile:
@@ -231,14 +231,14 @@ def face():
         g.orb((x+s*.85,-2.55,141.16),(1.09,.76,1.32),skin,SKIN,12,7)
         # Small nasal wings and nostril accents
         g.tube([(s*a,fy(s*a,z)-.07,z) for a,z in [(1,140),(1.48,140.1),(1.99,140.09),(2.37,140.31)]],[.045,.145,.126,.025],'A85240',INK,6,2)
-    expression()
+    expression(**options)
 
-def expression():
+def expression(glasses=None, smile=None, arch=0., gaze=1.):
     part('眼眉 · Eyes')
     for s,_ in SIDE:
         ex=[8.25,8.55,8.23,8.68][who]*s
         ew=[4.63,4.86,5.09,5.23][who]
-        eh=[1.93,2.33,1.99,3.16][who]
+        eh=[1.93,2.33,1.99,3.16][who]*gaze
         tilt=[.12,.15,.49,.39][who]
         z0=eyes
         def eyelid(u,top=True):
@@ -252,7 +252,7 @@ def expression():
             z=eyelid(u,False)*(1-v)+eyelid(u,True)*v
             return project(ew*u,z,k)
         g.patch(lid,20,7,lambda p,i,j:fade('FFF6DE','CC8975',.30*(i/7)**4+.13*abs(j/10-1)),SKIN,flip=s<0)
-        iris=[1.86,2.08,1.94,2.81][who]
+        iris=[1.86,2.08,1.94,2.81][who]*gaze
         def pupil(dx,z,rr,k):
             def irispoint(u,v):
                 t=(u*2-1)
@@ -286,13 +286,14 @@ def expression():
             g.tube(path,radii,'22131B' if up else '894133',INK,7)
         # Brows vary independently from the rims
         brow_h=[5.44,6.21,5.99,6.05][who]
-        da=[.43,.9,.86,.37][who]
+        da=[.43,.9,.86,.37][who]+arch
         brow=[(3.2,brow_h-da),(5.4,brow_h+.12),(9.4,brow_h+.5),(12.5,brow_h-.05),(14.8,brow_h-1.31+da)]
         points=[(s*x,fy(s*x,z0+dz)-.35,z0+dz) for x,dz in brow]
         g.tube(points,[.19,.84,.91,.62,.02],hair,INK,n=8,steps=3,normal=(0,-1,0),flat=.5)
     part('神情 · Smile')
     width=[4.56,5.39,4.58,5.06][who]
     heights=[.13,1.07,.72,-.53]
+    if smile is not None: heights[who]=smile
     gape=[.07,1.95,.09,.08][who]
     def lip(u,v):
         x=(u-.5)*width*2
@@ -309,7 +310,7 @@ def expression():
     for s,_ in SIDE:
         p=lip(.5+s*.48,0)
         g.orb(p,(.33,.25,.31),'944636',INK,8,5)
-    if who!=3: spectacles()
+    if (who!=3 if glasses is None else glasses): spectacles()
 
 def spectacles():
     part('镜架 · Spectacles')
@@ -471,10 +472,10 @@ def hairstyle():
 
 
 
-def robe():
+def robe(length=None, seal=True):
     global torso, bulk, hem
     bulk=[1.02,1.095,.94,.874][who]
-    hem=[17.,53.,34.,49.][who]
+    hem=length or [17.,53.,34.,49.][who]
     part('交领 · Jacket','chest')
     g.lathe([(111,7.95,7.86,0,0),(121,7.31,7.32,0,0),(126,7.,6.36,0,0),(135,8.19,7.7,0,0)],skin,SKIN)
     torso=[(78,17.4,12.21),(87,16.9,11.86),(90,17.4,12.65),(95,18.58,12.89),
@@ -555,7 +556,7 @@ def robe():
         knot(2.9,-16.25,116.7,2.4,accent)
         tassel(2.9,-17.9,112.97,8.71,1.12,accent)
 
-    back_badge()
+    if seal: back_badge()
 
 def back_badge():
     part('唐门 · Seal','chest')
@@ -650,7 +651,7 @@ def lower_coat():
     # Close hem under the skirt in matching shade
     g.grid([[hem_point(j/84,0,0) for j in range(84)],[(16*sin(tau*j/84),-11*cos(tau*j/84),hem+9) for j in range(84)]],navy,SILK,caps=False,flip=True)
 
-def belt():
+def belt(pouches=True):
     part('束带 · Sash','pelvis')
     def ring(h0,h1,r,c,m=SILK):
         g.lathe([(z,(18.71+r)*bulk,(14.21+r)*bulk,0,-.15) for z in [h0,h0+.27,h1-.27,h1]],c,m,40,ex=2.17)
@@ -677,6 +678,7 @@ def belt():
                 (x,-14.38*bulk,z0),(side*7.7,-16.12*bulk,z0-4.78),
                 (0,y-1.12,z0-2.1)],[.43,.48,.54,.36,.22],gold if i else accent,SILK,n=7,steps=3)
         length=[[37,24],[15,22],[35,41],[19,26]][who][i]
+        if not pouches: length=min(length,79-hem-i*3)
         def ribbon(u,v):
             return x+side*(1.22*i+(u-.5)*(3.85-i)+v*((7+3.38*i)*v+2.19*sin(4*v+i))), -15.9*bulk-2.7*v+i*.66+.39*sin(v*6), 84-length*v+(u-.5)*2.61
         g.patch(ribbon,4,13,accent if i==0 else trim,flip=side>0)
@@ -689,7 +691,7 @@ def belt():
     diamond(x,-20.14,73.23,1.31,1.9,GILT,navy)
     tassel(x,-19.34,70.43,11.8,1.49,accent)
     # A small field case for the senior and medicine tubes for the second disciple.
-    if who in (1,2):
+    if pouches and who in (1,2):
         xx=-side*17.41
         if who==1:
             g.lathe([(70.12,4,3,xx,-10.5),(71,6.35,4.3,xx,-10.5),(80,6,4.15,xx,-10.5),(82.3,5.11,3.7,xx,-10.5)],'804431',SILK,20,ex=3.3)
@@ -706,7 +708,7 @@ def limb_coords(s):
     a=[1,1.06,.975,.936][who]
     return (s*19.5*a,0,111.3),(s*27.8*a,-1.9,91.5),(s*32.67*a,-7.4,73),(s*32.82*a,-9.78,60.03)
 
-def arms(s,L):
+def arms(s,L,bracers=False):
     sh,el,wr,hand=limb_coords(s)
     zf=[.99,1.05,.935,.877][who]
     def loft(rows,c,mat=SILK):
@@ -734,7 +736,7 @@ def arms(s,L):
     part('护臂 · Bracer'+L,'forearm'+L)
     loft([(70.98,4.67,4.86,ww,-7.72),(74,5.11,5.,ww,-6.97),(84.1,7.19,7.59,ew+2,-4.43),
           (89.6,7.64,8.41,ew+.45,-2.34),(93.41,7.55,7.83,ew-.47,-1.12)],navy)
-    if who in (0,2):
+    if who in (0,2) and not bracers:
         # Bell sleeves with a contrasting doubled cuff and piped edging
         rw=[10.14,0,9.14,0][who]
         cm=ww-(2.73 if who==0 else 2.53)
@@ -893,55 +895,55 @@ def studio():
     lights.hide_viewport=True
 
 
+if __name__ == '__main__':
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.preferences.filepaths.save_version=0
+    mats=[]
+    materials()
+    g=None
+    for who,(name,artist,role,ratio) in enumerate(NAMES):
+        main,navy,gold,ivory,accent,jade,under,trim,hair,hair_hi=Palettes[who]
+        groups=defaultdict(list)
+        scale=.01*ratio
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.context.preferences.filepaths.save_version=0
-mats=[]
-materials()
-g=None
-for who,(name,artist,role,ratio) in enumerate(NAMES):
-    main,navy,gold,ivory,accent,jade,under,trim,hair,hair_hi=Palettes[who]
-    groups=defaultdict(list)
-    scale=.01*ratio
 
-
-    assemble()
-    rig=bind(name,groups,joints(),weighting)
-    rig['姓名']=artist
-    rig['门派']='唐门'
-    rig['身份']=role
-    model_dir=ROOT/'models'/'tangmen'
-    model_dir.mkdir(exist_ok=True,parents=True)
-    parts=[o for meshes in groups.values() for o in meshes]
-    print(name, len(parts), 'parts', sum(len(o.data.loop_triangles) for o in parts),'triangles',flush=True)
-    bpy.ops.export_scene.gltf(filepath=str(model_dir/(name+'.glb')),export_format='GLB',
-                              use_selection=True,export_skins=True,export_animations=False,
-                              export_vertex_color='MATERIAL',export_extras=True,export_materials='EXPORT')
-    stage=bpy.data.collections.new(role+' · '+artist)
-    bpy.context.scene.collection.children.link(stage)
-    for obj in [rig]+parts:
-        for coll in list(obj.users_collection): coll.objects.unlink(obj)
-        stage.objects.link(obj)
-    rig.location.x=(who-1.5)*.94
-    rig.hide_render=False
-    rig.data.show_names=False
-    bpy.context.view_layer.update()
-studio()
-bpy.ops.object.select_all(action='DESELECT')
-for area in bpy.context.screen.areas:
-    if area.type=='VIEW_3D':
-        from mathutils import Euler
-        space=area.spaces.active
-        space.clip_start=.001
-        space.overlay.show_overlays=False
-        space.shading.type='SOLID'
-        space.shading.color_type='VERTEX'
-        space.shading.light='STUDIO'
-        space.shading.show_cavity=True
-        space.shading.cavity_type='WORLD'
-        space.region_3d.view_rotation=Euler((1.469,0,0)).to_quaternion()
-        space.region_3d.view_location=(0,0,.939)
-        space.region_3d.view_distance=3.13
-        space.region_3d.view_perspective='ORTHO'
-bpy.context.scene.unit_settings.system='METRIC'
-bpy.ops.wm.save_as_mainfile(filepath=str(HERE/'tangmen.blend'),compress=True)
+        assemble()
+        rig=bind(name,groups,joints(),weighting)
+        rig['姓名']=artist
+        rig['门派']='唐门'
+        rig['身份']=role
+        model_dir=ROOT/'models'/'tangmen'
+        model_dir.mkdir(exist_ok=True,parents=True)
+        parts=[o for meshes in groups.values() for o in meshes]
+        print(name, len(parts), 'parts', sum(len(o.data.loop_triangles) for o in parts),'triangles',flush=True)
+        bpy.ops.export_scene.gltf(filepath=str(model_dir/(name+'.glb')),export_format='GLB',
+                                  use_selection=True,export_skins=True,export_animations=False,
+                                  export_vertex_color='MATERIAL',export_extras=True,export_materials='EXPORT')
+        stage=bpy.data.collections.new(role+' · '+artist)
+        bpy.context.scene.collection.children.link(stage)
+        for obj in [rig]+parts:
+            for coll in list(obj.users_collection): coll.objects.unlink(obj)
+            stage.objects.link(obj)
+        rig.location.x=(who-1.5)*.94
+        rig.hide_render=False
+        rig.data.show_names=False
+        bpy.context.view_layer.update()
+    studio()
+    bpy.ops.object.select_all(action='DESELECT')
+    for area in bpy.context.screen.areas:
+        if area.type=='VIEW_3D':
+            from mathutils import Euler
+            space=area.spaces.active
+            space.clip_start=.001
+            space.overlay.show_overlays=False
+            space.shading.type='SOLID'
+            space.shading.color_type='VERTEX'
+            space.shading.light='STUDIO'
+            space.shading.show_cavity=True
+            space.shading.cavity_type='WORLD'
+            space.region_3d.view_rotation=Euler((1.469,0,0)).to_quaternion()
+            space.region_3d.view_location=(0,0,.939)
+            space.region_3d.view_distance=3.13
+            space.region_3d.view_perspective='ORTHO'
+    bpy.context.scene.unit_settings.system='METRIC'
+    bpy.ops.wm.save_as_mainfile(filepath=str(HERE/'tangmen.blend'),compress=True)

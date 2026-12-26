@@ -24,14 +24,16 @@ void vertex(){
 }
 void fragment(){
 	vec2 v=p.xz;
-	float fine=1.-smoothstep(.012,.036,max(length(dFdx(v)),length(dFdy(v))));
+	float pixel=max(length(dFdx(p)),length(dFdy(p)));
+	float fine=1.-smoothstep(.012,.036,pixel);
+	float detail=1.-smoothstep(.03,.093,pixel);
 	float grain=mix(.5,hash(floor(v*39.)),fine);
 	float patch=noise2(v*.76)+.27*noise2(v*4.1)+.13*grain;
 	float autumn=smoothstep(8.,44.,p.y);
 	vec3 turf=mix(vec3(.33,.38,.19),vec3(.54,.36,.17),.19+autumn*.71);
 	turf=mix(turf,vec3(.36,.51,.21),max(climate.x,climate.y)*.85);
 	turf=mix(turf*.67,turf*1.37,patch*.76);
-	turf+=.112*(grain-.4)+.09*(hash(floor(v*9.))-.5);
+	turf+=.112*(grain-.4)+.09*detail*(hash(floor(v*9.))-.5);
 	float mottled=noise2(v*.3+vec2(.02*TIME,.0))*.6+noise2(v*1.3)*.4;
 	// Break up the strata and project into the two vertical planes. UVs on
 	// a horizontal plane alone would stretch into stripes on a sheer wall.
@@ -41,25 +43,28 @@ void fragment(){
 	float side=abs(slope_normal.x)/(abs(slope_normal.x)+abs(slope_normal.z)+.001);
 	vec3 rock=mix(a,b,smoothstep(.24,.76,side))*vec3(.68,.71,.72);
 	rock=mix(rock,vec3(.38,.398,.32),.29*offset.x);
-	rock*=.77+.42*offset.y+.073*hash(floor((p.xy+p.zy)*24.));
+	rock*=.77+.42*offset.y+.073*mix(.5,hash(floor((p.xy+p.zy)*24.)),fine);
 	turf=mix(turf,rock,smoothstep(.09,.41,steep+.18*(patch-.67)));
 	// Weathered stone flags, broken by moss at the joints.
 	vec2 cell=v*vec2(.91,1.74)+.039*noise2(v*5.);
 	cell.x+=hash(vec2(floor(cell.y),.5))*1.87;
 	vec2 edge=.5-abs(fract(cell)-.5);
 	float joint=min(edge.x,edge.y*.55);
-	float tone=.41*patch+.49*hash(floor(cell));
+	float flags=1.-smoothstep(.115,.402,pixel);
+	float tone=.41*patch+.49*mix(.5,hash(floor(cell)),flags);
 	vec3 stone=mix(vec3(.378,.382,.38),vec3(.69,.63,.51),tone);
-	stone+=.057*grain+.047*hash(floor(v*13.));
-	stone*=.65+.35*smoothstep(.0,.032,joint+.018*grain);
-	stone+=.093*(1.-smoothstep(.009,.024,abs(edge.y-.055)));
-	stone=mix(stone,vec3(.29,.34,.16),.59*smoothstep(.42,.94,patch)*(1.-smoothstep(.0,.067,joint)));
+	stone+=.057*grain+.047*mix(.5,hash(floor(v*13.)),detail);
+	float inset=smoothstep(.0,.032+.4*pixel,joint+.018*grain);
+	stone*=1.-.35*(1.-inset)*(.22*flags+.78*detail);
+	stone+=.093*(1.-smoothstep(.009,.024,abs(edge.y-.055)))*fine;
+	float moss=mix(.18,1.-smoothstep(.0,.067,joint),flags);
+	stone=mix(stone,vec3(.29,.34,.16),.59*smoothstep(.42,.94,patch)*moss);
 	vec3 dust=vec3(.59,.45,.28)*(.62+.37*patch+.22*grain);
 	float path=1.-smoothstep(-.29,.21,UV.x+(.33+.42*UV.y)*(patch-.69));
 	ALBEDO=mix(turf,mix(stone,dust,UV.y),path)*mix(.7,1.04,smoothstep(.17,.63,mottled));
 	float frost=climate.z*(1.-smoothstep(.07,.48,steep))*(.84-.42*path+.13*grain);
 	ALBEDO=mix(ALBEDO*(1.-.16*wet),vec3(.83,.89,.96),frost);
-	float height=.014*patch+.008*fine*grain+.015*smoothstep(.0,.047,joint)*path*(1.-UV.y);
+	float height=.014*patch+.008*fine*grain+.015*inset*detail*path*(1.-UV.y);
 	NORMAL=from_height(VERTEX,NORMAL,height*(.32+.68*fine));
 	SPECULAR=.14+.17*wet;
 	ROUGHNESS=.92-.34*wet;

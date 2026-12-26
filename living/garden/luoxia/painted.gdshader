@@ -39,7 +39,8 @@ void fragment() {
 	paint *= 1.-.163*base;
 	paint = mix(paint,vec3(.32,.34,.212),smoothstep(.58,.82,wash.g)*base*(stone*.51+lime*.57));
 	// Keep the modeled tile runs. Only deepen the glaze along their valleys.
-	float valley = .5+.5*cos(spot.x*30.6);
+	// Stop the procedural tile pattern at two pixels per period.
+	float valley = .5+.5*cos(spot.x*30.6)*(1.-smoothstep(.039,.102,fwidth(spot.x)));
 	vec3 blue = pigment*vec3(.92,1.075,1.17)*(.897+weathering+.163*valley);
 	blue += vec3(.045,.052,.051)*smoothstep(.47,.79,grit.b);
 	paint = mix(paint,blue,tile);

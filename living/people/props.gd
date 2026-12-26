@@ -6,6 +6,7 @@ const SILKS=[Color("b2442a"),Color("38786d"),Color("d59030"),Color("8d4762")]
 const RIB=Color("59371f")
 const TRIM=Color("f0cb82")
 const WATCH=["巡丁韩武","东门卫"]
+const HandProps=preload("res://people/hand_props.gd")
 const STREET_CALLS={
 	"货郎高福":"早市开张！青溪新米！",
 	"苗嫂":"新蒸的包子，趁热吃！",
@@ -62,7 +63,7 @@ func _ring(low:float,lo:float,high:float,hi:float,n:int,tint:Color,accent:bool=f
 func _canopy(material:Material,tint:Color)->ArrayMesh:
 	_st=SurfaceTool.new()
 	_st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_ring(.01,.017,.95,.017,7,RIB)
+	_ring(-.45,.017,.95,.017,7,RIB)
 	_ring(.64,.735,.67,.735,16,RIB)
 	_ring(.67,.735,.696,.692,16,TRIM)
 	_ring(.696,.692,.798,.475,16,tint,true)
@@ -119,7 +120,9 @@ func setup(game,actors:Dictionary):
 	var lamp=_lantern(town.assets.Lamp.surface_get_material(0))
 	for a in actors.values():
 		if a.name in WATCH:
-			var light=_piece(a.sprite,lamp,Vector3(.44,-.79,.08))
+			var light=_piece(a.sprite,lamp,Vector3.ZERO)
+			light.scale=Vector3.ONE*.72
+			a.hand_prop=light
 			var glow=OmniLight3D.new()
 			glow.position=Vector3(0,1.04,0)
 			glow.light_color=Color("ff9c35")
@@ -132,7 +135,8 @@ func setup(game,actors:Dictionary):
 			continue
 		if a.name in ["值门弟子","卫执事","苏师姐","陌生少年","何玉麒"]:continue
 		var item=_piece(a.sprite,canopies[posmod(hash(a.name),canopies.size())],Vector3.ZERO)
-		item.scale=Vector3.ONE*clampf(a.height/1.57,.81,1.13)
+		item.scale=Vector3.ONE*clampf(a.height/1.7,.74,1.1)
+		a.hand_prop=item
 		item.hide()
 		_umbrellas.append([a,item])
 	var garland=_garland(material)
@@ -232,7 +236,7 @@ func _street(game,clock,event:String):
 	var can_show=not _speaker.is_empty() and fposmod(game.clock,14.)<4.
 	_call.visible=can_show
 	if can_show:
-		_call.position=_speaker.sprite.position+Vector3.UP*(_speaker.height*.54+.54+float(_storm==1)*.24)
+		_call.position=_speaker.sprite.position+Vector3.UP*(_speaker.height+.54+float(_storm==1)*.24)
 	var hour=floori(clock.hour)
 	if hour!=_last_hour and _last_hour>=0 and clock.preview<0 and not game.muted:
 		for row in _watch:
@@ -241,24 +245,34 @@ func _street(game,clock,event:String):
 				break
 	_last_hour=hour
 
+# The prop stays upright in the actor's local space and follows the posed
+# hand. Camera rotation has no bearing on which side the actor holds it on.
+func follow_hand(a:Dictionary):
+	var item:MeshInstance3D=a.hand_prop
+	var grip=HandProps.grip(a.sprite,".R")
+	var lift=-1.42*item.scale.y if a.name in WATCH else maxf(.06,a.height+.09-grip.y-.64*item.scale.y)
+	item.position=grip+Vector3.UP*lift
+
 func tick(game,clock,event:String,wet:bool,delta:float):
 	if _storm!=int(wet):
 		_storm=int(wet)
-		for row in _umbrellas:row[1].visible=wet
-	var side=Vector3.RIGHT.rotated(Vector3.UP,game.yaw)
+		if not wet:
+			for row in _umbrellas:
+				row[0].sprite.carrying=false
+				row[1].hide()
 	if wet:
 		for row in _umbrellas:
 			var a=row[0]
-			if not a.life_working or a.point.distance_squared_to(game.hero.here())>1600.:continue
-			var item=row[1]
-			item.visible=a.shelter==null or a.point.distance_squared_to(a.shelter)>.15
-			item.position=side*.21+Vector3.UP*(.13*a.height+.019*sin(a.phase*4.))
+			var near=a.point.distance_squared_to(game.hero.here())<38.*38.
+			var staged=game.bridge_scene and a.name=="石头"
+			a.sprite.carrying=near and not staged and (a.shelter==null or a.point.distance_squared_to(a.shelter)>.15)
+			row[1].visible=a.sprite.carrying
 	for row in _watch:
 		var a=row[0]
 		var light=row[1]
 		light.visible=a.get("life_shift",0)==1 and a.point.distance_squared_to(game.hero.here())<784.
+		a.sprite.carrying=light.visible
 		if light.visible:
-			light.position=side*.44+Vector3.UP*(-.79+.028*sin(a.phase*5.))
 			row[2].light_energy=1.85+.17*sin(game.clock*4.1)
 	var market=(clock.minute>=300 and clock.minute<680) or event in ["丰收节","冬至灯会","商队入镇"]
 	if int(market)!=_last_banner:

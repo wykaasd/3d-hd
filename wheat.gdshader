@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled,unshaded,alpha_to_coverage;
-uniform sampler2D grain : source_color, filter_linear_mipmap;
+uniform sampler2D grain : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 climate;
 uniform vec2 sky_light;
 varying float wind;
@@ -12,7 +12,9 @@ void vertex(){
 	VERTEX.x+=pow(1.-UV.y,2.)*(wave*.092+.032*sin(TIME*3.5+origin.z*3.));
 }
 void fragment(){
-	vec4 hue=texture(grain,UV);
+	// Suppress isolated awns and keep the many overlapping cards cheap.
+	// Clamp at the sheet boundary so stem colours cannot wrap onto the tips.
+	vec4 hue=texture(grain,UV,.27);
 	ALPHA=hue.a;
 	ALPHA_SCISSOR_THRESHOLD=.44;
 	ALPHA_ANTIALIASING_EDGE=.29;

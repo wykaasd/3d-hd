@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+uniform bool mirrored=true;
 uniform sampler2D reflection : filter_linear, repeat_disable;
 uniform float night;
 uniform float frost;
@@ -36,13 +37,18 @@ void fragment(){
 	vec3 sky=mix(vec3(.68,.79,.82),vec3(1.,.73,.46),dusk);
 	water=mix(water,sky,.064+.29*fresnel);
 	water+=vec3(.053,.099,.097)*(flow+braid-.48);
-	vec2 uv=vec2((SCREEN_UV.x-.5)*aspect+.5,1.-SCREEN_UV.y);
-	uv+=vec2(.0038*wash+.007*wave,.018*flow+.0028*(braid-.5))*(.66+.39*rain);
-	vec2 pixel=.68/vec2(textureSize(reflection,0));
-	vec3 tint=.25*(texture(reflection,uv+pixel).rgb+texture(reflection,uv-pixel).rgb
-		+texture(reflection,uv+vec2(pixel.x,-pixel.y)).rgb+texture(reflection,uv+vec2(-pixel.x,pixel.y)).rgb);
-	float edge=1.-smoothstep(.449,.497,max(abs(uv.x-.5),abs(uv.y-.5)));
-	water=mix(water,tint*vec3(.94,.956,1.),edge*(.305+.16*fresnel));
+	if(mirrored){
+		vec2 uv=vec2((SCREEN_UV.x-.5)*aspect+.5,1.-SCREEN_UV.y);
+		uv+=vec2(.0038*wash+.007*wave,.018*flow+.0028*(braid-.5))*(.66+.39*rain);
+		vec2 pixel=.68/vec2(textureSize(reflection,0));
+		vec3 tint=.25*(texture(reflection,uv+pixel).rgb+texture(reflection,uv-pixel).rgb
+			+texture(reflection,uv+vec2(pixel.x,-pixel.y)).rgb+texture(reflection,uv+vec2(-pixel.x,pixel.y)).rgb);
+		float edge=1.-smoothstep(.449,.497,max(abs(uv.x-.5),abs(uv.y-.5)));
+		water=mix(water,tint*vec3(.94,.956,1.),edge*(.305+.16*fresnel));
+	} else {
+		// Reflect the local sky, retaining the shade under the bridge.
+		water=mix(water,sky*(.74+.12*braid),.15+.13*fresnel);
+	}
 	// A short cross-current breaks up long lines when looking across the bridge.
 	float cross_wave=noise(place*vec2(2.32,4.21)+vec2(braid-.09*t,-1.23*t));
 	water+=vec3(.041,.069,.063)*(cross_wave-.5)*detail;

@@ -3,7 +3,7 @@ render_mode cull_disabled,unshaded,alpha_to_coverage;
 #include "res://sight.gdshaderinc"
 uniform vec3 sight_focus;
 uniform bool sight_enabled=false;
-uniform sampler2D leaves:source_color,filter_linear_mipmap;
+uniform sampler2D leaves:source_color,filter_linear_mipmap,repeat_disable;
 uniform vec4 climate;
 uniform bool face_camera;
 uniform bool maple;
@@ -21,13 +21,20 @@ void vertex(){
 }
 void fragment(){
 	vec2 coord=UV;
+	vec2 sheet=vec2(textureSize(leaves,0));
+	vec2 dx=dFdx(UV), dy=dFdy(UV);
+	vec2 footprint=(abs(dx)+abs(dy))*sheet;
+	float distant=smoothstep(1.4,6.,max(footprint.x,footprint.y));
 	float flutter=sin(TIME*1.42+phase+UV.y*8.)+.41*sin(TIME*2.84+phase*3.+UV.x*14.);
-	coord.x+=.0021*flutter*smoothstep(.0,.86,1.-UV.y);
-	vec4 leaf=texture(leaves,coord);
+	// Ease out subpixel flutter on the distant tree line. Keep a single
+	// filtered sample and the existing MSAA coverage path for cutout edges.
+	coord.x+=.0021*flutter*smoothstep(.0,.86,1.-UV.y)*(1.-.72*distant);
+	float spread=1.10+.19*distant;
+	vec4 leaf=textureGrad(leaves,coord,dx*spread,dy*spread);
 	ALPHA=leaf.a;
 	ALPHA_SCISSOR_THRESHOLD=.48;
 	ALPHA_ANTIALIASING_EDGE=.34;
-	ALPHA_TEXTURE_COORDINATE=coord*vec2(textureSize(leaves,0));
+	ALPHA_TEXTURE_COORDINATE=coord*sheet;
 	if(sight_enabled && !IN_SHADOW_PASS){
 		float mask=sight_mask(VERTEX,(VIEW_MATRIX*vec4(sight_focus,1.)).xyz);
 		if(sight_noise(FRAGCOORD.xy)<mask) discard;

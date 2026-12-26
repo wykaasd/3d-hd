@@ -30,8 +30,18 @@ var last_zoom=1.
 var last_angle=0.
 var entrance=INN_DOOR
 var furnace=OmniLight3D.new()
-var forged=ShaderMaterial.new()
-var paint=ShaderMaterial.new()
+const Interior=preload("res://pharmacy.gd")
+const LANTERNS={
+	"Inn":[Vector3(-1.84,2.94,-1.43),Vector3(1.89,2.98,-1.37)],
+	"Suite":[Vector3(-.33,2.74,-2.22),Vector3(3.16,2.74,-2.22)],
+	"Tea":[Vector3(-1.91,2.92,-2.46),Vector3(1.91,2.92,-2.46)],
+	"Feast":[Vector3(-2.22,2.87,-2.34),Vector3(2.22,2.87,-2.34)],
+	"Silk":[Vector3(-1.79,2.83,-2.27),Vector3(1.79,2.83,-2.27)],
+	"Forge":[Vector3(-1.42,3.18,-2.33),Vector3(2.4,3.18,-2.33)]
+}
+var paints={}
+var lamps=[]
+var haze=ShaderMaterial.new()
 var disk=ShaderMaterial.new()
 var walls={}
 var sight=preload("res://sight.gd").new()
@@ -44,21 +54,24 @@ var font=SystemFont.new()
 
 func _ready():
 	font.font_names=PackedStringArray(["KaiTi","STKaiti","Microsoft YaHei"])
-	paint.shader=preload("res://pharmacy.gdshader")
-	forged.shader=paint.shader
-	forged.set_shader_parameter("forge",true)
+	for key in TITLES:
+		paints[key]=Interior.room_finish(key)
 	for scene in [preload("res://models/hospitality.glb"),preload("res://models/trades.glb")]:
 		var shell=scene.instantiate()
 		add_child(shell)
 		for mesh in shell.find_children("*","MeshInstance3D",true,false):
-			mesh.material_override=forged if str(mesh.name).begins_with("Forge") else paint
+			for key in paints:
+				if str(mesh.name).begins_with(key):
+					mesh.material_override=paints[key]
+					break
 			walls[str(mesh.name)]=mesh
 	sign_text(walls.ForgeNorth,TITLES.Forge,Vector3(.36,4.214,-3.409),.0096)
 	sign_text(walls.SilkNorth,TITLES.Silk,Vector3(0,3.62,-2.939),.0096)
 	sign_text(walls.FeastNorth,TITLES.Feast,Vector3(0,4.24,-2.659),.0096)
 	furnace.position=Vector3(-4.13,1.27,-1.51)
-	furnace.light_color=Color("ff681a")
-	furnace.omni_range=5.9
+	furnace.light_color=Color("ff8536")
+	furnace.omni_range=4.5
+	furnace.light_specular=.62
 	var motes=CPUParticles3D.new()
 	motes.amount=36
 	motes.lifetime=1.18
@@ -82,7 +95,7 @@ func _ready():
 	sign_text(walls.InnNorth,"长 风 驿",Vector3(-.13,3.56,-1.568),.0098)
 	sign_text(walls.TeaNorth,"一 盏 春 山 色".replace(" ","\n"),Vector3(-2.66,2.47,-3.23),.0057)
 	sign_text(walls.TeaNorth,"半 窗 江 水 声".replace(" ","\n"),Vector3(2.66,2.47,-3.23),.0057)
-	disk.shader=preload("res://round_window.gdshader")
+	disk.shader=preload("res://shop_lighting/moongate.gdshader")
 	disk.set_shader_parameter("mountains",preload("res://art/valley.webp"))
 	for side in ["TeaNorth","SuiteNorth","FeastNorth"]:
 		var window=MeshInstance3D.new()
@@ -90,14 +103,11 @@ func _ready():
 		window.mesh.size=Vector2.ONE*2.68
 		window.position=Vector3(1.46 if side=="SuiteNorth" else 0,2.54,-3.842)
 		window.material_override=disk
+		window.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		walls[side].add_child(window)
-	for spot in [Vector3(-2,2.85,-1.39),Vector3(1.78,3.15,-1.58),Vector3(-4.89,2.78,1.77),Vector3(4.89,2.78,1.77),Vector3(.16,2.93,2.44)]:
-		var light=OmniLight3D.new()
-		light.position=spot
-		light.light_color=Color("ffb361")
-		light.omni_range=5.29
-		light.light_energy=2.37 if absf(spot.x)>1. else .89
-		add_child(light)
+	setup_lanterns()
+	for spot in LANTERNS.Inn+[Vector3(-4.92,2.82,1.75),Vector3(4.92,2.82,1.75),Vector3(.16,2.68,2.55)]:
+		Interior.add_lamp(self,spot,lamps)
 	for index in 9:
 		var plume=MeshInstance3D.new()
 		plume.mesh=QuadMesh.new()
@@ -113,6 +123,28 @@ func _ready():
 		steam.position=Vector3(-4.071,2.16,-1.902)
 		walls.FeastFloor.add_child(steam)
 	hide()
+
+func setup_lanterns():
+	haze.shader=preload("res://shop_lighting/lantern.gdshader")
+	for key in TITLES:
+		Interior.side_haze(walls[key+"West"],walls[key+"East"],walls[key+"South"],haze)
+	var sources={
+		"InnNorth":[Vector4(-5.64,2.61,-1.765,1.88),Vector4(-1.53,2.61,-1.765,1.88),
+			Vector4(2.58,2.61,-1.765,1.88),Vector4(-1.92,3.63,-1.61,1.7),Vector4(1.68,3.63,-1.61,1.7)],
+		"SuiteNorth":[Vector4(-.33,3.07,-2.29,2.),Vector4(3.16,3.07,-2.29,2.)],
+		"SuiteFloor":[Vector4(1.65,1.82,-2.586,.76),Vector4(-5.12,1.82,1.842,.76)],
+		"TeaNorth":[], "SilkNorth":[], "FeastNorth":[], "FeastFloor":[],
+		"ForgeNorth":[Vector4(-1.506,3.743,-3.22,1.84),Vector4(2.226,3.743,-3.22,1.84)],
+		"ForgeFloor":[Vector4(-4.133,1.19,-1.83,3.82),Vector4(1.28,1.91,-1.557,.76)]
+	}
+	for side in [-1.,1.]:
+		sources.TeaNorth.append(Vector4(1.91*side,3.231,-3.081,2.07))
+		sources.SilkNorth.append(Vector4(1.79*side,3.214,-2.718,2.))
+		sources.SilkNorth.append(Vector4(4.929*side,3.264,-2.67,2.15))
+		for x in [3.38,4.86]: sources.TeaNorth.append(Vector4(x*side,3.39,-2.313,1.71))
+		for i in 3: sources.FeastNorth.append(Vector4((1.749+1.63*i)*side,3.543-i%2*.247,-2.64,2.29))
+		for x in [-1.16,1.16]: sources.FeastFloor.append(Vector4(4.072*side+x,1.82,-1.91,.76))
+	for wall in sources: Interior.lamp_haze(walls[wall],haze,sources[wall])
 
 func sign_text(parent,words,spot,size):
 	var label=Label3D.new()
@@ -159,6 +191,7 @@ func place_staff(actors):
 
 func select_room(key):
 	room=key
+	for i in 2: lamps[i].position=LANTERNS[key][i]
 	CENTER=SHOPS[key].center if key in SHOPS else (Vector2(197,26) if key=="Tea" else Vector2(113,-6))
 	position=Vector3(CENTER.x,0,CENTER.y)
 	for group in walls:
@@ -247,9 +280,8 @@ func look(game,delta,snap):
 	sight.cutaway(walls[room+"West"],sin(angle)>-.33,delta,snap)
 	sight.cutaway(walls[room+"East"],sin(angle)<.33,delta,snap)
 	if room=="Inn":sight.cutaway(walls.InnStairs,sin(angle)<.67 or game.hero.here().x-CENTER.x>2.8,delta,snap)
-	if room=="Forge":furnace.light_energy=4.27+.32*sin(13.*game.clock)+.28*sin(9.*game.clock)
-	for material in [paint,disk,forged]:
-		material.set_shader_parameter("night",game.world_time.darkness)
+	if room=="Forge":furnace.light_energy=3.2+.18*sin(13.*game.clock)+.14*sin(9.*game.clock)
+	Interior.relight(game,paints[room],disk,lamps,haze)
 	for person in staff:
 		if person.room!=room: continue
 		var speaking=person.sprite==game.dialogue.speaker

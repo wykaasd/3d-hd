@@ -44,20 +44,6 @@ func build(ridge):
 		ridge.terrain.reserve(point,.40,true)
 		_make(id,Vector3(point.x,ridge.surface(point)+.017,point.y))
 
-func _pigments(figure:Node3D):
-	# Override instances only, leaving the imported mesh materials intact.
-	for node in figure.find_children("*","MeshInstance3D",true,false):
-		for i in node.mesh.get_surface_count():
-			var mat:=node.mesh.surface_get_material(i) as StandardMaterial3D
-			if not mat or not mat.vertex_color_use_as_albedo: continue
-			if not materials.has(mat):
-				var pigment:=ShaderMaterial.new()
-				pigment.shader=preload("res://tangmen/pigment.gdshader")
-				pigment.set_shader_parameter("rough",mat.roughness)
-				pigment.set_shader_parameter("metal",mat.metallic)
-				materials[mat]=pigment
-			node.set_surface_override_material(i,materials[mat])
-
 func _make(id:String,at:Vector3):
 	var entry:Dictionary=CAST[id]
 	var actor:=Node3D.new()
@@ -68,7 +54,7 @@ func _make(id:String,at:Vector3):
 	var figure:Node3D=entry.model.instantiate()
 	actor.add_child(figure)
 	if id=="bo": figure.scale*=1.04
-	_pigments(figure)
+	preload("res://tangmen/finish.gd").apply(figure,materials)
 	# Express chest, head and arm motion in character space despite glTF joint roll.
 	var rig:Skeleton3D=figure.find_children("*","Skeleton3D",true,false)[0]
 	var joints:={}

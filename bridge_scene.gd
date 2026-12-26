@@ -158,11 +158,11 @@ func look(eye,aim,angle):
 	game.camera.position=eye
 	game.camera.look_at(aim)
 	game.hero.orient(angle)
-	game.mirror.position=Vector3(eye.x,-.82-eye.y,eye.z)
-	game.mirror.look_at(Vector3(aim.x,-.82-aim.y,aim.z))
+	game.reflect_creek(aim)
 	game.focus_effect.set_shader_parameter("panorama",.42*bars)
 
 func summit(seconds):
+	game.reflected.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	gate.visible=true
 	peaks.visible=true
 	mist.visible=true

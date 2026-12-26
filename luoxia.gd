@@ -11,6 +11,7 @@ var scenery := []
 var sight=preload("res://sight.gd").new()
 var paint := ShaderMaterial.new()
 var lake_material: ShaderMaterial
+var fall:=ShaderMaterial.new()
 var clouds: Array[ShaderMaterial] = []
 var font := SystemFont.new()
 var looking := false
@@ -56,9 +57,11 @@ func _ready():
 	earth.set_shader_parameter("lithic",preload("res://art/stone.webp"))
 	# Exclude terrain below the water plane from the reflected camera.
 	instance("Ground",terrain.mesh,earth).layers=2
-	paint.shader=preload("res://painted.gdshader")
-	paint.set_shader_parameter("lit_windows",true)
-	paint.set_shader_parameter("lit_lamps",true)
+	paint.shader=preload("res://luoxia/mineral.gdshader")
+	paint.set_shader_parameter("fibres",preload("res://art/qinghe_fibres.png"))
+	paint.set_shader_parameter("tiles",preload("res://art/qinghe_tiles.png"))
+	paint.set_shader_parameter("lithic",preload("res://art/stone.webp"))
+	paint.set_shader_parameter("court_origin",Vector2(data.school.center[0],data.school.center[1]))
 	var library=preload("res://models/luoxia.glb").instantiate()
 	for node in library.find_children("*","MeshInstance3D",true,false):
 		assets[str(node.name)]=node.mesh
@@ -111,11 +114,15 @@ func sign_at(parent:Node3D,text:String,p:Vector3,pixel:float,tint:Color):
 	label.outline_modulate=Color("462111")
 	parent.add_child(label)
 
-func lamp(p:Vector3):
+func lamp(p:Vector3,radius:=3.4):
 	var light:=OmniLight3D.new()
 	light.position=p
 	light.light_color=Color("ffb359")
-	light.omni_range=3.4
+	light.omni_range=radius
+	# Broad paper lanterns on the terrace throw a diffuse pool of light.
+	if radius>5.:
+		light.omni_attenuation=.76
+		light.light_color=Color("ffcb8c")
 	light.light_energy=1.04
 	light.visible=false
 	add_child(light)
@@ -165,6 +172,7 @@ func water_and_clouds():
 		plane.size=Vector2(pool[2],pool[3])*2.4
 		var water:=ShaderMaterial.new()
 		water.shader=preload("res://luoxia/lake.gdshader")
+		water.set_shader_parameter("flow",preload("res://art/qinghe_fibres.png"))
 		pools.append(water)
 		if pool==data.pools[0]: lake_material=water
 		water.set_shader_parameter("waterfall",pool==data.pools[1])
@@ -172,8 +180,8 @@ func water_and_clouds():
 		node.position=Vector3(pool[0],pool[4],pool[1])
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.layers=2
-	var fall:=ShaderMaterial.new()
 	fall.shader=preload("res://luoxia/fall.gdshader")
+	fall.set_shader_parameter("flow",preload("res://art/qinghe_fibres.png"))
 	for strand in [[134.,-141.7,4.25,26.58],[132.28,-141.,1.18,26.18],[135.72,-141.5,.86,26.33]]:
 		var st:=SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -220,6 +228,8 @@ func step(eye:Vector3, feet:Vector3, wide:bool, delta:float, calendar, clean:boo
 	earth.set_shader_parameter("wet",calendar.wet)
 	paint.set_shader_parameter("snow",calendar.snow)
 	paint.set_shader_parameter("night",calendar.darkness)
+	paint.set_shader_parameter("wet",calendar.wet)
+	fall.set_shader_parameter("night",calendar.darkness)
 	for material in pools:
 		material.set_shader_parameter("climate",climate)
 	for entry in scenery:
@@ -233,9 +243,11 @@ func step(eye:Vector3, feet:Vector3, wide:bool, delta:float, calendar, clean:boo
 		if node.name.begins_with("MaplePavilion") and feet.distance_to(node.position)<1.35:
 			covered=false
 		sight.building(node,entry[1],eye,feet+Vector3.UP,covered,delta,delta==0. or wide)
+	var evening:=smoothstep(.035,.78,calendar.darkness)
 	for light in lights:
-		light.visible=not wide and light.position.distance_squared_to(feet)<325.
-		if light.visible: light.light_energy=1.12+.09*sin(time*3.+light.position.x)
+		var falloff:=1.-smoothstep(205.,325.,light.position.distance_squared_to(feet))
+		light.visible=not wide and evening*falloff>.001
+		if light.visible: light.light_energy=(1.28+.05*sin(time*3.+light.position.x))*evening*falloff
 	var opacity=smoothstep(11.,22.,Vector2(feet.x,feet.z).distance_to(LODGE))
 	for cloud in clouds:
 		cloud.set_shader_parameter("density",lerpf(.055,.81+.12*sin(time*.32),opacity*(1.-reveal)))

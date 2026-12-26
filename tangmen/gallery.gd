@@ -49,23 +49,9 @@ func _ready():
 		var scene := load("res://models/tangmen/%s.glb" % CAST[i][2]) as PackedScene
 		var person := scene.instantiate()
 		stage.add_child(person)
-		_apply_pigments(person, pigments)
+		preload("res://tangmen/finish.gd").apply(person,pigments)
 	resized.connect(_layout)
 	_layout()
-
-func _apply_pigments(person: Node, pigments: Dictionary):
-	for item in person.find_children("*", "MeshInstance3D", true, false):
-		for i in item.mesh.get_surface_count():
-			var surface := item.mesh.surface_get_material(i) as StandardMaterial3D
-			if surface == null or not surface.vertex_color_use_as_albedo:
-				continue
-			if not pigments.has(surface):
-				var material := ShaderMaterial.new()
-				material.shader = preload("res://tangmen/pigment.gdshader")
-				material.set_shader_parameter("rough", surface.roughness)
-				material.set_shader_parameter("metal", surface.metallic)
-				pigments[surface] = material
-			item.set_surface_override_material(i, pigments[surface])
 
 func _studio():
 	# Paint the backdrop once. The 3D scene, ink lettering and controls stay live.
@@ -98,8 +84,8 @@ func _studio():
 	env.background_mode = Environment.BG_CANVAS
 	env.background_canvas_max_layer = -2
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("f6f4f2")
-	env.ambient_light_energy = .321
+	env.ambient_light_color = Color("e0e8f0")
+	env.ambient_light_energy = .307
 	add_child(camera)
 	var world := WorldEnvironment.new()
 	world.environment = env
@@ -108,16 +94,16 @@ func _studio():
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.near = .1
 	camera.far = 24.
-	var key := _light(-37, -35, "fff3ea", .252)
+	var key := _light(-36, -38, "fff2de", .368)
 	key.shadow_enabled = true
-	key.shadow_opacity = .68
+	key.shadow_opacity = .49
 	key.shadow_bias = .056
 	key.shadow_normal_bias = .95
 	key.shadow_blur = 3.0
 	key.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	key.directional_shadow_max_distance = 10.0
-	_light(-14, 52, "daecff", .245)
-	_light(-30, 138, "fff4db", .75)
+	_light(-14, 52, "cce6ff", .172)
+	_light(-25, 129, "ffdfb8", .80)
 
 func _maple(art: Control):
 	# One arching twig, a pair of side shoots and a scattering of leaves.
@@ -165,14 +151,15 @@ func _plinth(stage: Node3D):
 		disc.height = data[1]
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color(data[3])
-		mat.roughness = .6
+		mat.roughness = .62 if data[1]>.01 else .36
+		mat.metallic = .03 if data[1]>.01 else .52
 		disc.material = mat
 		var part := MeshInstance3D.new()
 		part.mesh = disc
 		part.position.y = data[2]
 		stage.add_child(part)
 	_shadow(stage, 1.64, -.061, .38)
-	_shadow(stage, .67, .001, .7)
+	_shadow(stage, .75, .001, .77)
 
 func _shadow(stage: Node3D, width: float, y: float, opacity: float):
 	var shade := GradientTexture2D.new()
@@ -192,6 +179,7 @@ func _shadow(stage: Node3D, width: float, y: float, opacity: float):
 	plane.material = mat
 	var part := MeshInstance3D.new()
 	part.mesh = plane
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	part.position.y = y
 	stage.add_child(part)
 

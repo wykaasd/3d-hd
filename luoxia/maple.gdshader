@@ -47,7 +47,7 @@ void fragment() {
 	if (texel.a < .43) discard;
 	if (!overview && !IN_SHADOW_PASS) {
 		float mask=sight_mask(VERTEX,(VIEW_MATRIX*vec4(focus,1.)).xyz);
-		if(sight_noise(FRAGCOORD.xy)<mask) discard;
+		if(sight_noise(FRAGCOORD.xy)<smoothstep(.19,.56,mask)) discard;
 	}
 	vec3 rgb = texel.rgb;
 	if (!OUTPUT_IS_SRGB) rgb = pow(rgb,vec3(1./2.2));
@@ -76,5 +76,8 @@ void fragment() {
 	float frost=smoothstep(.08,.53,max(rgb.r,rgb.g))*(1.-smoothstep(.59,.85,UV.y));
 	rgb=mix(rgb,vec3(.81,.86,.92),climate.z*frost);
 	rgb *= brightness*mix(vec3(1.),vec3(.42,.49,.67),climate.w);
+	// Keep colour variation in the backlit crowns, even in full autumn.
+	vec3 peak=max(rgb-.72,vec3(0.));
+	rgb=rgb-peak+peak/(1.+2.55*peak);
 	ALBEDO = OUTPUT_IS_SRGB ? rgb : pow(rgb,vec3(2.2));
 }

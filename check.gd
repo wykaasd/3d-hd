@@ -32,8 +32,34 @@ func travel(left,depth):
 	game.update_view(0,true)
 	game.update_people(0)
 
+func check_town_guide():
+	var guide=preload("res://qinghe_atlas.gd")
+	var start=game.hero.here()
+	var places=game.ui.sheet().regions
+	var doors=guide.doors(game)
+	for n in places.size()+doors.size():
+		game.hero.warp(Vector2(178,6))
+		game.ui.show_panel("atlas")
+		var goal
+		if n<places.size():
+			goal=guide.APPROACH[places[n].flag]
+			guide.click(game.ui,guide.row(n).get_center())
+			guide.click(game.ui,guide.GO.get_center())
+		else:
+			goal=doors[n-places.size()]
+			guide.click(game.ui,guide.shop(n-places.size()).get_center())
+		for tick in 3600:
+			if game.hero.route.is_empty():break
+			game.hero.move(.016,Vector2.ZERO,true,0)
+		verify(game.ui.mode=="" and game.hero.here().distance_to(goal)<.09,"town guide to "+str(goal))
+	game.hero.warp(start)
+
 func run(scene):
 	game = scene
+	if OS.get_cmdline_user_args().has("--farewell"):
+		var completed=load("res://farewell/check.gd").new().run(self)
+		game.get_tree().quit(1 if failures or not completed else 0)
+		return
 	verify(game.hero.sprite is AnimatedSprite3D and game.hero.sprite.sprite_frames.has_animation("run_front"),"original pixel hero")
 	verify(game.ui.model.scene_file_path=="res://models/avatar.scn","original inventory and atlas model")
 	verify(game.land.get_node("Village/Batch0").multimesh.get_instance_transform(0).basis.determinant()!=0,"mesh transforms")
@@ -78,6 +104,11 @@ func run(scene):
 	travel(-2.94,0.44)
 	game.interact()
 	verify(game.profile.stage==2 and game.profile.gear["背饰"]=="pack","basket")
+	verify(game.get("farewell")!=null,"basket starts farewell automatically")
+	for frame in 190:
+		if not game.get("farewell"): break
+		game._process(.1)
+	verify(game.profile.get("mother_entrusted",false) and not game.get("farewell"),"mother gives instructions")
 	travel(3.5,3)
 	game._process(.016)
 	verify(game.bridge_scene!=null and game.profile.stage==2,"bridge automatic trigger")
@@ -222,6 +253,7 @@ func run(scene):
 	game.ui.key(KEY_HOME)
 	verify(game.ui.sheet().title=="清河镇","town atlas")
 	await shot("town_atlas")
+	check_town_guide()
 	game.ui.show_panel("")
 	game.until=0
 	game.ui.clean=true
@@ -313,6 +345,10 @@ func run(scene):
 	await check_pharmacy()
 	await check_hospitality()
 	await check_trades()
+	# In fixed-fps runs the last sound can still be queued on the audio thread.
+	for player in game.find_children("*","AudioStreamPlayer",true,false):
+		player.stop()
+	await game.get_tree().create_timer(.25).timeout
 	print("FINISHED failures=",failures)
 	game.get_tree().quit(failures)
 

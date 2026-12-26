@@ -29,6 +29,10 @@ func dissolve(mesh,amount):
 	var material=mesh.material_override
 	if originals[mesh] is ShaderMaterial:
 		material.set_shader_parameter("night",originals[mesh].get_shader_parameter("night"))
+		# Reused roof layers must reflect the season after sleeping or loading.
+		if material.shader==preload("res://village_surface.gdshader"):
+			for key in ["weather","tint"]:
+				material.set_shader_parameter(key,originals[mesh].get_shader_parameter(key))
 	else:
 		material.set_shader_parameter("tint",originals[mesh].albedo_color)
 	material.set_shader_parameter("removal",amount)
@@ -68,14 +72,23 @@ func building(node,bounds,eye,focus,covered,delta,snap):
 	var amount=transition(node,covered,delta,snap)
 	var base=node.mesh.surface_get_material(0)
 	if amount>0.:
-		if not node.material_override:node.material_override=base.duplicate()
+		if not node.material_override:
+			node.material_override=base.duplicate()
+			if base.get_shader_parameter("can_clear"):
+				var veil=ShaderMaterial.new()
+				veil.shader=preload("res://qinghe_veil.gdshader")
+				node.material_override.next_pass=veil
 		var material=node.material_override
 		var clearance=eye.distance_to(eye.clamp(bounds.position,bounds.end))
 		material.set_shader_parameter("sight_near",1.-smoothstep(.15,2.9,clearance))
 		material.set_shader_parameter("sight_focus",focus)
 		material.set_shader_parameter("sight_amount",amount)
-		for key in ["night","snow"]:
+		for key in ["night","snow","wet"]:
 			material.set_shader_parameter(key,base.get_shader_parameter(key))
+		if material.next_pass:
+			material.next_pass.set_shader_parameter("sight_focus",focus)
+			material.next_pass.set_shader_parameter("sight_amount",amount)
+			material.next_pass.set_shader_parameter("night",base.get_shader_parameter("night"))
 	else:
 		node.material_override=null
 	fade_labels(node,amount)

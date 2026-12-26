@@ -107,15 +107,15 @@ func time_text():
 	return "%s时  %02d:%02d" % [HOURS[floori((minute+60)/120.)%12],floori(minute/60.),minute%60]
 
 var canopies=[]
+var leaf_textures={}
 var fields=[]
 var soil=[]
 var last_palette=Vector4(-1,-1,-1,-1)
 
 func bind_land(game):
 	var textures={}
-	for sprite in game.town.get_children():
-		if not sprite is Sprite3D: continue
-		var texture=sprite.texture
+	for sprite in game.town.tree_groups:
+		var texture=game.town.tree_groups[sprite]
 		if not textures.has(texture): textures[texture]=canopy(texture,true)
 		sprite.material_override=textures[texture]
 	for batch in game.land.get_node("Village").get_children():
@@ -135,7 +135,14 @@ func bind_land(game):
 func canopy(texture,face_camera):
 	var paint=ShaderMaterial.new()
 	paint.shader=preload("res://canopy.gdshader")
-	paint.set_shader_parameter("leaves",texture)
+	# The village and street use the same four source sheets. Share mipmaps.
+	if not leaf_textures.has(texture):
+		leaf_textures[texture]=texture
+		if not texture.has_mipmaps():
+			var source=texture.get_image()
+			if source!=null and not source.is_compressed() and source.generate_mipmaps()==OK:
+				leaf_textures[texture]=ImageTexture.create_from_image(source)
+	paint.set_shader_parameter("leaves",leaf_textures[texture])
 	paint.set_shader_parameter("maple",texture.resource_path.ends_with("maple.webp"))
 	paint.set_shader_parameter("face_camera",face_camera)
 	canopies.append(paint)
@@ -155,39 +162,88 @@ func recolor(game):
 	petals.albedo_color=Color("ffb2d1") if season==0 else Color("e88a32")
 	petals.emission=Color("b8778a") if season==0 else Color("a2470c")
 
+func figure_light(point:Vector2,shop:bool)->Color:
+	# Unlit pixel sheets need the same blue skylight and window warmth as
+	# the meshes, but the hue of a face should survive an overcast sunset.
+	if shop:return Color("fff8ed").lerp(Color("ffe4c8"),darkness*.69)
+	var porch=1.-smoothstep(1.8,4.65,point.distance_to(Vector2(-3.4,-.52)))
+	var tint=Color.WHITE.lerp(Color("ced8e5"),air.x*.83)
+	tint=tint.lerp(Color("ffd7b4"),twilight*(.55-.29*air.x))
+	return tint.lerp(Color("93b0e1").lerp(Color("ffddb1"),porch),darkness)
+
 func illuminate(game,district,distance):
 	recolor(game)
 	var env=game.town_env
 	var sun=game.sunlight
 	var night=Color("354d83")
-	var mist=Color(1.,.83,.62).lerp(Color(.72,.78,.84),district)
-	var shade=Color(.86,.79,.80).lerp(Color(.55,.66,.88),district)
-	env.fog_light_color=night.lerp(mist,daylight).lerp(Color("ffa276"),twilight*.81)
+	var mist=Color("e3d5b8").lerp(Color(.72,.78,.84),district)
+	var shade=Color("b1c3dc").lerp(Color(.55,.66,.88),district)
+	env.fog_light_color=night.lerp(mist,daylight).lerp(Color("ffaf80"),twilight*(.56+.22*district))
 	env.ambient_light_color=Color("526bb4").lerp(shade,daylight).lerp(Color("ac84a2"),twilight*.47)
 	env.ambient_light_energy=lerpf(.34,.54-.065*district,daylight)
-	sun.light_color=Color("98caff").lerp(Color(1.,.86,.70),daylight).lerp(Color("ff8945"),twilight)
-	sun.light_energy=lerpf(.18,.62+.26*district,daylight)+twilight*.35
+	sun.light_color=Color("98caff").lerp(Color("ffe4bc"),daylight).lerp(Color("ffa560"),twilight)
+	sun.light_energy=lerpf(.18,.74+.12*district,daylight)+twilight*.26
 	var arc=clampf((hour-5.)/14.,0.,1.)
 	sun.rotation_degrees=Vector3(-13.-46.*sin(arc*PI)-darkness*23.,lerpf(-88,88,arc)+92.*smoothstep(19.,24.,hour)-92.*(1.-smoothstep(0.,5.,hour)),0)
-	sun.directional_shadow_max_distance=260 if game.overview else 48
+	sun.directional_shadow_max_distance=260. if game.overview else maxf(36.,distance+25.)
+	var town_light=game.in_town and not game.shop.visible
+	for canopy_paint in canopies:
+		canopy_paint.set_shader_parameter("sky_light",Vector2(twilight*(1.-air.x),air.x))
+	for grain in fields:
+		grain.set_shader_parameter("sky_light",Vector2(twilight*(1.-air.x),air.x))
+	sun.directional_shadow_blend_splits=true
+	sun.shadow_blur=1.51+.14*district+.26*air.x
+	sun.shadow_opacity=.97-.11*daylight-air.x*.32
+	game.hearth.light_energy=.54+.94*darkness+.19*air.x
+	game.porch_lamp.light_energy=(.81*darkness+.26*twilight)*(1.+.024*sin(game.clock*3.8))
+	game.porch_lamp.visible=game.porch_lamp.light_energy>.01 and game.hero.position.x<12.
+	game.hearth.visible=game.hero.position.x<12.
 	game.fill_light.light_energy=.05+.09*daylight
-	game.sky.modulate=Color("203665").lerp(Color.WHITE,daylight).lerp(Color("fe977f"),twilight*.78)
+	game.sky.modulate=Color("203665").lerp(Color.WHITE,daylight).lerp(Color("ffa98a"),twilight*.67)
 	env.fog_depth_begin=distance-21 if game.overview else 18.8+district*6
 	env.fog_depth_end=distance+106 if game.overview else 34+district*17
 	env.fog_light_color=env.fog_light_color.lerp(Color("7f93a6").lerp(Color("293e63"),darkness),air.x*.72)
 	env.fog_depth_begin-=air.y*(8.0 if game.overview else 4.1)
 	env.fog_depth_end-=air.y*(48. if game.overview else 10.)
+	if not game.overview and not game.shop.visible:
+		# Keep the foreground out of fog when zooming past the doorway.
+		env.fog_depth_begin=maxf(env.fog_depth_begin,distance+2.1)
+		env.fog_depth_end=maxf(env.fog_depth_end,env.fog_depth_begin+12.)
+		env.ambient_light_energy+=(1.-district)*(.039*daylight+.068*air.x)
+		game.fill_light.light_energy+=(1.-district)*daylight*.032
+	if town_light:
+		# Start the mist behind the player, including at the widest street zoom.
+		env.fog_depth_begin+=19. if game.overview else maxf(4.,distance-23.)
+		env.fog_depth_end+=50. if game.overview else maxf(17.,distance-10.)
+		env.fog_light_color=env.fog_light_color.lerp(Color("9eacaa"),daylight*.32)
+		env.ambient_light_color=env.ambient_light_color.lerp(Color("a9bcca"),daylight*.62)
+		env.ambient_light_energy+=.049*daylight+air.x*.065
+		sun.light_color=sun.light_color.lerp(Color("ffe3bb"),daylight*.34)
+		sun.light_energy*=.83
+		game.fill_light.light_energy+=daylight*.033
+		var cast=-sun.global_basis.z
+		var offset=Vector2(cast.x,cast.z)*3.4/maxf(.64,-cast.y)
+		game.town.pavement.set_shader_parameter("canopy_cast",Vector3(offset.x,offset.y,daylight*(1.-air.x*.91)))
 	sun.light_energy*=1.-air.x*.73
 	game.town.night=darkness
 	game.stream_surface.set_shader_parameter("night",darkness)
 	game.stream_surface.set_shader_parameter("frost",winter)
+	game.stream_surface.set_shader_parameter("dusk",twilight*(1.-air.x))
+	game.stream_surface.set_shader_parameter("cloud",air.x)
+	game.stream_surface.set_shader_parameter("rain",air.z)
+	game.mirror.environment.background_color=env.fog_light_color.lerp(Color("697f8d"),.18)
+	game.mirror.environment.ambient_light_color=env.ambient_light_color
+	game.mirror.environment.ambient_light_energy=env.ambient_light_energy
 	game.town.pavement.set_shader_parameter("green",maxf(summer,spring))
+	game.town.pavement.set_shader_parameter("night",darkness)
 	game.town.pavement.set_shader_parameter("wet",wet)
 	game.town.pavement.set_shader_parameter("snow",snow)
 	game.town.river_surface.set_shader_parameter("night",darkness)
 	game.town.river_surface.set_shader_parameter("frost",winter)
 	game.town.river_surface.set_shader_parameter("rain",air.z)
-	for surface in game.town.paints: surface.set_shader_parameter("snow",snow)
+	for surface in game.town.paints:
+		surface.set_shader_parameter("snow",snow)
+		surface.set_shader_parameter("wet",wet)
 	if game.focus_effect:
 		game.focus_effect.set_shader_parameter("night",darkness)
 		game.focus_effect.set_shader_parameter("dusk",twilight*(1.-air.x))

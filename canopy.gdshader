@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled,unshaded;
+render_mode cull_disabled,unshaded,alpha_to_coverage;
 #include "res://sight.gdshaderinc"
 uniform vec3 sight_focus;
 uniform bool sight_enabled=false;
@@ -7,16 +7,27 @@ uniform sampler2D leaves:source_color,filter_linear_mipmap;
 uniform vec4 climate;
 uniform bool face_camera;
 uniform bool maple;
+uniform vec2 sky_light;
+varying float phase;
 void vertex(){
+	phase=dot(MODEL_MATRIX[3].xz,vec2(.713,.228));
 	if(face_camera){
 		vec3 vertical=vec3(0.,1.,0.);
 		vec3 right=normalize(cross(vertical,INV_VIEW_MATRIX[2].xyz));
-		MODELVIEW_MATRIX=VIEW_MATRIX*mat4(vec4(right,0.),vec4(vertical,0.),vec4(cross(right,vertical),0.),MODEL_MATRIX[3]);
+		if(MODEL_MATRIX[0].x<0.) UV.x=1.-UV.x;
+		float height=length(MODEL_MATRIX[1].xyz);
+		MODELVIEW_MATRIX=VIEW_MATRIX*mat4(vec4(right*height,0.),vec4(vertical*height,0.),vec4(cross(right,vertical),0.),MODEL_MATRIX[3]);
 	}
 }
 void fragment(){
-	vec4 leaf=texture(leaves,UV);
-	if(leaf.a<.49)discard;
+	vec2 coord=UV;
+	float flutter=sin(TIME*1.42+phase+UV.y*8.)+.41*sin(TIME*2.84+phase*3.+UV.x*14.);
+	coord.x+=.0021*flutter*smoothstep(.0,.86,1.-UV.y);
+	vec4 leaf=texture(leaves,coord);
+	ALPHA=leaf.a;
+	ALPHA_SCISSOR_THRESHOLD=.48;
+	ALPHA_ANTIALIASING_EDGE=.34;
+	ALPHA_TEXTURE_COORDINATE=coord*vec2(textureSize(leaves,0));
 	if(sight_enabled && !IN_SHADOW_PASS){
 		float mask=sight_mask(VERTEX,(VIEW_MATRIX*vec4(sight_focus,1.)).xyz);
 		if(sight_noise(FRAGCOORD.xy)<mask) discard;
@@ -28,5 +39,15 @@ void fragment(){
 	tint=mix(tint,blossom*(.18+value*.91),climate.x*crown);
 	tint=mix(tint,vec3(.55,1.28,.56)*(.084+value),climate.y*crown);
 	tint=mix(tint,vec3(.63,.76,.92)*(value+.34),climate.z*(.31+.69*crown));
+	{
+		float open=smoothstep(.0,.93,1.-UV.y);
+		tint*=mix(vec3(.53,.57,.63),vec3(1.,.972,.89),open);
+		float green=clamp(climate.x+climate.y,0.,1.);
+		tint=mix(tint,vec3(dot(tint,vec3(.27,.61,.12))),.08+.12*green+.21*sky_light.y);
+		tint*=mix(vec3(1.),vec3(1.105,.835,.703),sky_light.x);
+		tint*=1.-sky_light.y*.21;
+		tint+=vec3(.038,.032,.004)*open*value*(1.-sky_light.y);
+		tint+=vec3(.015,.023,.032);
+	}
 	ALBEDO=tint*mix(vec3(1.),vec3(.21,.29,.55),climate.w);
 }

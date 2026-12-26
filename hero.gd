@@ -6,6 +6,7 @@ const FRAME_SIZE := Vector2i(156, 128)
 const PIXEL_SIZE := 0.016
 const WALK_SPEED := 3.2
 const RUN_SPEED := 5.35
+const QINGHE := preload("res://qinghe.gd")
 var blocks = []
 var in_shop=false
 var interior
@@ -22,6 +23,7 @@ var current_action := "idle"
 var shadow_mesh: MeshInstance3D
 
 func _ready() -> void:
+	_prepare_navigation()
 	sprite = AnimatedSprite3D.new()
 	sprite.name = "HeroSprite"
 	dress({"衣装":"","兵器":"","背饰":""})
@@ -101,7 +103,7 @@ func floor_at(point):
 	var left = point.x
 	var depth = point.y
 	if depth < -70 and ridge: return ridge.elevation(point)
-	if left>78.6: return preload("res://qinghe.gd").elevation(point)
+	if left>QINGHE.WEST: return QINGHE.elevation(point)
 	if left < -9.3 or depth < -6.6 or depth > 7.35: return -1
 	if left>11.3 and left<=15.6 and (depth < -2 or depth > 6.9): return -1
 	if left>15.6 and (depth<0.47 or depth>5.32): return -1
@@ -138,10 +140,42 @@ func warp(point):
 	position = Vector3(point.x,max(0,floor_at(point))+0.02,point.y)
 
 func clear_line(start,end):
+	# A shortcut can clip a prop corner between two floor samples.
+	if not in_shop and maxf(start.x,end.x)>QINGHE.WEST and maxf(start.y,end.y)>=-70:
+		if not _clear_town_corners(start,end): return false
 	var steps = maxi(1,ceili(start.distance_to(end)/0.045))
 	for index in range(1,steps+1):
 		if floor_at(start.lerp(end,float(index)/steps))<0: return false
 	return true
+
+func _clear_town_corners(start:Vector2,end:Vector2) -> bool:
+	var low:Vector2i = QINGHE.key_for(start.min(end))
+	var high:Vector2i = QINGHE.key_for(start.max(end))
+	for col in range(low.x,high.x+1):
+		for row in range(low.y,high.y+1):
+			for shape in QINGHE.blocked.get(Vector2i(col,row),[]):
+				# Test the two local box axes and the line normal for separation.
+				var half:Vector2 = shape[1]
+				var a:Vector2 = (start-shape[0]).rotated(shape[2])
+				var b:Vector2 = (end-shape[0]).rotated(shape[2])
+				if minf(a.x,b.x)>=half.x or maxf(a.x,b.x)<=-half.x: continue
+				if minf(a.y,b.y)>=half.y or maxf(a.y,b.y)<=-half.y: continue
+				var normal := (b-a).orthogonal()
+				if absf(normal.dot(a)) < half.dot(normal.abs()): return false
+	return true
+
+# Two open cells can straddle a rotated corner or a narrow post. Reserve
+# the nearest grid point for A* without enlarging actual collisions.
+func _reserve_town_corners(grid:AStarGrid2D,spacing:float) -> void:
+	for key in QINGHE.blocked:
+		for shape in QINGHE.blocked[key]:
+			if QINGHE.key_for(shape[0])!=key: continue
+			var half:Vector2 = shape[1]
+			if shape[2]==0. and minf(half.x,half.y)*2>=spacing: continue
+			for side in [Vector2(-1,-1),Vector2(-1,1),Vector2(1,-1),Vector2(1,1)]:
+				var corner:Vector2 = shape[0]+(half*side).rotated(-shape[2])
+				var cell := Vector2i((corner/spacing).round())
+				if grid.is_in_boundsv(cell): grid.set_point_solid(cell)
 
 func navigate(target):
 	route.clear()
@@ -161,21 +195,71 @@ func navigate(target):
 	if not plan_segment(start,target,target.x>=84):
 		route.clear()
 
+# Keep outdoor grids ready before the first click, including paths over the
+# town / ridge boundary. Regenerate with tools/navigation.gd after map edits.
+const NAV_PATH = "res://navigation.json"
+const NAV_VERSION = 1
+const VILLAGE_REGION = Rect2i(-47,-33,470,71)
+const TOWN_REGION = Rect2i(157,-410,376,560)
+var navigation_cached := false
+
+func _configure_grid(grid:AStarGrid2D, region:Rect2i, spacing:float) -> void:
+	grid.region = region
+	grid.cell_size = Vector2.ONE*spacing
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	grid.update()
+
+func _scan_grid(grid:AStarGrid2D, spacing:float, reserve_corners:bool) -> void:
+	var area := grid.region
+	for column in range(area.position.x,area.end.x):
+		for row in range(area.position.y,area.end.y):
+			if floor_at(Vector2(column,row)*spacing)<0:
+				grid.set_point_solid(Vector2i(column,row))
+	if reserve_corners: _reserve_town_corners(grid,spacing)
+
+func _navigation_signature() -> int:
+	# Include generated shapes as well as source data so moves, rotations,
+	# new props and changes to mountain trails invalidate the baked runs.
+	var land = ridge.terrain
+	return hash([NAV_VERSION,VILLAGE_REGION,TOWN_REGION,blocks,QINGHE.layout,
+		QINGHE.blocked,land.distance,land.deck,land.holes])
+
+func _restore_grid(grid:AStarGrid2D, runs:PackedInt32Array) -> void:
+	var area := grid.region
+	for i in range(0,runs.size(),2):
+		var first := runs[i]
+		var cell := area.position+Vector2i(first%area.size.x,floori(float(first)/area.size.x))
+		grid.fill_solid_region(Rect2i(cell,Vector2i(runs[i+1],1)))
+
+func _load_navigation() -> bool:
+	if not FileAccess.file_exists(NAV_PATH): return false
+	var cache = JSON.parse_string(FileAccess.get_file_as_string(NAV_PATH))
+	if not cache is Dictionary or int(cache.get("signature",-1))!=_navigation_signature(): return false
+	if not cache.get("village") is Array or not cache.get("town") is Array: return false
+	var village := PackedInt32Array(cache.village)
+	var town := PackedInt32Array(cache.town)
+	if village.size()%2 or town.size()%2 or hash([village,town])!=int(cache.get("checksum",-1)): return false
+	_restore_grid(village_grid,village)
+	_restore_grid(town_grid,town)
+	return true
+
+func _prepare_navigation() -> void:
+	_configure_grid(village_grid,VILLAGE_REGION,.2)
+	_configure_grid(town_grid,TOWN_REGION,.5)
+	navigation_cached = _load_navigation()
+	if not navigation_cached:
+		push_warning("Outdoor navigation changed. Rebuilding now. Regenerate with tools/navigation.gd -- --bake.")
+		_scan_grid(village_grid,.2,false)
+		_scan_grid(town_grid,.5,true)
+
 func plan_segment(start,target,urban):
 	var grid = room_grid if in_shop else (town_grid if urban else village_grid)
 	var spacing = .5 if urban else .2
-	if not grid.region.has_area():
-		grid.region = Rect2i(157,-410,376,554) if urban else Rect2i(-47,-33,470,71)
-		if in_shop: grid.region=Rect2i(Vector2i(interior.CENTER*5)-Vector2i(30,16),Vector2i(61,37))
-		grid.cell_size = Vector2.ONE*spacing
-		grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-		grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
-		grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
-		grid.update()
-		for column in range(grid.region.position.x,grid.region.end.x):
-			for row in range(grid.region.position.y,grid.region.end.y):
-				if floor_at(Vector2(column,row)*spacing)<0:
-					grid.set_point_solid(Vector2i(column,row))
+	if in_shop and not grid.region.has_area():
+		_configure_grid(grid,Rect2i(Vector2i(interior.CENTER*5)-Vector2i(30,16),Vector2i(61,37)),spacing)
+		_scan_grid(grid,spacing,false)
 	var origin = nearest_cell(grid,start,spacing)
 	var goal = nearest_cell(grid,target,spacing)
 	if not grid.is_in_boundsv(goal) or not grid.is_in_boundsv(origin): return false

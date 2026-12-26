@@ -7,15 +7,24 @@ static var blocked = {}
 var districts = layout.districts
 var assets = {}
 var obstacles = []
+var _sight_cells := {}
+var _sight_window := Rect2i()
+var _sight_candidates := {}
+var tree_groups = {}
 var sight=preload("res://sight.gd").new()
 var boats = []
 var night=0.0
+var _painted_night = -1.
 var paints=[]
 var pavement=ShaderMaterial.new()
 var river_surface=ShaderMaterial.new()
 var lamps = []
+var light_field:Image
 var litter
 var leaves = []
+var _leaf_origins := PackedVector3Array()
+var _falling := MultiMesh.new()
+var _first_leaf := 0
 var additions = []
 var last_center=Vector3.INF
 var wide_view=false
@@ -26,42 +35,78 @@ var town_clock = 0.0
 static func key_for(point):
 	return Vector2i(floori(point.x/8),floori(point.y/8))
 
-static func block(center,half):
-	var rect = Rect2(center-half,half*2)
-	var low = key_for(rect.position)
-	var high = key_for(rect.end)
+# Narrow-phase tests preserve the angles of the new streets. The broad phase
+# still uses the same 8 m cells as the navigation grid.
+static func block(center,half,turn=0.0):
+	var angle=float(turn)*PI*.5
+	var extent=Vector2.RIGHT.rotated(angle).abs()*half.x+Vector2.DOWN.rotated(angle).abs()*half.y
+	var low=key_for(center-extent)
+	var high=key_for(center+extent)
+	var shape=[center,half,angle]
 	for col in range(low.x,high.x+1):
 		for row in range(low.y,high.y+1):
-			var key = Vector2i(col,row)
-			if not blocked.has(key): blocked[key] = []
-			blocked[key].append(rect)
+			var key=Vector2i(col,row)
+			if not blocked.has(key): blocked[key]=[]
+			blocked[key].append(shape)
+
+static func obstructed(point,margin=0.):
+	for shape in blocked.get(key_for(point),[]):
+		var d=(point-shape[0]).rotated(shape[2]).abs()
+		if d.x<shape[1].x+margin and d.y<shape[1].y+margin:return true
+	return false
+
+# The banks, boats, chart and walking surface all use the same world-space
+# profiles. The first component of a sample is the centre, the second its radius.
+static func profile_at(rows,key):
+	var i=1
+	while i<rows.size()-1 and key>rows[i][0]: i+=1
+	var a=rows[i-1]
+	var b=rows[i]
+	var t=smoothstep(a[0],b[0],key)
+	return Vector2(lerpf(a[1],b[1],t),lerpf(a[2],b[2],t) if a.size()==3 else 0.)
+
+static func west_edge(z):
+	var r=profile_at(layout.westRiver,z)
+	return r.x+r.y
 
 static func ground(point):
-	var north = smoothstep(28.0,44.0,-point.y)*7.0*smoothstep(99.0,128.0,point.x)
-	var raised = 1.65*(1.0-smoothstep(15.0,22.0,point.distance_to(Vector2(182,-2))))
-	return .19+north+raised
+	var x=point.x
+	var z=point.y
+	# A ridge in two flights, with a landing between them. Keep the pass at
+	# the precise height of the neighbouring Luoxia terrain.
+	var n=-z+sin((x-182.)*.121)*1.65
+	var rise=3.0*smoothstep(27.,34.4,n)+4.0*smoothstep(35.,42.9,n)
+	var north=rise*smoothstep(93.,125.,x)
+	var plaza=1.65*(1.-smoothstep(14.6,22.,point.distance_to(Vector2(182,-2))))
+	return .19+north+plaza
 
 static func elevation(point):
-	var left = point.x
-	var depth = point.y
-	if left>EAST: return -1
-	if left<89:
-		if depth<0.5 or depth>5.32: return -1
-		if left<80.18 and depth<1.24: return -1
-		return .19*smoothstep(80,87,left)
-	if left<99:
-		if depth<1.02 or depth>4.98: return -1
-		return .19+.85*(1-pow((left-94)/5,2))
-	if depth< -70 or depth>71.4 or left<99.65 and abs(depth-3)>2.0: return -1
-	if depth>40.6 and depth<51.4:
-		for bridge in layout.bridges:
-			if abs(left-bridge)<1.99:
-				return .19+.85*maxf(0,1-pow((depth-46)/5,2))
-		return -1
-	if point.distance_squared_to(Vector2(182,-10))<46.24: return -1
-	for rect in blocked.get(key_for(point),[]):
-		if rect.has_point(point): return -1
+	var x=point.x
+	var z=point.y
+	if x>EAST or z< -70 or z>74:return -1.
+	if x<89:
+		if z<.5 or z>5.32 or (x<80.18 and z<1.24):return -1.
+		return .19*smoothstep(80.,87.,x)
+	if x<99 and z>=1.02 and z<=4.98:
+		return .19+1.36*(1.-pow((x-94.)/5.,2))
+	if x<west_edge(z)+.34 and (x<99. or absf(z-3.)>1.98):return -1.
+	if z>31.:
+		var cut=profile_at(layout.river,x)
+		if absf(z-cut.x)<cut.y+.38:
+			for bx in layout.bridges:
+				if absf(x-bx)<(2.32 if bx==182 else 1.82):
+					if bx==182:return .19+1.36*maxf(0.,1.-pow((z-cut.x)/(cut.y+.35),2))
+					return .19
+			return -1.
+		if z>profile_at(layout.shore,x).x-.32:
+			for x0 in [172,182,192]:
+				if absf(x-x0)<1.76 and z<profile_at(layout.shore,x0).x+2.5:return .19
+			return -1.
+	if point.distance_squared_to(Vector2(182,-10))<46.24 or obstructed(point):return -1.
 	return ground(point)
+
+func surface(p:Vector2) -> float:
+	return ground(p)
 
 static func map_point(point):
 	return (point-Vector2(75,-74))*6
@@ -109,6 +154,7 @@ func join_road(land):
 		if origin.x>81 and origin.x<87 and origin.z>0 and origin.z<4:
 			batch.hide()
 	typeface.font_names = PackedStringArray(["KaiTi","STKaiti","Microsoft YaHei"])
+	typeface.generate_mipmaps=true
 	blocked.clear()
 	var prefabs = preload("res://models/quarters.glb").instantiate()
 	for node in prefabs.find_children("*","MeshInstance3D",true,false):
@@ -119,41 +165,51 @@ func join_road(land):
 		var kind=str(node.name)
 		surface.set_shader_parameter("lit_windows",kind.begins_with("House") or kind=="SevenStoreys")
 		surface.set_shader_parameter("lit_lamps",kind.begins_with("House") or kind.begins_with("Awning") or kind in ["Lamp","Festival","Bridge","Barge","WestGate"])
+		if kind.begins_with("House"):
+			var style=int(kind.right(1))
+			var tones=[Vector3(.92,1.04,1.02),Vector3(.94,.97,1.),Vector3(1.04,1.02,.96),Vector3(1.1,1.04,.98)]
+			surface.set_shader_parameter("tile_glaze",tones[style])
+			surface.set_shader_parameter("house_width",layout.widths[style])
+		if kind.begins_with("House") or kind in ["SevenStoreys","WestGate","Wall","Barge","Festival","Lamp"] or kind.begins_with("Awning"):
+			surface.set_shader_parameter("built",true)
+		surface.set_shader_parameter("can_clear",true)
 		surface.set_shader_parameter("lighting_offset",posmod(hash(kind),31)*.01)
 		paints.append(surface)
 	prefabs.free()
-	build_ground()
 	build_streets()
+	preload("res://qinghe_facades.gd").new().build(self)
+	build_ground()
+	preload("res://qinghe_landmarks.gd").new().build(self)
 	build_waterfront()
+	preload("res://qinghe_fishing.gd").new().build(self)
 	decorate()
 	grow_trees()
 	create_lights()
 	dress_districts()
+	preload("res://qinghe_gardens.gd").new().plant(self)
+	_index_sight()
+	for surface in paints:
+		surface.set_shader_parameter("town_palette",true)
+		surface.set_shader_parameter("fibres",preload("res://art/qinghe_fibres.png"))
+		surface.set_shader_parameter("tiles",preload("res://art/qinghe_tiles.png"))
 
 func build_ground():
-	pavement.shader = preload("res://street.gdshader")
+	pavement.shader=preload("res://street.gdshader")
 	pavement.set_shader_parameter("coverage",preload("res://art/ways.png"))
-	for plot in [[-74,41],[51,72]]:
-		var lane=terrain(Vector3(184.5,.19,(plot[0]+plot[1])*.5),Vector2(171,plot[1]-plot[0]),pavement)
-		lane.mesh.subdivide_width=185
-		lane.mesh.subdivide_depth=plot[1]-plot[0]
-	var water = river_surface
-	water.shader = preload("res://river.gdshader")
-	terrain(Vector3(94,-.38,1),Vector2(10,460),water)
-	terrain(Vector3(276,-.38,46),Vector2(354,10),water)
-	terrain(Vector3(276,-.38,82),Vector2(354,20),water)
+	pavement.set_shader_parameter("flags",preload("res://art/qinghe_stone.png"))
+	pavement.set_shader_parameter("weathering",preload("res://art/qinghe_fibres.png"))
+	river_surface.shader=preload("res://river.gdshader")
 	var backing=ShaderMaterial.new()
 	backing.shader=preload("res://foothills.gdshader")
 	var hills=terrain(Vector3(178,-.73,0),Vector2(640,580),backing)
-	hills.mesh.subdivide_width=270
-	hills.mesh.subdivide_depth=245
+	hills.mesh.subdivide_width=310
+	hills.mesh.subdivide_depth=278
 	var grade=ShaderMaterial.new()
 	grade.shader=preload("res://slope.gdshader")
 	grade.set_shader_parameter("soil",load("res://art/map_29.png"))
 	var ramp=terrain(Vector3(84.5,.007,1.2),Vector2(9,17),grade)
 	ramp.mesh.subdivide_width=28
-	piece("Bridge",Vector2(94,3),0,.19,false)
-	for left in layout.bridges: piece("Bridge",Vector2(left,46),1,.19,false)
+	preload("res://qinghe_banks.gd").new().build_banks(self)
 
 func piece(id,spot,turns,base,fade=true):
 	var mesh=MeshInstance3D.new()
@@ -170,11 +226,16 @@ func piece(id,spot,turns,base,fade=true):
 func sign_on(parent,words,anchor,flip=false):
 	if not words: return
 	var label=Label3D.new()
-	label.font=typeface
-	label.font_size=59
-	label.pixel_size=.008
-	label.outline_size=6
-	label.modulate=Color("ffe79d")
+	var brush=FontVariation.new()
+	brush.base_font=typeface
+	brush.variation_embolden=.54
+	label.font=brush
+	label.font_size=80
+	label.pixel_size=.006
+	label.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	label.outline_size=4
+	label.outline_modulate=Color("361e11")
+	label.modulate=Color("ffe7a4")
 	label.text=words
 	label.position=anchor
 	if flip: label.rotation.y=PI
@@ -185,134 +246,167 @@ func build_streets():
 	sign_on(tower,"问 仙 塔",Vector3(0,3.36,6.15))
 	for house in layout.houses:
 		var center=Vector2(house[0],house[1])
-		var turns=int(house[2])
+		var turns=house[2]
 		var kind=int(house[3])
-		var radius=Vector2(layout.widths[kind]*.5+.44,3.1)
-		if turns%2: radius=Vector2(radius.y,radius.x)
+		var radius=Vector2(layout.widths[kind]*.5+.39,3.05)
 		var base=ground(center)
 		var building=piece("House"+str(kind),center,turns,base)
-		block(center,radius)
-		sign_on(building,house[4] if house.size()>4 else "",Vector3(0,2.62,4.04))
-		foundation(center,radius-Vector2(.13,.25),base)
+		block(center,radius,turns)
+		sign_on(building,house[4],Vector3(0,2.62,4.04))
+		foundation(center,radius-Vector2(.13,.25),base,turns)
 	for gate in layout.gates:
 		var center=Vector2(gate[0],gate[1])
 		var portal=piece("WestGate",center,gate[2],ground(center))
 		sign_on(portal,gate[3],Vector3(0,4.31,.68))
 		sign_on(portal,gate[3],Vector3(0,4.31,-.23),true)
 		for distance in [-4.19,-2.15,2.15,4.19]:
-			block(center+Vector2(distance,0).rotated(-gate[2]*PI/2),Vector2(.58,.58))
-	for index in layout.stalls.size():
-		var stand=layout.stalls[index]
+			block(center+Vector2(distance,0).rotated(-gate[2]*PI*.5),Vector2(.56,.56))
+	for i in layout.stalls.size():
+		var stand=layout.stalls[i]
 		var center=Vector2(stand[0],stand[1])
-		piece("Stand"+str(index%4),center,stand[2],ground(center))
-		block(center,Vector2(1,2.04) if int(stand[2])%2 else Vector2(2.04,1))
-	for depth in [-4,9]:
-		for across in [174,190]:
-			var spot=Vector2(across,depth)
-			piece("Lamp",spot,0,ground(spot))
-			block(spot,Vector2(.69,.69))
-	for depth in [-70,70]:
-		for index in 55:
-			var left=101+index*3
-			if abs(left-182)<6 or depth>0 and abs(left-182)<17: continue
-			var spot=Vector2(left,depth)
-			piece("Wall",spot,0,ground(spot))
-			block(spot,Vector2(1.51,.51))
-	for depth in range(-68,68,3):
-		if abs(depth-3)<6 or abs(depth-46)<7: continue
-		var spot=Vector2(266,depth)
-		piece("Wall",spot,1,ground(spot))
-		block(spot,Vector2(.52,1.56))
+		piece("Stand"+str(i%4),center,stand[2],ground(center))
+		block(center,Vector2(2.04,1),stand[2])
+	for pos in [[174,-4],[191,-3],[175,9],[190,10]]:
+		var spot=Vector2(pos[0],pos[1])
+		piece("Lamp",spot,0,ground(spot))
+		block(spot,Vector2(.54,.54))
 
-func foundation(spot,radius,base):
+# Group walls around individual enclosures, leaving openings towards the lanes.
+func wall_path(path):
+	for i in range(1,path.size()):
+		var a=Vector2(path[i-1][0],path[i-1][1])
+		var b=Vector2(path[i][0],path[i][1])
+		var count=maxi(1,roundi(a.distance_to(b)/3.))
+		var turn=-a.direction_to(b).angle()/(PI*.5)
+		var length=a.distance_to(b)/count
+		for j in count:
+			var site=a.lerp(b,(j+.5)/count)
+			var wall=piece("Wall",site,turn,ground(site)-.04)
+			wall.scale.x=length/3.
+			block(site,Vector2(length*.5+.03,.43),turn)
+
+func foundation(spot,radius,base,turn):
 	var slab=MeshInstance3D.new()
 	var stone=StandardMaterial3D.new()
 	stone.albedo_texture=preload("res://art/stone.webp")
 	stone.uv1_triplanar=true
+	stone.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	stone.albedo_color=Color("918676")
 	stone.uv1_scale=Vector3.ONE*.39
 	slab.mesh=BoxMesh.new()
 	slab.mesh.size=Vector3(radius.x*2,4,radius.y*2)
 	slab.position=Vector3(spot.x,base-1.87,spot.y)
+	slab.rotation.y=turn*PI*.5
 	slab.material_override=stone
 	add_child(slab)
 
 func build_waterfront():
-	for left in range(100,266,2):
-		if layout.bridges.any(func(across):return abs(across-left)<3.95):continue
-		for depth in [40.8,51.2]:
-			piece("Parapet",Vector2(left,depth),0,.19,false)
-	for depth in range(-69,70,2):
-		if abs(depth-3)>3 and abs(depth-46)>6:
-			piece("Parapet",Vector2(99.25,depth),1,.19,false)
-	for coord in [[94,-5,1],[120,46,0],[160,46,0],[212,46,0],[182,74,0],[195,74,0]]:
-		var boat=piece("Barge",Vector2(coord[0],coord[1]),coord[2],-.26,false)
+	for row in layout.boats:
+		var boat=piece("Barge",Vector2(row[0],row[1]),row[2],-.325,false)
 		boats.append([boat,boat.position])
-	for across in [172,182,192]:
-		for index in range(9):
-			var board=MeshInstance3D.new()
-			board.mesh=BoxMesh.new()
-			board.mesh.size=Vector3(4.78,.42,.48)
-			var wood=StandardMaterial3D.new()
-			wood.albedo_color=Color("875234") if index%2 else Color("9f6438")
-			board.position=Vector3(across,.011,69.3+.5*index)
-			board.mesh.material=wood
-			add_child(board)
 
 func decorate():
-	for site in [[116,3,1],[151,5,1],[221,0,1],[182,14,0],[182,34,0],[182,-46,0]]:
+	for path in layout.walls:wall_path(path)
+	for site in [[119.6,3.5,.88],[153,1.9,1.18],[222,1.5,1.],[184,17,.14],[182,38,0],[182,65,0]]:
 		var spot=Vector2(site[0],site[1])
 		piece("Festival",spot,site[2],ground(spot))
 		for side in [-1,1]:
-			block(spot+Vector2(4.6*side,0).rotated(-site[2]*PI/2),Vector2(.36,.36))
-	for site in [[169,69],[175,68],[188,69],[195,67],[232,58],[238,58],[144,56],[116,-1],[211,-2],[206,7]]:
-		var spot=Vector2(site[0],site[1])
-		piece("Cargo",spot,0,ground(spot))
-		block(spot+Vector2(0,.36),Vector2(1.1,1.04))
-	for site in [[176,-2,0],[188,-2,2],[178,10,0],[186,10,2],[178,-31,0],[186,-31,2],[178,-43,0],[186,-43,2],[178,64,0],[186,64,2]]:
+			block(spot+Vector2(4.6*side,0).rotated(-site[2]*PI*.5),Vector2(.35,.35))
+	for site in [[174,-2,0],[190,-2,2],[181,-29,0],[191,-29,2],[174,-42,0],[185,-41,2],[178,64,0],[186,64,2]]:
 		var spot=Vector2(site[0],site[1])
 		piece("Banner",spot,site[2],ground(spot))
-		block(spot,Vector2(.36,.36))
+		block(spot,Vector2(.32,.32))
 
+# Keep the walkable town deliberately sparse. Only the outside slopes use
+# generated groups, with irregular spacing and gaps for the entrances.
 func grow_trees():
 	var random=RandomNumberGenerator.new()
 	random.seed=72391
+	var textures=[preload("res://art/maple.webp"),preload("res://art/camphor.webp"),preload("res://art/willow.webp"),preload("res://art/bamboo.webp")]
 	var grove=layout.trees.duplicate(true)
-	for step_index in 85:
-		for row in [-78,94]:
-			var left=86+step_index*2.4
-			if abs(left-94)>6: grove.append([left,row+random.randf_range(-1,1),random.randi_range(0,3)])
-	for step_index in 50:
-		if abs(46-(-72+step_index*3))>6: grove.append([272+random.randf_range(-2,2),-72+step_index*3,random.randi_range(0,3)])
-		if abs(3-(-72+step_index*3))>7:
-			grove.append([85+random.randf_range(-1,1),-72+step_index*3,random.randi_range(0,3)])
-	for step_index in 245:
-		var left=random.randf_range(46,87)
-		var depth=random.randf_range(13,88)*(-1 if step_index%2 else 1)
-		grove.append([left,depth,random.randi_range(0,3)])
-	for spot in [[113,-18],[122,-18],[127,-27],[150,-27],[165,-31],[171,-38],[192,-39],[206,-31],[222,-19],[242,-19],[253,-30],[115,25],[125,25],[155,26],[161,27],[214,27],[230,24],[248,26],[152,-52],[140,-52],[201,-55],[223,-52],[176,24],[192,21],[173,28],[189,32],[177,-39],[187,-40],[177,-52],[193,65],[170,63]]:
-		if elevation(Vector2(spot[0],spot[1]))>=0: grove.append([spot[0],spot[1],random.randi_range(0,3)])
-	for group in [[116,-30],[123,-51],[157,-52],[202,-42],[213,-30],[242,-18],[247,-40],[136,27],[201,27],[230,30],[112,23],[248,15],[140,-9],[129,19],[161,-51],[255,-61],[222,-60],[131,-10],[226,-31],[117,18],[239,68],[112,68],[170,-60],[195,-59],[165,-18],[200,10],[113,18],[133,29],[119,67],[208,68],[131,18.9],[150,-.65],[242,21],[145,-27],[132,-59],[231,-41],[166,34]]:
-		for offset in [-1,1]:
-			var spot=Vector2(group[0]+1.34*offset,group[1])
-			if elevation(spot)>=0: grove.append([spot.x,spot.y,random.randi_range(0,3)])
-	for entry in grove:
+	for group in [[83,-20,8,9],[78,-46,14,16],[83,28,12,10],[72,47,18,18],[92,72,17,10],[137,87,18,5],[236,90,16,8],[269,74,11,7],[279,25,12,12],[278,-18,10,16],[272,-47,12,12],[257,-66,17,6],[242,-71,12,5],[120,-70,14,3],[157,-71,9,2],[200,-70,10,3],[226,-71,9,3]]:
+		for j in range(int(group[2]*2.8)):
+			var off=Vector2.RIGHT.rotated(random.randf()*TAU)*sqrt(random.randf())
+			var spot=Vector2(group[0]+off.x*group[2],group[1]+off.y*group[3])
+			if spot.x>town_limit(spot.y) and spot.x<266 and spot.y> -68 and spot.y<79:continue
+			if spot.x<97 and absf(spot.y)<7:continue
+			if spot.y> -74 and spot.x<111 and spot.x>town_limit(spot.y)-1.2:continue
+			if spot.x>251 and absf(spot.y-3.)<6.:continue
+			if spot.y>72 and spot.y<92:continue
+			if spot.x>259 and absf(spot.y-43.)<8:continue
+			var species=0 if j%5==0 or (spot.y< -64 and j%3==0) else (3 if j%7==0 else 1)
+			grove.append([spot.x,spot.y,species,random.randf_range(5.,11.8)])
+	# Uneven stands behind the first belt of rocks frame all four approaches.
+	var understory=[]
+	for j in 1040:
+		var spot=Vector2(random.randf_range(50.,311.),random.randf_range(-86.,122.))
+		if spot.x>89. and spot.x<269. and spot.y<92.:continue
+		if spot.y< -72 and spot.x>93. and spot.x<254.:continue
+		if spot.x<99:
+			if absf(spot.y)<13 or spot.x>=town_limit(spot.y)-.65:continue
+		elif absf(spot.y-43.)<9. or (spot.y>64 and spot.y<92) or absf(spot.y-3.)<4.:continue
+		grove.append([spot.x,spot.y,[1,3,1,0][j%4],random.randf_range(6.8,13.)])
+		if spot.y< -15 and (spot.x<76 or spot.x>278):
+			for n in 3:
+				var offset=Vector2.RIGHT.rotated(j*1.37+n*2.12)*(2.9+n*.95)
+				understory.append([spot.x+offset.x,spot.y+offset.y,0 if j%4==3 and n==0 else 1,6.3+n*1.55])
+	# A low, broken hedge masks the seam where the original village fields end.
+	for n in 22:
+		var x=49.+n*1.8
+		for side in [-1,1]:
+			var z=side*(10.8+1.7*sin(x*.4)+.84*sin(x*1.1))
+			understory.append([x,z,3 if n%7==0 else 1,5.4+1.85*sin(x*.78+side)])
+	grove.append_array(understory)
+	# Distant trees on the far bank follow overlapping clumps at the foot
+	# of the hills; the visible end of the pier opens onto water.
+	for k in range(32):
+		var x=102.+k*5.7
+		for t in 10:
+			var z=97.+6.*sin(x*.086)+random.randf_range(-2.,8.)
+			grove.append([x+random.randf_range(-5.,5.),z,0 if k%6==0 else 1,random.randf_range(6.,11.)])
+	var clusters={}
+	for i in grove.size():
+		var entry=grove[i]
 		var point=Vector2(entry[0],entry[1])
-		var sprite=Sprite3D.new()
-		sprite.texture=load("res://art/"+["maple","camphor","willow","bamboo"][entry[2]]+".webp")
-		var height=random.randf_range(5.9,9.5)
-		# Keep the seeded sequence for the town, replacing only the north backdrop.
-		if point.y < -74 and point.x >= 100 and point.x <= 236:
-			sprite.free()
-			continue
-		sprite.pixel_size=height/sprite.texture.get_height()
-		sprite.billboard=BaseMaterial3D.BILLBOARD_FIXED_Y
-		sprite.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
-		sprite.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		var base=ground(point) if point.x>=99 and point.x<=266 and abs(point.y)<=72 else ground(point)-.94
-		sprite.position=Vector3(point.x,base+height*.49,point.y)
-		add_child(sprite)
-		if point.x<81: continue
-		if point.x>99 and point.x<267 and abs(point.y)<72: block(point,Vector2(.42,.42))
+		var local=i<layout.trees.size()
+		if local and (elevation(point)<0 or obstructed(point,.35)):continue
+		var height=entry[3]*(1.21 if local else 1.12)
+		var mirror=random.randf()>.5
+		var base=ground(point)
+		if not local and (point.x>272 or point.x<town_limit(point.y) or point.y>74):
+			base=outside_height(point)-1.5
+		var key=Vector3i(int(entry[2]),floori(point.x/36.),floori(point.y/36.))
+		if not clusters.has(key):clusters[key]=[]
+		var basis=Basis.from_scale(Vector3(height*(-1 if mirror else 1),height,1.))
+		clusters[key].append(Transform3D(basis,Vector3(point.x,base+height*.478,point.y)))
+		if local:
+			block(point,Vector2(.38,.38))
+			var bed=furnish("Garden",point,random.randf()*2.)
+			bed.scale=Vector3.ONE*random.randf_range(.71,1.24)
+	# Share the four seasonal materials and cull whole stands in street view.
+	var quad=QuadMesh.new()
+	for key in clusters:
+		var stand=MultiMeshInstance3D.new()
+		var batch=MultiMesh.new()
+		batch.transform_format=MultiMesh.TRANSFORM_3D
+		batch.mesh=quad
+		batch.instance_count=clusters[key].size()
+		for j in batch.instance_count:batch.set_instance_transform(j,clusters[key][j])
+		stand.multimesh=batch
+		stand.extra_cull_margin=8.
+		stand.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tree_groups[stand]=textures[key.x]
+		add_child(stand)
+
+func outside_height(p):
+	var edge=maxf(maxf(75.-p.x,p.x-270.),maxf(-p.y-74.,p.y-92.))
+	var swell=1.2+.39*sin(p.x*.13+cos(p.y*.11))+.41*cos(p.y*.14+sin(p.x*.1))+.17*sin(p.x*.54+p.y*.21)*cos(p.y*.41)
+	var h=16.*smoothstep(0.,44.,edge)*swell*smoothstep(14.,37.,absf(p.y))
+	return -.73+h+7.*smoothstep(31.,46.,-p.y)*smoothstep(99.,128.,p.x)
+
+func town_limit(z):
+	var r=profile_at(layout.westRiver,z)
+	return r.x-r.y
 
 func create_lights():
 	var gem=StandardMaterial3D.new()
@@ -335,7 +429,7 @@ func create_lights():
 		for left in range(area[0],area[1]+1,5):
 			for side in [-1,1]:
 				var spot=Vector2(left,area[2]+side*4.36)
-				if elevation(spot)<0: continue
+				if elevation(spot)<0 or (left==140 and side<0): continue
 				if layout.stalls.any(func(stall): return spot.distance_to(Vector2(stall[0],stall[1]))<3):continue
 				var light=piece("Lamp",spot,0,ground(spot))
 				light.scale=Vector3.ONE*.77
@@ -347,7 +441,7 @@ func furnish(kind,spot,turns=0):
 	var radius={"Handcart":Vector2(1.2,1.68),"Teahouse":Vector2(1.09,1.14),"Remedies":Vector2(1.68,.73),"Wine":Vector2(1.06,.92),"Steamer":Vector2(1.35,.77),"Parasol":Vector2(.26,.26),"Cargo":Vector2(1.13,1.35)}
 	if radius.has(kind):
 		var half=radius[kind]
-		block(spot,Vector2(half.y,half.x) if turns%2 else half)
+		block(spot,Vector2(half.y,half.x) if int(turns)%2 else half)
 	var prop=piece(kind,spot,turns,ground(spot),kind!="Garden")
 	additions.append(prop)
 	if kind=="Steamer":
@@ -399,6 +493,16 @@ func autumn():
 	batch.instance_count=spots.size()*40
 	litter.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(litter)
+	# One moving batch shares the seasonal material of the fallen leaves.
+	# Preserve the original sibling indices as seeds for the drift animation.
+	_first_leaf=get_child_count()
+	_falling.transform_format=MultiMesh.TRANSFORM_3D
+	_falling.mesh=leaf_mesh
+	var airborne=MultiMeshInstance3D.new()
+	airborne.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	airborne.multimesh=_falling
+	add_child(airborne)
+	leaves.append(airborne)
 	var index=0
 	for spot in spots:
 		for sample in range(40):
@@ -408,45 +512,34 @@ func autumn():
 			batch.set_instance_transform(index,Transform3D(rot,Vector3(point.x,floor_height+.026,point.y)))
 			index+=1
 			if sample>=5: continue
-			var leaf=MeshInstance3D.new()
-			leaf.mesh=leaf_mesh
-			leaf.set_meta("origin",Vector3(point.x,floor_height,point.y))
-			leaf.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(leaf)
-			leaves.append(leaf)
+			_leaf_origins.append(Vector3(point.x,floor_height,point.y))
+	_falling.instance_count=_leaf_origins.size()
 
 func dress_districts():
 	autumn()
-	for point in [Vector2(139,-42),Vector2(158,-42),Vector2(154,-38),Vector2(144,-38),Vector2(178,38),Vector2(186,38),Vector2(184,70),Vector2(172,70),Vector2(192,70)]:
-		if elevation(point)<0: continue
+	for point in [Vector2(139,-42),Vector2(160,-42),Vector2(144,-39),Vector2(178,38),Vector2(186,38),Vector2(184.7,70),Vector2(174.5,70),Vector2(194,67)]:
+		if elevation(point)<0:continue
 		var lamp=piece("Lamp",point,0,ground(point))
 		lamp.scale=Vector3.ONE*.68
 		block(point,Vector2(.32,.32))
 		hearth(point,2.8)
-	for group in [[115,-28],[124,-51],[152,-50.8],[204,-41],[213,-30],[242,-18],[247,-40],[138,28],[201,26],[229,30],[114,24],[248,15],[140,-9],[129,19],[161,-51],[255,-61],[222,-60],[131,-10],[227,-32],[117,18],[239,68],[112,69],[170,-60],[195,-59]]:
-		var center=Vector2(group[0],group[1])
-		for direction in [-1,0,1]:
-			var site=center+Vector2(direction*2.82,0)
-			if elevation(site)<0: continue
-			piece("Parapet",site,0,ground(site),false)
-			furnish("Garden",site+Vector2(0,.42))
-			block(site,Vector2(1.02,.23))
-
 	var goods={
-		"Teahouse":[[120,.12],[115,6.54],[144,9],[172,25],[190,24],[189,30],[224,5],[144,-41.75],[214,-45],[175,53.9]],
-		"Wine":[[125.6,-.64],[110,-1.2],[122,9.45],[150,10],[159,9.6],[192,28],[204,7],[251,-1.56],[112,59],[247,59]],
-		"Steamer":[[125.5,1.15],[148,9.27,2],[216,7,2],[175,28,1],[131,60,2],[188,57]],
-		"Remedies":[[138,.93],[133,.93],[193,-19,3],[113,25,2],[154,-18],[207,-19],[229,-4],[206,36]],
-		"Parasol":[[118.83,-.04],[126.86,1.1],[142.69,9.27],[171,25],[191.2,24],[188.52,30],[175,26.65],[130,60],[221.84,5],[189.4,57],[172,55]],
-		"Handcart":[[104,11],[116,-10.5,1],[154,10.75],[156,-10,1],[207,22,1],[217,-17],[215,60,1],[153,66,1],[176,66],[193,60,1],[252,58,1],[122,58],[125,-49],[111,-37,1],[249,26,1],[231,-29,1]],
-		"Cargo":[[142,32],[113,67],[156,68],[210,59],[246,67],[226,61],[145,-9],[106,-19],[203,9],[251,-15],[246,-29],[156,-31],[225,28],[106,29],[118,-30],[113,-55],[167,-56],[231,-50],[239,-53],[191,-21]]
+		"Teahouse":[[119.3,.42],[114,7.45],[144,8.6],[171,25],[190,24],[190,30],[225,5],[144,-41.75],[214,-44.3],[175,55]],
+		"Wine":[[125.6,-.64],[109,-1.2],[122,8.8],[149,7.8],[159,5.3],[192,28],[204,5],[253,-.7],[117,60],[249,59]],
+		"Steamer":[[125.5,1.15],[148,8.27,2],[220,6,2],[175,29,1],[131,60,2],[188,57]],
+		"Remedies":[[138,.93],[133,.93],[193,-19,3],[114,25,2],[154,-18],[207,-19],[229,-4],[206,34]],
+		"Parasol":[[118.83,-.04],[126.86,1.1],[142.69,9.27],[171,25],[191.2,24],[188.52,30],[175,27],[130,60],[221.84,5],[189.4,57],[172,55]],
+		"Handcart":[[104,11],[116,-10.5,1],[154,8.9],[156,-15,1],[207,22,1],[217,-16],[215,59,1],[153,66,1],[176,66],[193,60,1],[252,58,1],[122,58],[125,-49],[111,-37,1],[249,26,1],[231,-29,1]],
+		"Cargo":[[142,32],[121,67],[156,68],[210,55],[246,67],[226,61],[145,-9],[106,-22],[203,13],[251,-15],[246,-29],[156,-31],[225,28],[106,29],[118,-30],[113,-55],[167,-56],[231,-50],[239,-53],[191,-21],[169,69],[175,68],[188,67],[195,66],[232,58],[238,58],[144,56],[116,-1],[211,-2],[206,7]]
 	}
 	for kind in goods:
 		for site in goods[kind]:
-			furnish(kind,Vector2(site[0],site[1]),site[2] if site.size()>2 else 0)
+			var point=Vector2(site[0],site[1])
+			if elevation(point)<0 or obstructed(point,.27):continue
+			furnish(kind,point,site[2] if site.size()>2 else 0)
 	var index=0
 	for house in layout.houses:
-		var turn=int(house[2])
+		var turn=house[2]
 		var center=Vector2(house[0],house[1])
 		var forward=Vector2.DOWN.rotated(-turn*PI*.5)
 		var across=Vector2.RIGHT.rotated(-turn*PI*.5)
@@ -454,25 +547,19 @@ func dress_districts():
 		var side=1 if index%2 else -1
 		if index in [0,1,2,4,5,7,11,13,15,30,32,43,44,46,52,56,58,59,62,63] or index%3==1:
 			var shade=center+forward*2.82+across*side*(width*.27)
-			furnish("Awning"+str((index+3)%4),shade,turn)
+			var awning=furnish("Awning"+str((index+3)%4),shade,turn)
+			awning.position.y=ground(center)
 			hearth(center+forward*3.45-across*side*2.46,2.13)
 		for offset in [-1,1]:
-			furnish("Garden",center+across*(width*.5+.54)*offset-forward*1.2,turn+1)
+			var plot=center+across*(width*.5+.54)*offset-forward*1.2
+			if elevation(plot)>=0:furnish("Garden",plot,turn+1)
 		furnish("Garden",center-forward*3.25+across*side*1.62,turn)
 		if index%3==0:
 			furnish("Garden",center+forward*3.28-across*side*2.4,turn)
 		index+=1
-	for entry in layout.trees:
-		var spot=Vector2(entry[0],entry[1])
-		if spot.x<99: continue
-		furnish("Garden",spot,0)
-		if entry[2]!=2: furnish("Garden",spot+Vector2(.68,.36),1)
 	for spot in [Vector2(112,0),Vector2(123,-1),Vector2(136,.3),Vector2(181,-2),Vector2(182,32),Vector2(181,61),Vector2(174,9),Vector2(190,9),Vector2(174,-4),Vector2(190,-4)]:
 		hearth(spot,2.8)
-	for across in [173,191]:
-		for depth in [-15,-8,8,16,30,-41,-53]:
-			furnish("Garden",Vector2(across,depth))
-	for index_light in range(8):
+	for index_light in 8:
 		var light=OmniLight3D.new()
 		light.omni_range=3.2
 		light.light_color=Color("ffb344")
@@ -481,37 +568,95 @@ func dress_districts():
 		add_child(light)
 		lamps.append(light)
 
+# Pixel characters are unshaded by design. Sample the same light field as the
+# paving so they pick up lantern colour without losing their drawn outlines.
+func sprite_light(point:Vector2,weather)->Color:
+	var uv=((point-Vector2(75,-74))*4.).clamp(Vector2.ZERO,Vector2(798,598))
+	var x=floori(uv.x)
+	var y=floori(uv.y)
+	var a=light_field.get_pixel(x,y).lerp(light_field.get_pixel(x+1,y),uv.x-x)
+	var b=light_field.get_pixel(x,y+1).lerp(light_field.get_pixel(x+1,y+1),uv.x-x)
+	var shade=a.lerp(b,uv.y-y)
+	var daylight=Color.WHITE.lerp(Color(.78,.82,.89),clampf(.58*shade.r+.42*shade.g+.56*weather.air.x,0.,1.))
+	var lamp=Color(.63,.713,.91).lerp(Color(1.,.858,.692),shade.b)
+	return daylight.lerp(Color(1.,.875,.766),weather.twilight*.48).lerp(lamp,weather.darkness)
+
+# Static obstacles only. Index the same padded boxes as the ray test, after
+# the façades and quays have finished updating their bounds.
+const SIGHT_MARGIN = .95
+
+func _index_sight():
+	for row in obstacles:
+		var bounds:AABB=row[1].grow(SIGHT_MARGIN)
+		var low=key_for(Vector2(bounds.position.x,bounds.position.z))
+		var high=key_for(Vector2(bounds.end.x,bounds.end.z))
+		for x in range(low.x,high.x+1):
+			for z in range(low.y,high.y+1):
+				var cell=Vector2i(x,z)
+				if not _sight_cells.has(cell):_sight_cells[cell]=[]
+				_sight_cells[cell].append(row)
+
+func _select_sight(eye:Vector3,focus:Vector3,overview:bool):
+	var window:=Rect2i()
+	if not overview:
+		var a:Vector2i=key_for(Vector2(eye.x,eye.z))
+		var b:Vector2i=key_for(Vector2(focus.x,focus.z))
+		window=Rect2i(a.min(b),(a-b).abs()+Vector2i.ONE)
+	if window==_sight_window:return
+	_sight_window=window
+	# An object leaving the ray still needs to finish fading back in.
+	var next:Dictionary={}
+	for node in sight.states:next[node]=_sight_candidates[node]
+	for x in range(window.position.x,window.end.x):
+		for z in range(window.position.y,window.end.y):
+			for row in _sight_cells.get(Vector2i(x,z),[]):
+				next[row[0]]=row[1]
+	_sight_candidates=next
+
 func check_sight(eye,feet,overview,delta,snap):
 	if wide_view!=overview or last_center.distance_squared_to(feet)>4:
 		last_center=feet
 		wide_view=overview
 		for detail in additions: detail.visible=overview or detail.position.distance_squared_to(feet)<1849
-	for leaf in leaves:
-		var phase=fposmod(town_clock*.143+leaf.get_index()*.618,1.)
-		var origin=leaf.get_meta("origin")
-		var drift=Vector3(sin(town_clock*1.81+leaf.get_index())*.64+phase*1.43,5.4*(1.-phase),cos(phase*8.+leaf.get_index())*.63)
-		leaf.position=origin+drift
-		leaf.rotation=Vector3(town_clock*2.45+leaf.get_index(),phase*TAU,phase*11.0)
-	for surface in paints: surface.set_shader_parameter("night",night)
+	if litter.visible:
+		for i in _leaf_origins.size():
+			var seed_index:=_first_leaf+i
+			var phase=fposmod(town_clock*.143+seed_index*.618,1.)
+			var drift=Vector3(sin(town_clock*1.81+seed_index)*.64+phase*1.43,5.4*(1.-phase),cos(phase*8.+seed_index)*.63)
+			var spin=Basis.from_euler(Vector3(town_clock*2.45+seed_index,phase*TAU,phase*11.0))
+			_falling.set_instance_transform(i,Transform3D(spin,_leaf_origins[i]+drift))
+	if _painted_night!=night:
+		for surface in paints: surface.set_shader_parameter("night",night)
+		_painted_night=night
 	for lantern in lamps:
 		lantern.visible=not overview and lantern.position.distance_squared_to(feet)<370
-		if lantern.visible: lantern.light_energy=.61+night*(3.55+.38*sin(lantern.position.x*3.))+.11*sin(town_clock*4.7+lantern.position.x)
+		if lantern.visible: lantern.light_energy=.12+night*(2.45+.26*sin(lantern.position.x*3.)+.07*sin(town_clock*3.+lantern.position.x))
 	var focus=feet+Vector3.UP*.93
-	for row in obstacles:
-		var node=row[0]
-		var bounds=row[1]
-		var covered=not overview and bounds.grow(.95).intersects_segment(eye,focus)!=null
+	_select_sight(eye,focus,overview)
+	for node in _sight_candidates:
+		var bounds:AABB=_sight_candidates[node]
+		var covered=not overview and bounds.grow(SIGHT_MARGIN).intersects_segment(eye,focus)!=null
+		if covered and node.name.begins_with("House"):
+			# A world-aligned box includes empty space beside rotated gables.
+			# Check the roof and the wall in the house's own coordinate system.
+			var local_box=node.get_aabb()
+			local_box.size.y-=1.0
+			covered=local_box.grow(.3).intersects_segment(node.to_local(eye),node.to_local(focus))!=null
+		elif covered and bounds.size.y<6.:
+			covered=node.get_aabb().grow(.17).intersects_segment(node.to_local(eye),node.to_local(focus))!=null
 		if covered and node.name.begins_with("WestGate"):
 			var local= node.to_local(focus)
 			if abs(local.x)<1.5 and abs(local.z)<2.4: covered=false
 		sight.building(node,bounds,eye,focus,covered,delta,snap)
 
 func step(delta,left):
-	visible=left>49
-	if not visible:return
+	# main.update_view owns visibility, including when a shop is open.
+	# Setting it here too toggled the entire town twice per indoor frame.
+	if left<=49:return
 	town_clock+=delta
+	if not visible:return
 	orb.position.y=38.65+sin(town_clock*1.7)*.32
 	for row in boats:
 		var boat=row[0]
-		boat.position=row[1]+Vector3(0,.06*sin(town_clock*1.8),0)
+		boat.position=row[1]+Vector3(0,.032*sin(town_clock*1.45+row[1].x),0)
 		boat.rotation.x=.036*sin(town_clock*1.28+row[1].x)

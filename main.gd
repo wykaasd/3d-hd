@@ -22,6 +22,9 @@ var stream_surface=ShaderMaterial.new()
 var sunlight
 var fill_light
 var world_time=preload("res://almanac.gd").new()
+var surfaces=preload("res://village_surfaces.gd").new()
+var hearth=OmniLight3D.new()
+var porch_lamp=OmniLight3D.new()
 var autosave=0.0
 var town_env
 var focus_effect
@@ -94,6 +97,7 @@ func _ready():
 	_build_world()
 	town.join_road(land)
 	world_time.bind_land(self)
+	surfaces.bind_land(self)
 	data.actors.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://townsfolk.json")))
 	data.maps.append(town.map_sheet())
 	data.maps.append(preload("res://luoxia/atlas.gd").map_sheet())
@@ -357,12 +361,14 @@ func _build_world() -> void:
 	meal = prop("food",-2.08,0.97,-2.57,0.67,0.35)
 	pack = prop("pack",-2.32,0.354,0.39,0.53,0.72)
 	prop("flowers",-5.41,0.34,0.38,0.55,0.59)
-	var lamp = OmniLight3D.new()
-	lamp.position = Vector3(-3.4,2.2,-2.8)
-	lamp.light_color = Color("ffbb72")
-	lamp.omni_range = 5
-	lamp.light_energy = 1.25
-	add_child(lamp)
+	hearth.position=Vector3(-3.16,2.16,-2.55)
+	hearth.light_color=Color("ffca8d")
+	hearth.omni_range=4.9
+	add_child(hearth)
+	porch_lamp.position=Vector3(-2.46,1.92,.77)
+	porch_lamp.light_color=Color("ffad61")
+	porch_lamp.omni_range=3.95
+	add_child(porch_lamp)
 	var river = MeshInstance3D.new()
 	var plane = PlaneMesh.new()
 	plane.size = Vector2(6.52,29)
@@ -370,7 +376,8 @@ func _build_world() -> void:
 	river.position = Vector3(3.5,-0.41,0)
 	var water = stream_surface
 	water.shader = load("res://water.gdshader")
-	reflected.size = Vector2i(512,288)
+	# One half-height mirror is reused by the creek, the canal and the lake.
+	reflected.size = Vector2i(768,432)
 	reflected.disable_3d = false
 	reflected.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(reflected)
@@ -458,7 +465,9 @@ func _spawn():
 
 func update_people(delta):
 	var in_street=in_town and not shop.visible
-	hero.sprite.modulate=town.sprite_light(hero.here(),world_time) if in_street else Color.WHITE
+	hero.sprite.modulate=town.sprite_light(hero.here(),world_time) if in_street else world_time.figure_light(hero.here(),shop.visible)
+	porch.mother.modulate=world_time.figure_light(porch.SEAT,false)
+	porch.fold.modulate=hero.sprite.modulate
 	for actor in actors:
 		var speaking=actor.sprite==dialogue.speaker
 		var working=actor.name!="何玉麒" and not shop.visible and (world_time.on_duty(actor) or speaking)
@@ -513,6 +522,8 @@ func update_people(delta):
 		var point = actor.point
 		if actor.get("town",false):
 			actor.sprite.modulate=town.sprite_light(point,world_time)
+		else:
+			actor.sprite.modulate=world_time.figure_light(point,false)
 		var ground = max(hero.floor_at(point),0)
 		actor.shadow.position = Vector3(point.x,ground+0.017,point.y)
 		actor.sprite.position = actor.shadow.position+Vector3.UP*actor.height*0.46
@@ -531,11 +542,11 @@ func update_view(delta,snap=false):
 	ridge.reveal=move_toward(ridge.reveal,1. if ridge.looking else 0.,delta*.72)
 	var gaze=smoothstep(0.,1.,ridge.reveal)
 	town.visible = left>49 and not shop.visible
-	# Supersample thin latticework and leaf silhouettes in smaller windows.
-	# Leave the separate canvas UI at native resolution and cap the extra work.
+	# A fixed pixel budget prevents new MSAA targets on every map boundary.
+	# The separate canvas UI always stays at native resolution.
 	var viewport=get_viewport()
 	var pixels=get_window().size.x*get_window().size.y
-	var scale_3d=clampf(sqrt(3686400./maxi(pixels,1)),1.,1.5) if in_town else 1.
+	var scale_3d=clampf(sqrt(3240000./maxi(pixels,1)),1.,1.5)
 	if not is_equal_approx(viewport.scaling_3d_scale,scale_3d):
 		viewport.scaling_3d_scale=scale_3d
 	land.visible=not shop.visible
@@ -554,7 +565,7 @@ func update_view(delta,snap=false):
 	var framing=dialogue.step(delta,snap)
 	yaw = camera_angle()+dialogue.turn*framing
 	hero.orient(yaw)
-	hero.sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED if in_town or on_ridge else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hero.sprite.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED if not inside or shop.visible else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var district = smoothstep(79,102,left)
 	var forward = Vector3(-sin(yaw),0,-cos(yaw))
 	var aim = Vector3(left+.5*(1-country),lerpf(1.07,1.72,country),depth)+forward*lerpf(1.86,.58,country)
@@ -593,7 +604,9 @@ func update_view(delta,snap=false):
 		focus_effect.set_shader_parameter("panorama",maxf(float(overview),maxf(.33*mountain,gaze)))
 		focus_effect.set_shader_parameter("urban",district*(1.-.29*mountain))
 		focus_effect.set_shader_parameter("town",district*(1.-mountain) if not shop.visible else 0.)
+		focus_effect.set_shader_parameter("interior",float(inside))
 	world_time.illuminate(self,district,distance)
+	surfaces.step(self)
 	if shop.visible:
 		sunlight.light_energy=.24
 	var blend = 1.0 if snap or was_overview!=overview else 1-exp(-8.0*delta)
@@ -612,10 +625,9 @@ func update_view(delta,snap=false):
 		canopy.set_shader_parameter("sight_focus",hero.position+Vector3.UP*.93)
 		canopy.set_shader_parameter("sight_enabled",not overview and not shop.visible)
 	if town.visible:town.check_sight(camera.position,hero.position,overview,delta,snap or overview)
-	reflected.render_target_update_mode = SubViewport.UPDATE_DISABLED if left>17 else SubViewport.UPDATE_ALWAYS
+	reflected.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	if left<=17:
-		mirror.position = Vector3(camera.position.x,-0.82-camera.position.y,camera.position.z)
-		mirror.look_at(Vector3(target.x,-0.82-target.y,target.z))
+		reflect_creek(target)
 	else:
 		ridge.reflection(reflected,mirror,camera.position,target,on_ridge and not overview and point.distance_to(Vector2(166,-99))<28.)
 		if town.visible and not on_ridge and not shop.visible:
@@ -623,6 +635,19 @@ func update_view(delta,snap=false):
 	atmosphere()
 	sky.texture = preload("res://art/road.webp") if outside else preload("res://art/valley.webp")
 	sky.position = Vector2(-247+214*sin(orbit)-minf(left,80)*.64,0)
+
+func reflect_creek(aim:Vector3):
+	# Reject only if the whole water rectangle is outside a frustum plane.
+	# Small water slivers beside the wheel still reflect in an oblique view.
+	for plane in camera.get_frustum():
+		var extent=3.26*absf(plane.normal.x)+14.5*absf(plane.normal.z)
+		if plane.distance_to(Vector3(3.5,-.41,0.))>extent+.18:
+			reflected.render_target_update_mode=SubViewport.UPDATE_DISABLED
+			return
+	reflected.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	stream_surface.set_shader_parameter("aspect",get_viewport().get_visible_rect().size.aspect()/Vector2(reflected.size).aspect())
+	mirror.position=Vector3(camera.position.x,-.82-camera.position.y,camera.position.z)
+	mirror.look_at(Vector3(aim.x,-.82-aim.y,aim.z))
 
 func camera_angle():
 	return orbit+.17*(1-smoothstep(12,21,hero.position.x))*(.22 if inside else 1.0)

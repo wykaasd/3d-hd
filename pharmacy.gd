@@ -11,13 +11,93 @@ const BLOCKS=[
 ]
 var walls={}
 var sight=preload("res://sight.gd").new()
-var paint=ShaderMaterial.new()
+var paint=room_finish("Pharmacy")
+var lamps=[]
+var haze=ShaderMaterial.new()
 var sun_disk
 var staff
 var staff_shadow
 var last_zoom=1.
 var last_angle=0.
 var entrance=DOOR
+
+# Shared by the apothecary and the other shops. Each room keeps its own
+# visibility field so a wall fading in never uses another shop's shadows.
+const CONTACT={
+	"Pharmacy":preload("res://shop_lighting/pharmacy.png"),
+	"Inn":preload("res://shop_lighting/inn.png"),
+	"Suite":preload("res://shop_lighting/suite.png"),
+	"Tea":preload("res://shop_lighting/tea.png"),
+	"Forge":preload("res://shop_lighting/forge.png"),
+	"Silk":preload("res://shop_lighting/silk.png"),
+	"Feast":preload("res://shop_lighting/feast.png")
+}
+
+static func room_finish(room_name:String) -> ShaderMaterial:
+	var surface=ShaderMaterial.new()
+	surface.shader=preload("res://pharmacy.gdshader")
+	surface.set_shader_parameter("contact",CONTACT[room_name])
+	surface.set_shader_parameter("fibers",preload("res://shop_lighting/fibers.png"))
+	surface.set_shader_parameter("forge",room_name=="Forge")
+	surface.set_shader_parameter("silks",room_name=="Silk")
+	return surface
+
+static func add_lamp(parent:Node3D,spot:Vector3,lights:Array):
+	var lamp=OmniLight3D.new()
+	lamp.position=spot
+	lamp.omni_range=4.91 if lights.size()<4 else 4.45
+	lamp.omni_attenuation=1.19
+	lamp.light_specular=.52
+	lamp.shadow_enabled=false
+	parent.add_child(lamp)
+	lights.append(lamp)
+
+static func lamp_haze(parent:Node3D,drift:ShaderMaterial,sources:Array):
+	# Billboard only the veil around existing lanterns. One draw per wall, so
+	# glows fade with their parent and are depth-tested against nearby props.
+	var batch=MultiMeshInstance3D.new()
+	var quads=MultiMesh.new()
+	quads.transform_format=MultiMesh.TRANSFORM_3D
+	quads.mesh=QuadMesh.new()
+	quads.mesh.size=Vector2.ONE
+	quads.instance_count=sources.size()
+	for i in sources.size():
+		var p:Vector4=sources[i]
+		quads.set_instance_transform(i,Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*p.w),Vector3(p.x,p.y,p.z)))
+	batch.multimesh=quads
+	batch.material_override=drift
+	batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(batch)
+
+static func side_haze(west:Node3D,east:Node3D,south:Node3D,drift:ShaderMaterial,herbs=false):
+	for side in [-1.,1.]:
+		var spot=Vector4(5.25*side,3.26,1.93,2.25) if herbs else Vector4(5.36*side,3.19,1.88,2.18)
+		lamp_haze(west if side<0. else east,drift,[spot])
+	var depth=3.56 if herbs else 3.38
+	var y=2.85 if herbs else 3.38
+	lamp_haze(south,drift,[Vector4(-1.61,y,depth,2.2),Vector4(1.61,y,depth,2.2)])
+
+static func relight(game,surface:ShaderMaterial,window:ShaderMaterial,lights:Array,drift:ShaderMaterial):
+	var sky=game.world_time
+	var clouds=sky.air.x
+	var daylight=sky.daylight
+	var angle=clampf((sky.hour-5.)/14.,0.,1.)
+	var outside=Vector4(daylight,angle,sky.twilight,clouds)
+	for material in [surface,window]:
+		material.set_shader_parameter("night",sky.darkness)
+		material.set_shader_parameter("sky_light",outside)
+	drift.set_shader_parameter("night",sky.darkness)
+	var lit=clampf(1.-daylight+.35*clouds+.35*sky.twilight,0.,1.)
+	var paper=Color("ffdfab").lerp(Color("ffad62"),lit)
+	var fill=Color("ffedce").lerp(Color("94b6e1"),sky.darkness)
+	for i in lights.size():
+		var lamp=lights[i]
+		if i==4:
+			lamp.light_color=fill
+			lamp.light_energy=.88-.21*lit
+		else:
+			lamp.light_color=paper
+			lamp.light_energy=(1.63+.62*lit)*(1. if i<2 else .88)
 
 static func floor_at(point):
 	var local=point-CENTER
@@ -33,7 +113,6 @@ func _ready():
 	position=Vector3(CENTER.x,0,CENTER.y)
 	var shell=preload("res://models/pharmacy.glb").instantiate()
 	add_child(shell)
-	paint.shader=preload("res://pharmacy.gdshader")
 	for mesh in shell.find_children("*","MeshInstance3D",true,false):
 		mesh.material_override=paint
 		walls[str(mesh.name)]=mesh
@@ -54,17 +133,18 @@ func _ready():
 	window.mesh.size=Vector2.ONE*2.59
 	window.position=Vector3(0,2.32,-3.997)
 	sun_disk=ShaderMaterial.new()
-	sun_disk.shader=preload("res://round_window.gdshader")
+	sun_disk.shader=preload("res://shop_lighting/moongate.gdshader")
 	sun_disk.set_shader_parameter("mountains",preload("res://art/valley.webp"))
 	window.material_override=sun_disk
+	window.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	walls.North.add_child(window)
-	for place in [[-2.19,3.01,-2.21],[2.19,3.01,-2.21],[-4.76,2.25,1.56],[4.76,2.25,1.56],[0,2.03,2.66]]:
-		var lamp=OmniLight3D.new()
-		lamp.position=Vector3(place[0],place[1],place[2])
-		lamp.light_color=Color("ffb063")
-		lamp.omni_range=4.89
-		lamp.light_energy=2.12 if place[0] else .76
-		add_child(lamp)
+	haze.shader=preload("res://shop_lighting/lantern.gdshader")
+	side_haze(walls.West,walls.East,walls.South,haze,true)
+	lamp_haze(walls.North,haze,[Vector4(-2.17,3.51,-2.66,2.34),Vector4(2.17,3.51,-2.66,2.34),
+		Vector4(-5.55,3.17,-2.99,1.97),Vector4(5.55,3.17,-2.99,1.97)])
+	lamp_haze(walls.Fixtures,haze,[Vector4(4.13,.75,1.93,1.53)])
+	for spot in [Vector3(-2.17,3.12,-2.34),Vector3(2.17,3.12,-2.34),Vector3(-4.91,2.83,1.87),Vector3(4.91,2.83,1.87),Vector3(0,2.48,2.7)]:
+		add_lamp(self,spot,lamps)
 	for index in 9:
 		var plume=MeshInstance3D.new()
 		plume.mesh=QuadMesh.new()
@@ -105,9 +185,7 @@ func look(game,delta,snap):
 	sight.cutaway(walls.West,sin(angle)>-.33,delta,snap)
 	sight.cutaway(walls.East,sin(angle)<.33,delta,snap)
 	sight.cutaway(walls.Front,cos(angle)<.85 or game.hero.here().y< -1.5,delta,snap)
-	var darkness=game.world_time.darkness
-	paint.set_shader_parameter("night",darkness)
-	sun_disk.set_shader_parameter("night",darkness)
+	relight(game,paint,sun_disk,lamps,haze)
 	var speaking=game.dialogue.speaker==staff
 	var heading=game.hero.here()-CENTER-Vector2(staff.position.x,staff.position.z) if speaking else Vector2.DOWN
 	var facing=posmod(roundi((PI*.5-heading.angle()-angle)*2./PI),4)

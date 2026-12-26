@@ -29,6 +29,10 @@ func dissolve(mesh,amount):
 	var material=mesh.material_override
 	if originals[mesh] is ShaderMaterial:
 		material.set_shader_parameter("night",originals[mesh].get_shader_parameter("night"))
+		# Reused roof layers must reflect the season after sleeping or loading.
+		if material.shader==preload("res://village_surface.gdshader"):
+			for key in ["weather","tint"]:
+				material.set_shader_parameter(key,originals[mesh].get_shader_parameter(key))
 	else:
 		material.set_shader_parameter("tint",originals[mesh].albedo_color)
 	material.set_shader_parameter("removal",amount)

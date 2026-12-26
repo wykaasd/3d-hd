@@ -158,9 +158,7 @@ func camera_rig():
 	distance=lerpf(offset.length(),distance,weight)
 	cam.position=center+Vector3(sin(bearing)*cos(elevation),sin(elevation),cos(bearing)*cos(elevation))*distance
 	cam.look_at(center)
-	var pos=cam.position
-	game.mirror.position=Vector3(pos.x,-.82-pos.y,pos.z)
-	game.mirror.look_at(Vector3(center.x,-.82-center.y,center.z))
+	game.reflect_creek(center)
 	game.focus_effect.set_shader_parameter("dialogue",.6*bars)
 
 func hud_opacity():

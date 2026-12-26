@@ -2,6 +2,14 @@
 
 这里是从 Qingxi3D 迁入的开发工程。双击 run.cmd 试玩，双击 open_editor.cmd 打开本机编辑器。也可以在 Godot 4.8 导入 project.godot 后按 F5。运行时无需浏览器、Blender 或 Node.js。
 
+## 光影与材质
+
+以清河镇为参照，村庄、溪桥、秋收路、望山亭、落霞岭和唐门沿用同一套时辰、天空光和天气变化。检查木料、瓦、墙灰和石岸时可在清晨、雨后与夜间各看一次。七间室内使用单独的局部光照与贴地阴影。
+
+- `main.gd` 统一管理 3D 视口的超采样倍率。1080p 时按 1.25 倍绘制，低分辨率最多 1.5 倍，高分辨率下最低为原生倍率。界面单独绘制。溪流和镇河共用一张 768 × 432 的反射贴图。
+- `almanac.gd` 调节天光与季节色。`village_surfaces.gd`、`tangmen/finish.gd` 和 `luoxia/mineral.gdshader` 处理不同建筑与地貌的材质。`flow_noise.gdshaderinc` 提供水流噪声。
+- `shop_lighting/` 已包含室内所需的光照贴图。改动家具布局后，可在工程根目录用 `python shop_lighting/source/bake.py` 重新生成，再让 Godot 导入图片。仅此步骤需要 NumPy、SciPy 和 Pillow。
+
 ## 试玩
 
 ### 第一章 · 母亲的嘱托

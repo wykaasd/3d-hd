@@ -10,7 +10,7 @@ if not exist "%engine%" (
   pause
   exit /b 1
 )
-if not exist ".godot\imported\mother_linen.png-*.ctex" (
+if not exist ".godot\imported\pharmacy.png-*.ctex" (
   start "" /wait "%engine%" --headless --path . --import
   if errorlevel 1 exit /b 1
 )

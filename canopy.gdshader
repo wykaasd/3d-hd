@@ -21,10 +21,8 @@ void vertex(){
 }
 void fragment(){
 	vec2 coord=UV;
-	if(face_camera){
-		float flutter=sin(TIME*1.42+phase+UV.y*8.)+.41*sin(TIME*2.84+phase*3.+UV.x*14.);
-		coord.x+=.0021*flutter*smoothstep(.0,.86,1.-UV.y);
-	}
+	float flutter=sin(TIME*1.42+phase+UV.y*8.)+.41*sin(TIME*2.84+phase*3.+UV.x*14.);
+	coord.x+=.0021*flutter*smoothstep(.0,.86,1.-UV.y);
 	vec4 leaf=texture(leaves,coord);
 	ALPHA=leaf.a;
 	ALPHA_SCISSOR_THRESHOLD=.48;
@@ -41,12 +39,14 @@ void fragment(){
 	tint=mix(tint,blossom*(.18+value*.91),climate.x*crown);
 	tint=mix(tint,vec3(.55,1.28,.56)*(.084+value),climate.y*crown);
 	tint=mix(tint,vec3(.63,.76,.92)*(value+.34),climate.z*(.31+.69*crown));
-	if(face_camera){
-		tint*=mix(vec3(.54,.55,.58),vec3(.93,.925,.858),smoothstep(.0,.93,1.-UV.y));
+	{
+		float open=smoothstep(.0,.93,1.-UV.y);
+		tint*=mix(vec3(.53,.57,.63),vec3(1.,.972,.89),open);
 		float green=clamp(climate.x+climate.y,0.,1.);
 		tint=mix(tint,vec3(dot(tint,vec3(.27,.61,.12))),.08+.12*green+.21*sky_light.y);
 		tint*=mix(vec3(1.),vec3(1.105,.835,.703),sky_light.x);
 		tint*=1.-sky_light.y*.21;
+		tint+=vec3(.038,.032,.004)*open*value*(1.-sky_light.y);
 		tint+=vec3(.015,.023,.032);
 	}
 	ALBEDO=tint*mix(vec3(1.),vec3(.21,.29,.55),climate.w);

@@ -26,6 +26,7 @@ float fall(vec2 uv,float scale,float speed,bool snowing){
 	return (1.-smoothstep(.0,.034,abs(delta.x)))*(1.-smoothstep(.0,.28,abs(delta.y)))*step(seed,rain)*.46;
 }
 uniform float town=0.;
+uniform float interior=0.;
 
 // Filter the remaining high-contrast stair steps and thin highlights in the 3D
 // image. HUD and map are drawn on later canvas layers and stay pixel exact.
@@ -51,10 +52,13 @@ void fragment(){
 	vec2 coord=SCREEN_UV;
 	float blur=1.65*smoothstep(.752,.91,coord.y)+1.12*(1.-smoothstep(.185,.39,coord.y));
 	float fringe=dialogue*smoothstep(.175,.47,length((coord-vec2(.5,.53))*vec2(1.32,1.)));
-	blur*=1.-town*.44;
-	blur+=fringe*1.65;
-	vec3 scene=textureLod(frame_tex,coord,blur*(1.-panorama*.95)).rgb;
-	if(town>.01)scene=mix(scene,smooth_edges(coord,SCREEN_PIXEL_SIZE,scene),town*(1.-smoothstep(.21,.84,blur*(1.-panorama))));
+	blur*=.68-.12*town-.17*interior;
+	blur+=fringe*1.25;
+	float mip=blur*(1.-panorama*.95);
+	vec3 scene=textureLod(frame_tex,coord,mip).rgb;
+	// Resolve architectural edges on the 3D pass only. Text, ink panels
+	// and the hand-painted insert are drawn above this layer.
+	if(mip<.84)scene=mix(scene,smooth_edges(coord,SCREEN_PIXEL_SIZE,scene),(.81+.19*town)*(1.-smoothstep(.21,.84,mip)));
 	if(urban>.01){
 		vec3 flare=textureLod(frame_tex,coord,2.7).rgb;
 		vec3 haze=textureLod(frame_tex,coord,4.5).rgb;
@@ -64,25 +68,27 @@ void fragment(){
 		scene+=urban*mix(vec3(.012,.022,.046),vec3(.065,.032,-.005),smoothstep(.13,.73,luma));
 		scene=mix(scene,(scene-.38)*1.04+.38,urban);
 	}
-	float shade=1.-.36*smoothstep(.34,.72,length(coord-.5));
-	shade-=(.51-.23*urban)*smoothstep(.78,1.,coord.y)+.38*(1.-smoothstep(.0,.22,coord.y))*(1.-smoothstep(.15,.53,coord.x));
-	scene=mix(scene,vec3(1.,.77,.48),.12*(1.-night)*(1.-smoothstep(.0,.7,coord.y)));
+	float shade=1.-(.245+.085*town)*smoothstep(.34,.72,length(coord-.5));
+	shade-=(.29-.076*interior)*smoothstep(.81,1.,coord.y)+.26*(1.-smoothstep(.0,.22,coord.y))*(1.-smoothstep(.15,.53,coord.x));
+	scene=mix(scene,vec3(1.,.81,.59),.078*(1.-night)*(1.-interior*.8)*(1.-smoothstep(.0,.7,coord.y)));
 	scene=scene*vec3(.98,.975,1.)*shade+vec3(.029,.02,.033);
 	vec3 lights=textureLod(frame_tex,coord,3.5).rgb;
 	scene+=max(lights-vec3(.36,.26,.18),vec3(0.))*vec3(.7,.54,.41)*night;
 	scene=mix(scene,scene*vec3(.75,.86,1.03)+vec3(.003,.01,.033),night*(1.-smoothstep(.27,.72,scene.r)));
-	scene+=dusk*vec3(.087,.023,.013)*(1.-coord.y);
-	if(town>.01){
+	scene+=dusk*vec3(.058,.023,.013)*(1.-coord.y);
+	{
+		float grade=.74+.26*town;
 		vec3 flame=textureLod(frame_tex,coord,2.2).rgb;
 		float paper=max(0.,flame.r-max(flame.b*1.26,flame.g*.92)-.036);
 		float spread=max(0.,lights.r-max(lights.b*1.1,lights.g*.96));
-		scene+=town*night*(paper+.72*spread)*vec3(.23,.162,.083);
+		scene+=grade*night*(paper+.72*spread)*vec3(.21,.153,.081);
 		float light=dot(scene,vec3(.3,.59,.11));
-		scene=mix(scene,vec3(light),.068*town);
+		scene=mix(scene,vec3(light),.068+.085*interior+.058*rain);
 		// Cooler shade, warm sunlit highlights, a gradual shoulder over paper and lamps.
-		scene+=town*(1.-night)*mix(vec3(-.011,.006,.018),vec3(.034,.016,-.011),smoothstep(.18,.75,light));
+		scene+=grade*(1.-night)*mix(vec3(-.014,.009,.029),vec3(.034,.016,-.011),smoothstep(.18,.75,light));
+		scene+=(1.-urban)*(.048*max(lights-.44,vec3(0.))+.026*(scene-.35));
 		vec3 excess=max(scene-.76,vec3(0.));
-		scene-=town*(excess-excess/(1.+3.15*excess));
+		scene-=grade*(excess-excess/(1.+3.15*excess));
 	}
 	if(rain>.001){
 		float streaks=fall(coord,.82,1.,false)+fall(coord,1.41,1.47,false);

@@ -50,5 +50,5 @@ func build(ridge):
 		ridge.prop("StoneLamp",point)
 		ridge.terrain.reserve(point,.46,true)
 		ridge.lamp(position+Vector3(3.39*s,1.18,9.31))
-		ridge.lamp(position+Vector3(s*2.59,2.82,-5.63))
+		ridge.lamp(position+Vector3(s*2.59,2.82,-5.63),7.1)
 		ridge.lamp(position+Vector3(s*1.74,2.61,8.93))

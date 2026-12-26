@@ -19,8 +19,13 @@ void fragment(){
 	float water=step(.918,pos.y)*step(.48,pos.x)*step(pos.x,.81);
 	water=max(water,(1.-smoothstep(.063,.091,length((pos-vec2(.735,.89))*vec2(1.,1.3))))*step(.826,pos.y));
 	water=max(water,(1.-smoothstep(.052,.091,length((pos-vec2(.604,.72))*vec2(1.,3.)))));
-	float flash=glint(pos*vec2(97.,411.)+vec2(.13*clock,0.));
-	color+=water*vec3(1.,.8,.38)*flash*1.33;
+	vec2 ripple=pos*vec2(82.,276.)+vec2(.18*clock,.088*sin(pos.x*27.+clock*.6));
+	float flash=glint(ripple)+.46*glint(ripple*vec2(1.34,.83)+vec2(.04*clock,.12*clock));
+	color+=water*vec3(1.,.82,.49)*flash*.9;
+	float value=dot(color,vec3(.27,.6,.13));
+	color+=mix(vec3(-.008,.012,.028),vec3(.032,.013,-.012),smoothstep(.18,.77,value));
+	vec3 hot=max(color-.82,vec3(0.));
+	color-=hot-hot/(1.+2.85*hot);
 	float edge=smoothstep(.0,.71,length((pos-.5)*vec2(1.,.9)));
 	color*=1.-.29*pow(edge,4.);
 	color=mix(color,color*vec3(.41,.55,.62)+vec3(.008,.031,.042),(1.-smoothstep(.12,.427,pos.x))*.88);

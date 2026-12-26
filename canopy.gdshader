@@ -11,7 +11,9 @@ void vertex(){
 	if(face_camera){
 		vec3 vertical=vec3(0.,1.,0.);
 		vec3 right=normalize(cross(vertical,INV_VIEW_MATRIX[2].xyz));
-		MODELVIEW_MATRIX=VIEW_MATRIX*mat4(vec4(right,0.),vec4(vertical,0.),vec4(cross(right,vertical),0.),MODEL_MATRIX[3]);
+		if(MODEL_MATRIX[0].x<0.) UV.x=1.-UV.x;
+		float height=length(MODEL_MATRIX[1].xyz);
+		MODELVIEW_MATRIX=VIEW_MATRIX*mat4(vec4(right*height,0.),vec4(vertical*height,0.),vec4(cross(right,vertical),0.),MODEL_MATRIX[3]);
 	}
 }
 void fragment(){
@@ -28,5 +30,6 @@ void fragment(){
 	tint=mix(tint,blossom*(.18+value*.91),climate.x*crown);
 	tint=mix(tint,vec3(.55,1.28,.56)*(.084+value),climate.y*crown);
 	tint=mix(tint,vec3(.63,.76,.92)*(value+.34),climate.z*(.31+.69*crown));
+	if(face_camera) tint*=mix(vec3(.56,.55,.54),vec3(.97,.945,.872),smoothstep(.0,.93,1.-UV.y));
 	ALBEDO=tint*mix(vec3(1.),vec3(.21,.29,.55),climate.w);
 }

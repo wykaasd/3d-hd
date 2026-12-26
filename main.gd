@@ -6,6 +6,7 @@ var hero = preload("res://hero.gd").new()
 @onready var town = $Qinghe
 @onready var ridge = $Luoxia
 @export var ridge_demo := false
+@export var town_overview_start := false
 var on_ridge := false
 var ridge_checks = OS.get_cmdline_user_args().has("--check-ridge")
 var in_town = false
@@ -78,7 +79,7 @@ const DISCOVERY = {"vista":"落霞岭","granny":"古竹林","boy":"白鹭滩","e
 func _ready():
 	hero.ridge=ridge
 	profile.slots.resize(24)
-	save_path=Journal.FILES[Journal.slot(get_tree())]
+	save_path="user://qinghe_tour.json" if town_overview_start else Journal.FILES[Journal.slot(get_tree())]
 	if not checks:
 		sensitivity=Journal.preferences().get_value("menu","speed",100)*.01
 		muted=AudioServer.is_bus_mute(0)
@@ -102,6 +103,9 @@ func _ready():
 	reset(false)
 	if not checks and get_tree().has_meta("dawn_slot"):
 		var loc=profile.get("location",[])
+		if loc.size()==2 and loc[0]>78.6 and loc[0]<=266 and loc[1]>=-70 and loc[1]<=74 and hero.floor_at(Vector2(loc[0],loc[1]))<0:
+			# A previous street may now lie under a roof or inside the river.
+			loc=[178.,6.]
 		if loc.size()==2 and hero.floor_at(Vector2(loc[0],loc[1]))>=0:
 			hero.warp(Vector2(loc[0],loc[1]))
 			met=profile.get("met",false)
@@ -137,9 +141,10 @@ func _ready():
 		hero.warp(Vector2(3.5,3.))
 		hero.heading=Vector2.RIGHT
 		update_view(0,true)
-	elif town_demo:
+	elif town_demo or town_overview_start:
 		hero.warp(Vector2(178,6))
-		orbit = -.48
+		overview=town_overview_start
+		orbit = 0. if overview else -.48
 		hero.heading = Vector2.UP
 		update_view(0,true)
 	hero.dress(profile.gear)

@@ -32,6 +32,28 @@ func travel(left,depth):
 	game.update_view(0,true)
 	game.update_people(0)
 
+func check_town_guide():
+	var guide=preload("res://qinghe_atlas.gd")
+	var start=game.hero.here()
+	var places=game.ui.sheet().regions
+	var doors=guide.doors(game)
+	for n in places.size()+doors.size():
+		game.hero.warp(Vector2(178,6))
+		game.ui.show_panel("atlas")
+		var goal
+		if n<places.size():
+			goal=guide.APPROACH[places[n].flag]
+			guide.click(game.ui,guide.row(n).get_center())
+			guide.click(game.ui,guide.GO.get_center())
+		else:
+			goal=doors[n-places.size()]
+			guide.click(game.ui,guide.shop(n-places.size()).get_center())
+		for tick in 3600:
+			if game.hero.route.is_empty():break
+			game.hero.move(.016,Vector2.ZERO,true,0)
+		verify(game.ui.mode=="" and game.hero.here().distance_to(goal)<.09,"town guide to "+str(goal))
+	game.hero.warp(start)
+
 func run(scene):
 	game = scene
 	verify(game.hero.sprite is AnimatedSprite3D and game.hero.sprite.sprite_frames.has_animation("run_front"),"original pixel hero")
@@ -222,6 +244,7 @@ func run(scene):
 	game.ui.key(KEY_HOME)
 	verify(game.ui.sheet().title=="清河镇","town atlas")
 	await shot("town_atlas")
+	check_town_guide()
 	game.ui.show_panel("")
 	game.until=0
 	game.ui.clean=true

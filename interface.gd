@@ -33,6 +33,7 @@ const GREEN = Color("294c43")
 const PANEL = Color("231910f5")
 const FILTER = ["全部","装备","药品","食物","材料","杂物"]
 const SHEETS = ["tiannan","kingdom","prefecture","county","village","lane","qinghe","luoxia"]
+const TownAtlas = preload("res://qinghe_atlas.gd")
 const RidgeAtlas = preload("res://luoxia/atlas.gd")
 
 func _ready():
@@ -306,7 +307,7 @@ func show_panel(next):
 		offer_index=0
 		turn=-.31
 		receipt=""
-	if mode=="atlas": page_to(4 if game.on_ridge else 3)
+	if mode=="atlas": page_to(4 if game.on_ridge or game.in_town else 3)
 
 
 func visible_slots():
@@ -465,6 +466,9 @@ func change(amount,center):
 		constrain()
 
 func hit(point):
+	if level==4 and game.in_town:
+		for i in sheet().regions.size():
+			if TownAtlas.row(i).has_point(point):return sheet().regions[i]
 	if level==4 and game.on_ridge:
 		for i in sheet().regions.size():
 			if RidgeAtlas.row(i).has_point(point): return sheet().regions[i]
@@ -503,12 +507,17 @@ func draw_map():
 	draw_texture_rect_region(image,board,portion)
 	var focus = locked if locked else hover
 	var ridge_page = level==4 and game.on_ridge
-	if ridge_page: RidgeAtlas.draw_guide(self,focus)
+	var town_page=level==4 and game.in_town
+	if town_page:TownAtlas.draw(self,focus)
+	elif ridge_page: RidgeAtlas.draw_guide(self,focus)
 	else: draw_regions(focus)
 	var feet = screen(pin())
 	if board.has_point(feet):
 		draw_arc(feet,15+sin(age*3)*3,0,TAU,36,Color("fff187"),3,true)
-		if ridge_page and board.encloses(Rect2(feet-Vector2(28,58),Vector2(56,64))):
+		if town_page:
+			draw_circle(feet,10,GREEN)
+			draw_circle(feet,5,Color("83ffcb"))
+		elif ridge_page and board.encloses(Rect2(feet-Vector2(28,58),Vector2(56,64))):
 			draw_texture_rect(view.get_texture(),Rect2(feet-Vector2(28,58),Vector2(56,64)),false)
 		elif level==4 and not ridge_page:
 			draw_texture_rect(view.get_texture(),Rect2(feet-Vector2(56,116),Vector2(112,127)),false)
@@ -525,7 +534,7 @@ func draw_map():
 	button(Rect2(1008,643,52,40),"－")
 	text_at(str(roundi(magnify*100))+"%",1061,670,18,CREAM,96)
 	button(Rect2(1160,643,52,40),"＋")
-	if focus and not ridge_page:
+	if focus and not ridge_page and not town_page:
 		var rank = knowledge(focus)
 		var origin = hover_at+Vector2(20,12)
 		if origin.x>868: origin.x-=376
@@ -630,6 +639,9 @@ func mouse(event):
 		if Rect2(874,643,116,40).has_point(point): page_to(4,1.47)
 		if Rect2(1008,643,52,40).has_point(point): change(0.76,board.get_center())
 		if Rect2(1160,643,52,40).has_point(point): change(1.33,board.get_center())
+		if level==4 and game.in_town and not board.has_point(point):
+			TownAtlas.click(self,point)
+			return
 		if level==4 and game.on_ridge and not board.has_point(point):
 			if locked and Rect2(952,547,256,45).has_point(point):
 				var destination=locked.world

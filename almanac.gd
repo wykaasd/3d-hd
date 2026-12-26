@@ -113,9 +113,8 @@ var last_palette=Vector4(-1,-1,-1,-1)
 
 func bind_land(game):
 	var textures={}
-	for sprite in game.town.get_children():
-		if not sprite is Sprite3D: continue
-		var texture=sprite.texture
+	for sprite in game.town.tree_groups:
+		var texture=game.town.tree_groups[sprite]
 		if not textures.has(texture): textures[texture]=canopy(texture,true)
 		sprite.material_override=textures[texture]
 	for batch in game.land.get_node("Village").get_children():
@@ -135,7 +134,12 @@ func bind_land(game):
 func canopy(texture,face_camera):
 	var paint=ShaderMaterial.new()
 	paint.shader=preload("res://canopy.gdshader")
-	paint.set_shader_parameter("leaves",texture)
+	var foliage=texture
+	if face_camera:
+		var source=texture.get_image()
+		if source!=null and not source.is_compressed() and source.generate_mipmaps()==OK:
+			foliage=ImageTexture.create_from_image(source)
+	paint.set_shader_parameter("leaves",foliage)
 	paint.set_shader_parameter("maple",texture.resource_path.ends_with("maple.webp"))
 	paint.set_shader_parameter("face_camera",face_camera)
 	canopies.append(paint)
@@ -177,6 +181,12 @@ func illuminate(game,district,distance):
 	env.fog_light_color=env.fog_light_color.lerp(Color("7f93a6").lerp(Color("293e63"),darkness),air.x*.72)
 	env.fog_depth_begin-=air.y*(8.0 if game.overview else 4.1)
 	env.fog_depth_end-=air.y*(48. if game.overview else 10.)
+	if game.in_town and not game.shop.visible:
+		env.fog_depth_begin+=13. if game.overview else 3.
+		env.fog_depth_end+=32. if game.overview else 12.
+		env.fog_light_color=env.fog_light_color.lerp(Color("808881"),daylight*.21)
+		sun.light_energy*=.91
+		game.fill_light.light_energy+=daylight*.092
 	sun.light_energy*=1.-air.x*.73
 	game.town.night=darkness
 	game.stream_surface.set_shader_parameter("night",darkness)

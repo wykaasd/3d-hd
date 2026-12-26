@@ -6,6 +6,7 @@ const FRAME_SIZE := Vector2i(156, 128)
 const PIXEL_SIZE := 0.016
 const WALK_SPEED := 3.2
 const RUN_SPEED := 5.35
+const QINGHE := preload("res://qinghe.gd")
 var blocks = []
 var in_shop=false
 var interior
@@ -101,7 +102,7 @@ func floor_at(point):
 	var left = point.x
 	var depth = point.y
 	if depth < -70 and ridge: return ridge.elevation(point)
-	if left>78.6: return preload("res://qinghe.gd").elevation(point)
+	if left>QINGHE.WEST: return QINGHE.elevation(point)
 	if left < -9.3 or depth < -6.6 or depth > 7.35: return -1
 	if left>11.3 and left<=15.6 and (depth < -2 or depth > 6.9): return -1
 	if left>15.6 and (depth<0.47 or depth>5.32): return -1
@@ -138,10 +139,42 @@ func warp(point):
 	position = Vector3(point.x,max(0,floor_at(point))+0.02,point.y)
 
 func clear_line(start,end):
+	# A shortcut can clip a prop corner between two floor samples.
+	if not in_shop and maxf(start.x,end.x)>QINGHE.WEST and maxf(start.y,end.y)>=-70:
+		if not _clear_town_corners(start,end): return false
 	var steps = maxi(1,ceili(start.distance_to(end)/0.045))
 	for index in range(1,steps+1):
 		if floor_at(start.lerp(end,float(index)/steps))<0: return false
 	return true
+
+func _clear_town_corners(start:Vector2,end:Vector2) -> bool:
+	var low:Vector2i = QINGHE.key_for(start.min(end))
+	var high:Vector2i = QINGHE.key_for(start.max(end))
+	for col in range(low.x,high.x+1):
+		for row in range(low.y,high.y+1):
+			for shape in QINGHE.blocked.get(Vector2i(col,row),[]):
+				# Test the two local box axes and the line normal for separation.
+				var half:Vector2 = shape[1]
+				var a:Vector2 = (start-shape[0]).rotated(shape[2])
+				var b:Vector2 = (end-shape[0]).rotated(shape[2])
+				if minf(a.x,b.x)>=half.x or maxf(a.x,b.x)<=-half.x: continue
+				if minf(a.y,b.y)>=half.y or maxf(a.y,b.y)<=-half.y: continue
+				var normal := (b-a).orthogonal()
+				if absf(normal.dot(a)) < half.dot(normal.abs()): return false
+	return true
+
+# Two open cells can straddle a rotated corner or a narrow post. Reserve
+# the nearest grid point for A* without enlarging actual collisions.
+func _reserve_town_corners(grid:AStarGrid2D,spacing:float) -> void:
+	for key in QINGHE.blocked:
+		for shape in QINGHE.blocked[key]:
+			if QINGHE.key_for(shape[0])!=key: continue
+			var half:Vector2 = shape[1]
+			if shape[2]==0. and minf(half.x,half.y)*2>=spacing: continue
+			for side in [Vector2(-1,-1),Vector2(-1,1),Vector2(1,-1),Vector2(1,1)]:
+				var corner:Vector2 = shape[0]+(half*side).rotated(-shape[2])
+				var cell := Vector2i((corner/spacing).round())
+				if grid.is_in_boundsv(cell): grid.set_point_solid(cell)
 
 func navigate(target):
 	route.clear()
@@ -165,7 +198,7 @@ func plan_segment(start,target,urban):
 	var grid = room_grid if in_shop else (town_grid if urban else village_grid)
 	var spacing = .5 if urban else .2
 	if not grid.region.has_area():
-		grid.region = Rect2i(157,-410,376,554) if urban else Rect2i(-47,-33,470,71)
+		grid.region = Rect2i(157,-410,376,560) if urban else Rect2i(-47,-33,470,71)
 		if in_shop: grid.region=Rect2i(Vector2i(interior.CENTER*5)-Vector2i(30,16),Vector2i(61,37))
 		grid.cell_size = Vector2.ONE*spacing
 		grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
@@ -176,6 +209,7 @@ func plan_segment(start,target,urban):
 			for row in range(grid.region.position.y,grid.region.end.y):
 				if floor_at(Vector2(column,row)*spacing)<0:
 					grid.set_point_solid(Vector2i(column,row))
+		if urban: _reserve_town_corners(grid,spacing)
 	var origin = nearest_cell(grid,start,spacing)
 	var goal = nearest_cell(grid,target,spacing)
 	if not grid.is_in_boundsv(goal) or not grid.is_in_boundsv(origin): return false

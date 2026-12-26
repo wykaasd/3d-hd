@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://main.tscn" id="1"]
+
+[node name="Qingxi" instance=ExtResource("1")]
+town_overview_start = true

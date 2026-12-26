@@ -62,10 +62,10 @@ func wrap_lines(words: String) -> Array:
 	if words[middle] in "，。？！、": middle+=1
 	return [words.left(middle),words.substr(middle)]
 
-func draw(ui,show_key=true):
+func draw(ui,show_key=true,anchor=null,top_edge=12.):
 	var camera=ui.game.camera
 	var crown=speaker.global_position+camera.global_basis.y*(speaker.pixel_size*(54. if speaker is AnimatedSprite3D else 37.))
-	var head: Vector2=camera.unproject_position(crown)
+	var head: Vector2=camera.unproject_position(crown) if anchor==null else anchor
 	var lines=wrap_lines(pages[index])
 	var font_size=27
 	var width=0.
@@ -73,7 +73,7 @@ func draw(ui,show_key=true):
 		width=maxf(width,ui.font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x)
 	var name_size=22 if title.length()<=3 else 19
 	var size=Vector2(maxf(305.,width+159.) if show_key else width+118.,maxf(56.+37.*lines.size(),title.length()*(name_size+3)+30.))
-	var origin=Vector2(clampf(head.x-size.x*.5,16.,ui.size.x-size.x-16.),maxf(12.,head.y-size.y-31.)).round()
+	var origin=Vector2(clampf(head.x-size.x*.5,16.,ui.size.x-size.x-16.),maxf(top_edge,head.y-size.y-31.)).round()
 	var box=Rect2(origin,size)
 	var ink=Color("40281d")
 	var cream=Color("f8e8c6")

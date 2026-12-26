@@ -37,7 +37,10 @@ var pack
 var actors = []
 var dialogue = preload("res://conversation.gd").new()
 var bridge_scene
+var porch=preload("res://farewell/porch.gd").new()
+var farewell
 var bridge_preview=OS.get_cmdline_user_args().has("--bridge-preview")
+var farewell_preview=OS.get_cmdline_user_args().has("--farewell-preview")
 var clock = 0.0
 var orbit = 0.0
 var zoom = 1.0
@@ -66,7 +69,8 @@ const OFFERS={
 	"Feast":[["food","带走清粥",2],["meal","堂食 · 山笋面",4]]
 }
 const TASKS={"Forge":"搬运木炭","Silk":"整理布匹","Feast":"帮厨洗碗"}
-var profile = {"coins":0,"slots":[],"claimed":[],"stage":0,"seen":["home"],"gear":{"衣装":"","兵器":"","背饰":""}}
+var profile = {"coins":0,"slots":[],"claimed":[],"stage":0,"seen":["home"],"gear":{"衣装":"","兵器":"","背饰":""},
+	"mother_entrusted":false,"medicine_delivered":false,"thread_delivered":false}
 const Journal=preload("res://dawn/journal.gd")
 var save_path=""
 var sensitivity=1.
@@ -85,7 +89,7 @@ func _ready():
 	if not checks:
 		sensitivity=Journal.preferences().get_value("menu","speed",100)*.01
 		muted=AudioServer.is_bus_mute(0)
-		if not bridge_preview and FileAccess.file_exists(save_path):restore(save_path)
+		if not bridge_preview and not farewell_preview and FileAccess.file_exists(save_path):restore(save_path)
 	_setup_environment()
 	_build_world()
 	town.join_road(land)
@@ -99,21 +103,36 @@ func _ready():
 	camera.current = true
 	add_child(camera)
 	_spawn()
+	add_child(porch)
 	for interior in [pharmacy,hospitality]:
 		add_child(interior)
 		interior.place_staff(actors)
 	reset(false)
-	if not checks and get_tree().has_meta("dawn_slot"):
-		var loc=profile.get("location",[])
-		if loc.size()==2 and loc[0]>78.6 and loc[0]<=266 and loc[1]>=-70 and loc[1]<=74 and hero.floor_at(Vector2(loc[0],loc[1]))<0:
-			# A previous street may now lie under a roof or inside the river.
-			loc=[178.,6.]
-		if loc.size()==2 and hero.floor_at(Vector2(loc[0],loc[1]))>=0:
-			hero.warp(Vector2(loc[0],loc[1]))
-			met=profile.get("met",false)
-			checked_in=profile.get("registered",false)
-			update_view(0,true)
-			update_people(0)
+	if not pending_farewell():start_location()
+	hero.dress(profile.gear)
+	add_child(music)
+	music.stream = load("res://audio/village.wav")
+	porch.hush=1. if pending_farewell() or (profile.stage<2 and hero.position.x<-.4) else 0.
+	music.volume_db = porch.BASE_LEVEL-80.*porch.hush
+	music.finished.connect(music.play)
+	if ridge_checks or (checks and OS.get_cmdline_user_args().has("--farewell")):
+		muted=true
+	else:
+		music.play()
+	build_interface()
+	if not checks and not bridge_preview and not farewell_preview and (get_tree().has_meta("dawn_slot") or pending_farewell()):
+		resume_at_save()
+	if not checks and get_tree().get_meta("dawn_new",false):
+		get_tree().set_meta("dawn_new",false)
+		if Journal.preferences().get_value("menu","cinema",true):
+			arriving=true
+			add_child(preload("res://dawn/arrival.gd").new())
+		save_game()
+	if checks:
+		verifier = load("res://luoxia/check_ridge.gd" if ridge_checks else "res://check.gd").new()
+		verifier.run(self)
+
+func start_location():
 	if ridge_demo or OS.get_cmdline_user_args().has("--ridge"):
 		hero.warp(Vector2(182,-74.7))
 		hero.heading=Vector2.UP
@@ -136,8 +155,13 @@ func _ready():
 		orbit = -.32
 		hero.heading = Vector2.RIGHT
 		update_view(0,true)
+	elif farewell_preview:
+		hero.warp(Vector2(-2.86,-1.89))
+		hero.heading=Vector2.RIGHT
+		update_view(0,true)
 	elif bridge_preview:
 		profile.stage=2
+		profile.mother_entrusted=true
 		collect("porch",["pack"])
 		profile.gear["背饰"]="pack"
 		hero.warp(Vector2(3.5,3.))
@@ -149,15 +173,8 @@ func _ready():
 		orbit = 0. if overview else -.48
 		hero.heading = Vector2.UP
 		update_view(0,true)
-	hero.dress(profile.gear)
-	add_child(music)
-	music.stream = load("res://audio/village.wav")
-	music.volume_db = -8
-	music.finished.connect(music.play)
-	if ridge_checks:
-		muted=true
-	else:
-		music.play()
+
+func build_interface():
 	var focus_layer := CanvasLayer.new()
 	focus_layer.layer = 2
 	add_child(focus_layer)
@@ -175,15 +192,29 @@ func _ready():
 	layer.layer = 10
 	add_child(layer)
 	layer.add_child(ui)
-	if not checks and get_tree().get_meta("dawn_new",false):
-		get_tree().set_meta("dawn_new",false)
-		if Journal.preferences().get_value("menu","cinema",true):
-			arriving=true
-			add_child(preload("res://dawn/arrival.gd").new())
-		save_game()
-	if checks:
-		verifier = load("res://luoxia/check_ridge.gd" if ridge_checks else "res://check.gd").new()
-		verifier.run(self)
+
+func pending_farewell():
+	return profile.stage==2 and not profile.mother_entrusted
+
+func resume_at_save():
+	var loc=profile.get("location",[])
+	if pending_farewell() and (loc.size()!=2 or Vector2(loc[0],loc[1]).distance_to(TARGETS[1])>1.18 or hero.floor_at(Vector2(loc[0],loc[1]))<0):
+		loc=[-2.94,.44]
+	if loc.size()==2 and loc[0]>78.6 and loc[0]<=266 and loc[1]>=-70 and loc[1]<=74 and hero.floor_at(Vector2(loc[0],loc[1]))<0:
+		# A previous street may now lie under a roof or inside the river.
+		loc=[178.,6.]
+	if loc.size()==2 and hero.floor_at(Vector2(loc[0],loc[1]))>=0:
+		hero.warp(Vector2(loc[0],loc[1]))
+		met=profile.get("met",false)
+		checked_in=profile.get("registered",false)
+		update_view(0,true)
+		update_people(0)
+		if pending_farewell():begin_farewell()
+
+func begin_farewell():
+	if farewell or bridge_scene or dialogue.speaker or ui.mode or shop.visible or arriving: return
+	farewell=preload("res://farewell/scene.gd").new()
+	add_child(farewell)
 
 func reset(replay=true):
 	ridge.looking=false
@@ -194,7 +225,8 @@ func reset(replay=true):
 	if replay:
 		world_time.restore(world_time.START)
 		profile.stage = 0
-		save_game()
+		profile.mother_entrusted=false
+		if profile.gear["背饰"]=="pack": profile.gear["背饰"]=""
 	hero.warp(Vector2(-3.48,2.66))
 	hero.route.clear()
 	hero.heading = Vector2.DOWN
@@ -217,6 +249,7 @@ func reset(replay=true):
 		actor.heading = actor.initial_heading
 	update_view(0,true)
 	update_people(0.0)
+	if replay:save_game()
 
 func restore(location):
 	var state = JSON.parse_string(FileAccess.get_file_as_string(location))
@@ -225,9 +258,16 @@ func restore(location):
 		profile.coins=maxi(0,int(state.get("coins",0)))
 		world_time.restore(state.get("minutes",world_time.START))
 		profile.stage = clampi(int(state.stage),0,3)
+		# Only new saves can represent an interrupted farewell. Older players
+		# who already took the basket must stay where they were.
+		profile.mother_entrusted=state.get("mother_entrusted",profile.stage>=2)
+		profile.medicine_delivered=state.get("medicine_delivered",false)
+		profile.thread_delivered=state.get("thread_delivered",false)
 
 func save_game():
-	if bridge_preview:
+	# During the scene the hero is being staged. Keep the porch checkpoint.
+	if farewell:return true
+	if bridge_preview or farewell_preview:
 		hero.dress(profile.gear)
 		return true
 	profile.minutes=world_time.minutes
@@ -504,7 +544,9 @@ func update_view(delta,snap=false):
 	town_env.background_mode=Environment.BG_COLOR if shop.visible else Environment.BG_CANVAS
 	town_env.fog_enabled=not shop.visible
 	town_env.background_color=Color("191219") if shop.visible else Color(.58,.51,.39)
-	roof_sight.cutaway(land.get_node("Roof"),not inside,delta,snap)
+	# Once the insert fills the frame the walls can return off camera.
+	var show_roof=not inside or (farewell!=null and farewell.age>=3.1)
+	roof_sight.cutaway(land.get_node("Roof"),show_roof,delta,snap)
 	land.get_node("Mill").rotation.z = -clock*0.35
 	meal.visible = profile.stage==0
 	pack.visible = profile.stage<2
@@ -592,6 +634,11 @@ func rotate_view(angle):
 func _process(delta):
 	if not ui or arriving: return
 	ui.queue_redraw()
+	porch.tick(delta)
+	if farewell:
+		clock+=delta
+		farewell.step(delta)
+		return
 	if ui.mode:
 		press = null
 		return
@@ -624,7 +671,7 @@ func _process(delta):
 	update_view(delta)
 	update_people(delta)
 	if world_time.preview>=0 or shop.visible: return
-	if profile.stage==2 and BRIDGE_CENTER.has_point(hero.here()):
+	if profile.stage==2 and profile.mother_entrusted and BRIDGE_CENTER.has_point(hero.here()):
 		bridge_scene=preload("res://bridge_scene.gd").new()
 		add_child(bridge_scene)
 		return
@@ -671,7 +718,7 @@ func converse(speaker,caption,lines):
 	dialogue.begin(self,speaker,caption,lines)
 	ui.queue_redraw()
 
-func collect(source,items):
+func collect(source,items,commit=true):
 	if source in profile.claimed: return true
 	var slots = profile.slots.duplicate(true)
 	var names = []
@@ -682,12 +729,13 @@ func collect(source,items):
 		else:
 			var index = slots.find(null)
 			if index<0:
-				notice("行囊已满")
+				notice("行囊已满，按 B 整理行囊")
 				return false
 			slots[index] = {"id":id,"count":1}
 		names.append(data.library[id][0])
 	profile.slots = slots
 	profile.claimed.append(source)
+	if not commit:return true
 	notice("获得　"+"、".join(names)+"　·　B 查看")
 	save_game()
 	sound("paper")
@@ -824,6 +872,7 @@ func nearby():
 			return ACTIONS[stage]
 	if inside and not "chest" in profile.claimed and point.distance_to(Vector2(-4.06,-3.49))<1.88: return "打开木箱"
 	if rest_place(): return "休息 · "+rest_place()
+	if point.distance_to(porch.SEAT)<1.12 and point.y>=.14 and hero.clear_line(point,porch.SEAT):return "对话 · 娘"
 	var best = 1.47 if outside else 1.36
 	var choice = ""
 	for actor in actors:
@@ -836,7 +885,7 @@ func nearby():
 	return choice
 
 func interact():
-	if bridge_scene: return
+	if bridge_scene or farewell or arriving or ui.mode: return
 	if dialogue.speaker:
 		dialogue.advance()
 		ui.queue_redraw()
@@ -903,9 +952,26 @@ func interact():
 			sound("bowl")
 			say("阿禾","粥底还藏着一小撮咸菜。娘记得我爱吃这个。")
 		"取篓":
-			if not collect("porch",["pack"]): return
+			var before=profile.duplicate(true)
+			if not collect("porch",["pack"],false): return
 			profile.gear["背饰"] = "pack"
-			say("阿禾","娘把旧衣裳缝在了背带上，这回不磨肩了。")
+			profile.stage=2
+			pack.hide()
+			if not save_game():
+				profile=before
+				hero.dress(profile.gear)
+				pack.show()
+				return
+			begin_farewell()
+			return
+		"对话 · 娘":
+			if not profile.mother_entrusted:
+				converse(porch.mother,"娘",["粥还温着，先吃两口。" if not profile.stage else "药篓在门边，背上试试。"])
+			else:
+				var reminders=[]
+				if not profile.medicine_delivered:reminders.append("药要亲手交给清河镇回春堂的方先生。")
+				if not profile.thread_delivered:reminders.append("回来的时候，给娘捎一包结实的针线。")
+				converse(porch.mother,"娘",reminders if reminders else ["回来了？坐下歇会儿。"])
 		"打开木箱":
 			if collect("chest",["jade","wood"]): say("阿禾","这身长袍还合身。木剑也在，正好带上。")
 		"打水":
@@ -919,9 +985,11 @@ func interact():
 				if actor.get("outside"):
 					if actor.name=="卫执事": checked_in=true
 					if actor.name=="陌生少年":
-						met = true
-						learn("vista")
+						if profile.stage>=3:
+							met=true
+							words="你看见的时候，雾是往哪边走的？"
 				else:
+					if actor.kind=="elder" and profile.stage<3:words="过桥慢些。早上雾重，木板上有露水。"
 					learn(actor.kind)
 					if not actor.kind in profile.claimed:
 						match actor.kind:
@@ -943,6 +1011,7 @@ func _notification(what):
 	if checks: return
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and ui: save_game()
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and ui:
+		if farewell:farewell.cancel_skip()
 		if bridge_scene:
 			bridge_scene.skipping=false
 			bridge_scene.held=0.
@@ -954,6 +1023,9 @@ func _notification(what):
 
 func _input(event):
 	if not ui or arriving: return
+	if farewell:
+		farewell.input_event(event)
+		return
 	if bridge_scene:
 		bridge_scene.input_event(event)
 		return

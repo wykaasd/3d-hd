@@ -56,6 +56,10 @@ func check_town_guide():
 
 func run(scene):
 	game = scene
+	if OS.get_cmdline_user_args().has("--farewell"):
+		var completed=load("res://farewell/check.gd").new().run(self)
+		game.get_tree().quit(1 if failures or not completed else 0)
+		return
 	verify(game.hero.sprite is AnimatedSprite3D and game.hero.sprite.sprite_frames.has_animation("run_front"),"original pixel hero")
 	verify(game.ui.model.scene_file_path=="res://models/avatar.scn","original inventory and atlas model")
 	verify(game.land.get_node("Village/Batch0").multimesh.get_instance_transform(0).basis.determinant()!=0,"mesh transforms")
@@ -100,6 +104,11 @@ func run(scene):
 	travel(-2.94,0.44)
 	game.interact()
 	verify(game.profile.stage==2 and game.profile.gear["背饰"]=="pack","basket")
+	verify(game.get("farewell")!=null,"basket starts farewell automatically")
+	for frame in 190:
+		if not game.get("farewell"): break
+		game._process(.1)
+	verify(game.profile.get("mother_entrusted",false) and not game.get("farewell"),"mother gives instructions")
 	travel(3.5,3)
 	game._process(.016)
 	verify(game.bridge_scene!=null and game.profile.stage==2,"bridge automatic trigger")

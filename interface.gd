@@ -114,6 +114,13 @@ func _process(delta):
 		view.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 func _draw():
+	if game.farewell:
+		prompt=Rect2()
+		if game.farewell.hud_opacity()<1. and game.farewell.bars>0.:
+			game.farewell.draw(self)
+		elif not clean:
+			draw_hud()
+		return
 	if game.bridge_scene:
 		game.bridge_scene.draw(self)
 		return
@@ -133,8 +140,9 @@ func _draw():
 			box(Rect2(410,176,460,392))
 			text_at("青 溪 初 晓",410,239,32,GOLD,460)
 			text_at("行走时预览　F6 时刻　F7 四季　F8 天气　F9 复原",300,579,18,GOLD,680)
+			var leave="结束预览（不存档）" if game.farewell_preview or game.bridge_preview else "保存并返回主菜单"
 			for index in 5:
-				button(Rect2(480,265+index*59,320,45),["继续行走","重温清晨","恢复声音" if game.muted else "静音","退出游戏","保存并返回主菜单"][index])
+				button(Rect2(480,265+index*59,320,45),["继续行走","重温清晨","恢复声音" if game.muted else "静音","退出游戏",leave][index])
 		button(Rect2(1180,44,66,35),"关闭")
 	elif game.dialogue.speaker:
 		prompt=Rect2()
@@ -175,12 +183,29 @@ func mini_point(point):
 	var factor = Vector2((90+(point.x-15.6)*25.5)/1800,(540+(point.y-3)*44)/1080) if game.outside else Vector2((216+point.x*19.45)/552,(156+point.y*19.45)/330)
 	return thumb.position+thumb.size*factor
 
+func tracking():
+	var story=game.profile
+	if game.pending_farewell() and game.farewell and game.farewell.age<1.:return [game.TITLES[1],null]
+	if story.mother_entrusted and not story.medicine_delivered:
+		var mark=null
+		if not game.shop.visible and not game.on_ridge:
+			if game.in_town:mark=game.pharmacy.DOOR
+			elif game.outside:mark=Vector2(78.5,3)
+		return [game.TITLES.back(),mark]
+	if game.shop.visible:
+		return [game.shop.HINTS[game.shop.room] if game.hospitality.visible else "回到门口按 E 出门",null]
+	if game.town_overview_start or story.medicine_delivered:
+		return ["自由游览落霞岭" if game.on_ridge else "自由走访清河镇" if game.in_town else "自由走访",null]
+	if story.stage<game.TARGETS.size():
+		return [game.TITLES[story.stage],null if game.outside or game.on_ridge else game.TARGETS[story.stage]]
+	return [game.TITLES.back(),null]
+
 func draw_hud():
 	var position_world = game.hero.here()
 	var outside = game.outside
 	var stage = game.profile.stage
 	box(Rect2(34,35,29,56),Color("922d18"))
-	text_at("序",39,57,19)
+	text_at("一",39,57,19)
 	text_at("章",39,81,19)
 	var title = ("望 山 亭" if position_world.x>68 else "青 溪 外 道") if outside else "青 溪 村"
 	var area = "秋收路" if outside else "溪畔人家"
@@ -215,25 +240,14 @@ func draw_hud():
 		if thumb.has_point(spot):
 			draw_circle(spot,3.4,INK)
 			draw_circle(spot,2.3,CREAM)
-	var objective = game.TITLES[mini(stage,game.TITLES.size()-1)]
-	var mark = null
-	if game.on_ridge:
-		objective = "自由游览落霞岭"
-	elif outside:
-		objective = game.TITLES.back()
-		mark = Vector2(78.5,3)
-		if game.in_town:
-			objective = "自由走访清河镇" if game.checked_in else "问仙塔前 · 寻卫执事"
-			mark = null if game.checked_in else Vector2(181,-2.3)
-	elif stage<game.TARGETS.size(): mark = game.TARGETS[stage]
-	if game.shop.visible:
-		mark=null
-		objective=game.shop.HINTS[game.shop.room] if game.hospitality.visible else "回到门口按 E 出门"
+	var active=tracking()
+	var objective=active[0]
+	var mark=active[1]
 	if mark!=null:
 		var center = mini_point(mark)
 		draw_circle(center,6,INK)
 		draw_colored_polygon(PackedVector2Array([center+Vector2.UP*6,center+Vector2.RIGHT*6,center+Vector2.DOWN*6,center+Vector2.LEFT*6]),Color("ffc23e"))
-		if not outside and not game.on_ridge and not game.nearby():
+		if stage<game.TARGETS.size() and not outside and not game.on_ridge and not game.nearby():
 			var goal = [Vector3(-2.08,1.73,-2.58) if game.inside else Vector3(-4,1.47,0.64),Vector3(-2.32,1.47,0.39)][stage]
 			var hint = game.camera.unproject_position(goal)+Vector2(0,sin(age*3)*4)
 			if Rect2(40,115,983,495).has_point(hint) and not game.camera.is_position_behind(goal):
@@ -393,6 +407,17 @@ func bag_click(point):
 	if Rect2(511,610,108,36).has_point(point):
 		var slots = game.profile.slots
 		var order = game.data.library.keys()
+		# Legacy inventories may have several partial stacks of one material.
+		var stacks={}
+		for i in slots.size():
+			var item=slots[i]
+			if not item or game.profile.gear.has(game.data.library[item.id][1]):continue
+			if not stacks.has(item.id):
+				slots[i]=item.duplicate()
+				stacks[item.id]=slots[i]
+			else:
+				stacks[item.id].count+=item.count
+				slots[i]=null
 		slots.sort_custom(func(first,second): return first!=null and (second==null or order.find(first.id)<order.find(second.id)))
 		selected = visible_slots().front() if visible_slots() else -1
 		game.save_game()
@@ -624,6 +649,9 @@ func mouse(event):
 		for index in 5:
 			if Rect2(480,265+index*59,320,45).has_point(point):
 				if index==4:
+					if game.farewell_preview or game.bridge_preview:
+						get_tree().quit()
+						return
 					if game.save_game():get_tree().change_scene_to_file("res://dawn/title.tscn")
 					else:show_panel("")
 					return

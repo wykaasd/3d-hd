@@ -21,6 +21,12 @@ static func shop(i):
 static func doors(g):
 	return [g.hospitality.INN_DOOR,g.hospitality.SHOPS.Feast.door,g.pharmacy.DOOR,g.hospitality.SHOPS.Silk.door,g.hospitality.SHOPS.Forge.door,g.hospitality.TEA_DOOR]
 
+static func marker(ui,r) -> Vector2:
+	var pos:Vector2=ui.screen(Vector2(r.center[0],r.center[1]))
+	# Leave the south pier unobstructed for the lantern-walk marker.
+	if r.flag=="dock":pos.x-=29.
+	return pos
+
 static func draw(ui,focus):
 	var g=ui.game
 	var regions=ui.sheet().regions
@@ -38,7 +44,7 @@ static func draw(ui,focus):
 		GUIDE.seal(ui,Vector2(rect.position.x+17,xy.y),i,known,focus==r)
 		ui.text_at(r.name,rect.position.x+42,xy.y+6,18)
 		if known:ui.text_at("已访",rect.end.x-48,xy.y+5,15,ui.GOLD)
-		var pos=ui.screen(Vector2(r.center[0],r.center[1]))
+		var pos=marker(ui,r)
 		if ui.board.grow(-13).has_point(pos) and pos.distance_to(foot)>19:
 			GUIDE.seal(ui,pos,i,known,focus==r)
 			if focus==r:ui.draw_arc(pos,16,0,TAU,28,ui.GOLD,2,true)

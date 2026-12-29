@@ -162,6 +162,22 @@ func picking() -> void:
 		clicks+=1
 	print("PICK ",clicks," recovered positions, max error (m)=",snappedf(pixel_shift,.0001))
 
+func atlas() -> void:
+	var origins:=[Vector2(-3.48,2.66),Vector2(25.8,3.),Vector2(46.45,3.),Vector2(182,58),Vector2(195,-160)]
+	for i in 5:
+		arrive(origins[i])
+		for label in [false,true]:
+			press_key(KEY_M)
+			var ui=game.ui
+			check(ui.mode=="atlas" and ui.level==4 and ui.local_index()==Guide.district(i),"atlas district "+str(i))
+			var p:=Guide.project(ui,book.SITES[i].point,false)
+			var rect:=Guide.tag(ui,i,p)
+			check(ui.board.encloses(rect) and ui.board.grow(-11.).has_point(p),"visible pin "+str(i))
+			click(rect.get_center() if label else p)
+			check(ui.mode=="trails" and book.selected==i,"open correct page "+str(i))
+			press_key(KEY_ESCAPE)
+	check(book.count(game)==0,"viewing the atlas never stamps the album")
+
 func album() -> void:
 	var original=game.profile.stage
 	arrive(Vector2(25.8,3.))
@@ -248,6 +264,7 @@ func run() -> void:
 		check(game.scenery.rotor.global_position.distance_to(Vector3(34.55,3.47,-8.53))<.01,"imported pivot")
 	inputs()
 	picking()
+	atlas()
 	album()
 	print("TRAILS checks=",count," failures=",errors)
 	game.queue_free()

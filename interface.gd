@@ -389,7 +389,7 @@ func show_panel(next):
 		offer_index=0
 		turn=-.31
 		receipt=""
-	if mode=="atlas": page_to(4 if game.on_ridge or game.in_town else 3)
+	if mode=="atlas": page_to(4)
 
 
 func visible_slots():
@@ -559,9 +559,12 @@ func change(amount,center):
 		constrain()
 
 func hit(point):
+	if Guide.site_at(self,point)>=0:return null
 	if level==4 and game.in_town:
 		for i in sheet().regions.size():
 			if TownAtlas.row(i).has_point(point):return sheet().regions[i]
+			var place=sheet().regions[i]
+			if place.flag=="dock" and board.has_point(point) and point.distance_to(TownAtlas.marker(self,place))<=13.:return place
 	if level==4 and game.on_ridge:
 		for i in sheet().regions.size():
 			if RidgeAtlas.row(i).has_point(point): return sheet().regions[i]
@@ -605,6 +608,7 @@ func draw_map():
 	if town_page:TownAtlas.draw(self,focus)
 	elif ridge_page: RidgeAtlas.draw_guide(self,focus)
 	else: draw_regions(focus)
+	if level==4:Guide.markers(self,false)
 	var feet = screen(pin())
 	if board.has_point(feet):
 		draw_arc(feet,15+sin(age*3)*3,0,TAU,36,Color("fff187"),3,true)

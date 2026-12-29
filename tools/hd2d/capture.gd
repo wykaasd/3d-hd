@@ -30,6 +30,7 @@ func _run() -> void:
 	while game.preparing:
 		await process_frame
 	game.music.stop()
+	game.muted=true
 	game.set_process(false)
 	game.set_process_input(false)
 	game.ui.clean=true
@@ -60,6 +61,8 @@ func _run() -> void:
 		game.world_time.preview=182*1440+(shot[5] if shot.size()>5 else 460)
 		game.world_time.manual=shot[6] if shot.size()>6 else 0
 		game.world_time.refresh()
+		# Resolve the current district before opening its atlas and placing pins.
+		game.update_view(0.,true)
 		game.update_people(0)
 		if shot.size()>7 and shot[7]:
 			game.trails.toggle(game)

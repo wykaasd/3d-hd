@@ -154,7 +154,7 @@ static func town_point(world:Vector2) -> Vector2:
 	# Preserve the existing northern and city charts. The southernmost 10
 	# metres of water fit the new 16-metre pier reach, including its marker.
 	var p:=world
-	if p.y>66. and p.x>164 and p.x<200:p.y=66.+(p.y-66.)*.528
+	if p.y>66. and p.x>164 and p.x<200:p.y=66.+(p.y-66.)*.4
 	return (p-Vector2(75,-74))*6.
 
 static func project(ui,world:Vector2,small:bool) -> Vector2:
@@ -180,12 +180,40 @@ static func stroke(ui,path:Array,small:bool,bounds:Rect2) -> void:
 # Gameplay centres shared with the measured return walks for each district.
 static var fields:Array=JSON.parse_string(FileAccess.get_file_as_string("res://trails/routes.json"))
 static var docks:Array=JSON.parse_string(FileAccess.get_file_as_string("res://trails/wharf/routes.json"))
+
+static func field_chart(ui,small:bool,bounds:Rect2) -> void:
+	var shore:=PackedVector2Array()
+	for v in preload("res://trails/paths.gd").fields.solids.back().outline:
+		shore.append(project(ui,Vector2(v[0],v[1]),small))
+	var crop:=PackedVector2Array([bounds.position,Vector2(bounds.end.x,bounds.position.y),
+		bounds.end,Vector2(bounds.position.x,bounds.end.y)])
+	for part in Geometry2D.intersect_polygons(shore,crop):
+		if Geometry2D.triangulate_polygon(part).is_empty():continue
+		ui.draw_colored_polygon(part,Color("427c73f5"))
+		ui.draw_polyline(part,Color("d3cf8c"),1.6,true)
+	if small:return
+	for place in [Vector2(52.8,7.65),Vector2(54.1,12.),Vector2(56.2,8.1),Vector2(59.,9.4),Vector2(61.,7.8),Vector2(63.,9.5)]:
+		var at:=project(ui,place,false)
+		if not bounds.grow(-19.).has_point(at):continue
+		ui.draw_line(at+Vector2(-13,6),at+Vector2(18,6),Color("afdbbd"),1.)
+		ui.draw_circle(at,5.,Color("91ae61"))
+		ui.draw_circle(at+Vector2(7,-4),3.4,Color("ffc5ac"))
+	var hub:=project(ui,Vector2(34.55,-8.53),false)
+	if not bounds.grow(-20.).has_point(hub):return
+	ui.draw_circle(hub,19.,Color("633e26"))
+	for i in 8:
+		var d:=Vector2.from_angle(i*PI/4.)
+		var edge:=d.orthogonal()
+		ui.draw_colored_polygon(PackedVector2Array([hub+d*4.,hub+d*17.+edge*5.,hub+d*17.-edge*3.]),PAPER)
+	ui.draw_circle(hub,4.,RED)
+
 static func routes(ui,small:bool) -> void:
-	var bounds:Rect2=(ui.thumb if small else ui.board).grow(-2.)
+	var bounds:Rect2=(ui.thumb if small else ui.board).grow(-.5 if small else -2.)
 	var zone:int=ui.local_index()
 	match zone:
 		4:stroke(ui,[[-.18,2.6],[-.18,.7],[1.6,.7]],small,bounds)
 		5:
+			field_chart(ui,small,bounds)
 			stroke(ui,fields[2],small,bounds)
 			stroke(ui,fields[3],small,bounds)
 		6:
@@ -194,6 +222,20 @@ static func routes(ui,small:bool) -> void:
 		7:
 			for route in ui.game.ridge.data.routes:
 				if route.kind=="dirt" and route.points[0][0]==211:stroke(ui,route.points,small,bounds)
+	if small:markers(ui,true)
+
+static func tag(ui,i:int,p:Vector2) -> Rect2:
+	var extent:=Vector2(40,15)
+	var dir:Vector2=[Vector2(76,-16),Vector2(76,-20),Vector2(75,-20),Vector2(87,-33),Vector2(83,-36)][i]
+	var edge:Rect2=ui.board.grow(-5.)
+	var c:=p+dir
+	if c.x+extent.x>edge.end.x:c.x=p.x-dir.x
+	if c.y-extent.y<edge.position.y:c.y=p.y+30.
+	return Rect2(c.clamp(edge.position+extent,edge.end-extent)-extent,extent*2.)
+
+static func markers(ui,small:bool) -> void:
+	var bounds:Rect2=(ui.thumb if small else ui.board).grow(-.5 if small else -2.)
+	var zone:int=ui.local_index()
 	var book=ui.game.trails
 	for i in 5:
 		if district(i)!=zone:continue
@@ -205,21 +247,33 @@ static func routes(ui,small:bool) -> void:
 		ui.draw_circle(pos,r+1.21,Color("281e15"))
 		var known:bool=("scenery_"+site.key) in ui.game.profile.seen
 		ui.draw_colored_polygon(mark,Color("70edbe") if known else Color("ffd379"))
-		if not small and bounds.encloses(Rect2(pos-Vector2(42,34),Vector2(84,28))):
-			ui.text_at(site.title,pos.x-42,pos.y-15,17,PAPER,84)
+		if not small:
+			var rect:=tag(ui,i,pos)
+			var anchor:=Vector2(rect.position.x if rect.get_center().x>pos.x else rect.end.x,rect.get_center().y)
+			var start:=pos+pos.direction_to(anchor)*10.
+			ui.draw_line(start,anchor,SEPIA,3.,true)
+			ui.draw_line(start,anchor,GOLD,1.35,true)
+			var hovered:=rect.has_point(ui.get_local_mouse_position())
+			ui.box(rect,RED if hovered else GREEN,Color("83e8bb") if known else GOLD)
+			ui.text_at(site.title,rect.position.x,rect.get_center().y+6.,17,PAPER,rect.size.x)
+
+static func site_at(ui,p:Vector2) -> int:
+	if ui.level!=4 or not ui.board.has_point(p):return -1
+	for i in 5:
+		if district(i)!=ui.local_index():continue
+		var at:=project(ui,ui.game.trails.SITES[i].point,false)
+		if ui.board.grow(-11.).has_point(at) and (p.distance_to(at)<=13. or tag(ui,i,at).has_point(p)):return i
+	return -1
 
 static func map_click(ui,p:Vector2) -> bool:
 	if ATLAS.has_point(p):
 		ui.show_panel("trails")
 		return true
-	if ui.level!=4 or not ui.board.has_point(p):return false
-	var book=ui.game.trails
-	for i in 5:
-		if district(i)==ui.local_index() and p.distance_to(project(ui,book.SITES[i].point,false))<=13.:
-			ui.show_panel("trails")
-			select(ui,i)
-			return true
-	return false
+	var i:=site_at(ui,p)
+	if i<0:return false
+	ui.show_panel("trails")
+	select(ui,i)
+	return true
 
 static func beacon(ui) -> void:
 	var game=ui.game

@@ -51,6 +51,10 @@ static func approved(meta: Variant, code: String) -> bool:
 	var qc=meta.get("qc",{})
 	if not (qc is Dictionary) or qc.get("pass")!=true or qc.get("footY")!=SOLE:return false
 	if qc.get("totalEmptyFrames",1)!=0 or qc.get("totalClipFrames",1)!=0 or qc.get("pinkPixels",0)!=0:return false
+	if code=="XX017" and meta.has("variant"):
+		return meta.get("autoMirroredDirs")==[] and meta.get("canonicalDirsUsed")==ROWS \
+			and qc.get("verifiedDistinctFramesByDirection")==[8.,8.,8.,8.,8.,8.,8.,8.] \
+			and qc.get("mirroredCellsVerified")==0
 	if qc.get("floatingFootRows")!=[] or not (qc.get("perRow") is Array) or qc.perRow.size()!=8:return false
 	for i in 8:
 		var row=qc.perRow[i]
@@ -63,7 +67,10 @@ static func fetch(code: String) -> Texture2D:
 	if missing.has(code):return null
 	var tex:Texture2D
 	folder()
-	if artists.has(code) and (not embedded.has(code) or artists[code].sha256!=embedded[code].sha256):
+	# The source manifest lists the mirrored original of XX017. A matching
+	# base must not replace its approved hand-drawn sleeve revision.
+	var local:Dictionary=embedded.get(code,{})
+	if artists.has(code) and artists[code].sha256 not in [local.get("sha256"),local.get("baseSha256")]:
 		var row:Dictionary=artists[code]
 		var info:=external.path_join(row.metadata)
 		var image_file:=external.path_join(row.image)

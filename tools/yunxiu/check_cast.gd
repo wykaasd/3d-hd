@@ -59,13 +59,26 @@ func check_asset(id:String,row:Dictionary)->void:
 	verify(pixels!=null and not pixels.is_empty() and not pixels.has_mipmaps(),"texture "+id)
 	if pixels==null or pixels.is_empty():return
 	for j in 8:
+		var distinct:={}
 		for i in 8:
 			var frame:=pixels.get_region(Rect2i(i*64,j*64,64,64))
 			var box:=frame.get_used_rect()
 			var tag:String=id+" "+Ink.ROWS[j]+" "+str(i)
 			verify(box.size.y>=42 and box.position.y>0 and box.end.y==Ink.SOLE+1,"sole "+tag+" "+str(box))
 			verify(box.position.x>0 and box.end.x<64,"clearance "+tag)
+			if row.has("baseSha256"):
+				distinct[hash(frame.get_data())]=true
+				if j>=5:
+					var opposite:=pixels.get_region(Rect2i(i*64,(8-j)*64,64,64))
+					var changed:=0
+					for y in 64:
+						for x in 64:
+							var a:=frame.get_pixel(x,y)
+							var b:=opposite.get_pixel(63-x,y)
+							if a!=b and maxf(a.a,b.a)>.1:changed+=1
+					verify(changed>20,"fixed sleeve "+tag)
 			frames+=1
+		if row.has("baseSha256"):verify(distinct.size()==8,"eight unique poses "+id+" "+Ink.ROWS[j])
 
 func audit()->void:
 	var camera:=Camera3D.new()

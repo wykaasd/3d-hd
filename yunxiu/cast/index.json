@@ -259,7 +259,9 @@
     "name": "独臂断剑剑圣·莫问天",
     "image": "XX017_walk_iso8.png",
     "metadata": "XX017_walk_iso8.meta.json",
-    "sha256": "f4f09068d031627b5e7ab7a7e1dde0f27918cf528d8d2a1e0fa31217df37ba7d"
+    "sha256": "3da6323710d5819e2e96fb92baf5b16ba63d8d80d6b86a4dd62d31fdcb61c292",
+    "baseSha256": "f4f09068d031627b5e7ab7a7e1dde0f27918cf528d8d2a1e0fa31217df37ba7d",
+    "variant": "左袖收起，右臂固定。西北、西、西南单独绘制。"
   },
   "XX018": {
     "name": "药王谷白发医仙·素心姑",

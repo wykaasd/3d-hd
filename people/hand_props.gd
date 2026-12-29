@@ -43,9 +43,6 @@ func mount(parent: Node3D, label: String) -> MeshInstance3D:
 	parent.add_child(prop)
 	return prop
 
-# The Tangmen hand bone starts at the wrist. Move along the bone to the
-# closed palm and return its position in the actor's unscaled coordinates.
+# Pixel figures own the animated attachment anchors in local metres.
 static func grip(actor, side: String) -> Vector3:
-	var rig: Skeleton3D = actor.rig
-	var pose := rig.get_bone_global_pose(rig.find_bone("hand"+side))
-	return actor.to_local(rig.to_global(pose*Vector3(0,.061,0)))
+	return actor.grip(side)

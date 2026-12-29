@@ -85,35 +85,20 @@ func place_fold():
 	var given=game.farewell.age>=TUCK if game.farewell else game.profile.mother_entrusted
 	game.hero.sprite.set_fold(given and game.profile.gear["背饰"]=="pack")
 
-# Body and hand poses are evaluated at the story clock, including on fast
-# advance. The lower legs counter-rotate so both soles stay on the porch.
+# Keep the soles on the porch. Hand anchors follow the same story clock as the cloth.
 func pose(foot: Vector2, rise: float, reach: float, tuck: float, given: bool, t: float, approach:=0.):
 	var seated=1.-rise
-	var knee=1.43*seated
-	var lower=.302*(1.-cos(knee))+.007*sin(knee)
 	var breath=sin(t*2.62)
 	var stitch=.5+.5*sin(t*4.4)
-	var stretch=sin(t*5.25)*reach
 	var turning=clampf((t-10.65)/1.4,0.,1.)
-	var stride=sin(TAU*approach)*rise
-	var swing=sin(PI*approach)*rise
-	mother.position=Vector3(foot.x,FOOT-lower,foot.y)
-	mother.rotation.y=lerpf(.77,1.56-.38*turning,rise)
+	mother.position=Vector3(foot.x,FOOT,foot.y)
+	var angle=lerpf(.77,1.56-.38*turning,rise)
+	var mode=mother.WALK if approach>0. and approach<1. else mother.TALK if reach>.2 else mother.IDLE
+	mother.animate(0.,Vector2(sin(angle),cos(angle)),mode)
+	mother._age=t
+	mother._phase=fposmod(approach,1.)
+	mother.pose(.04+.13*reach+.02*breath,reach+.32*seated,seated,tuck)
 	shadow.position=Vector3(foot.x,FOOT+.008,foot.y)
-	mother.bend("chest",.047+.11*seated+.14*reach+.014*breath+.22*sin(PI*rise))
-	mother.bend("head",.18*seated+.045*breath-.13*rise+.12*tuck,-.31*rise+.13*tuck,-.034*stretch)
-	for sign_x in [-1.,1.]:
-		var side=".L" if sign_x>0 else ".R"
-		var step_up=.48*swing*maxf(0.,sign_x*cos(TAU*approach))
-		mother.bend("thigh"+side,-knee-.28*sign_x*stride-.52*step_up)
-		mother.bend("shin"+side,knee+step_up)
-		mother.bend("foot"+side,.24*sign_x*stride-.42*step_up)
-		var draw=stitch*seated if sign_x>0 else 0.
-		var lift=reach*(1.-tuck*.41) if sign_x>0 else reach
-		var top=lerpf(-.12-.19*seated,-1.52-.08*tuck+.061*stretch,lift)
-		var elbow=lerpf(-.72-.24*seated-.54*draw,-.44+.08*tuck,lift)
-		mother.bend("upper_arm"+side,top,0.,-sign_x*(.27+.18*seated-.08*draw+.055*lift))
-		mother.bend("forearm"+side,elbow,-sign_x*(.28+.12*draw+.09*tuck),-.056*sign_x)
 	blue.visible=not given
 	linen.visible=given and seated>.48
 	needle.visible=seated>.48

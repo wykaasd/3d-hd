@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://qinghe_relief.gdshaderinc"
+#include "res://luoxia/gate_path.gdshaderinc"
 uniform int material_quality = 1;
 varying vec3 p;
 varying float steep;
@@ -93,4 +94,5 @@ void fragment(){
 	NORMAL=surface_relief(VERTEX,NORMAL,relief*detail*(1.-.8*frost),material_quality);
 	SPECULAR=.14+.13*wet;
 	ROUGHNESS=.92-.31*wet;
+	gate_path(v,pixel,wet,climate.z,ALBEDO,ROUGHNESS,SPECULAR);
 }

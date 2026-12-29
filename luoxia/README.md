@@ -8,7 +8,7 @@
 
 山路树冠在生成时依据路面和高差分层。靠近镜头的树叶只在人物轮廓附近让开。建筑和路牌先检查外框，再用实际模型检测头、胸和下身三条视线。连续遮挡 0.18 秒才扩大范围，空隙短于 0.46 秒时保持原状态。唐门山门内外采用不同的过门位置，跨过门槛后门楼和前墙一起让开。V 全山视角恢复建筑。
 
-重建唐门建筑时，从工程根目录用 Blender 的 Python 运行 `blender/tang_school.py`。入口调用同目录的 `tang_gate.py`、`tang_flanks.py`、`tang_hall.py` 和 `tang_court.py`，输出 `blender/tang_school.blend` 和 `models/tang_school.glb`。再运行同目录的 `estate.py` 重建两翼、主殿、弟子、桥梁与长阶，输出 `estate.blend` 和 `models/estate.glb`。千机殿及山门题字和入院镜头由 `tangmen/school.gd` 控制。
+重建唐门建筑时，从工程根目录用 Blender 的 Python 运行 `blender/tang_school.py`。入口调用同目录的 `tang_gate.py`、`tang_flanks.py`、`tang_hall.py` 和 `tang_court.py`，输出 `blender/tang_school.blend` 和 `models/tang_school.glb`。再运行同目录的 `estate.py` 重建两翼、主殿、桥梁与长阶，输出 `estate.blend` 和 `models/estate.glb`。千机殿及山门题字和入院镜头由 `tangmen/school.gd` 控制。
 
 用 Godot 4.8 打开 `luoxia/preview.tscn` 按 F6，或在 Windows 上双击 `ridge_view.cmd`，直接查看地图和四人。← / → 切换景点，0 看全山，1 回唐门，2–5 依次查看唐明伟、谭祥贵、顾嘉诚、谭博之。按住左键旋转视角，滚轮缩放，H 隐藏名牌和操作提示。独立查看使用秋日光照，不读写存档。
 
@@ -48,7 +48,7 @@ Godot 4.8 打开项目。F5 从青溪村开始。单独打开 `luoxia.tscn` 按 
 
 ## Blender 资产
 
-山门与练武场的基础模型见 `blender/tang_school.blend`，人物及骨架见 `blender/tangmen.blend`。对应运行时资源为 `models/tang_school.glb` 和 `models/tangmen/` 下的四个 GLB。前庭以 `luoxia.json` 中的 `school` 为原点，山城其它建筑采用全局坐标。地台、楼梯与桥面由 `tangmen/terraces.gd` 定义，弟子和工匠由 `tangmen/disciples.gd` 摆放。改动行走范围后运行 `godot --headless --path . --script tools/navigation.gd -- --bake`。
+山门与练武场的基础模型见 `blender/tang_school.blend`，对应运行时资源为 `models/tang_school.glb`。人物图集见[像素人物说明](../people/README.md)。前庭以 `luoxia.json` 中的 `school` 为原点，山城其它建筑采用全局坐标。地台、楼梯与桥面由 `tangmen/terraces.gd` 定义，弟子和工匠由 `tangmen/disciples.gd` 摆放。改动行走范围后运行 `godot --headless --path . --script tools/navigation.gd -- --bake`。
 
 用 Blender 打开 `blender/luoxia.blend` 可查看七个可编辑模块。运行时加载 `models/luoxia.glb` 中每个对象的局部网格。建筑正面朝 Godot +Z，地面中心为原点。保持对象名、单位缩放和顶点色属性 `Paint`。地形、石阶、桥和林木由 Godot 按路线生成，Blender 文件内只摆放模型库。
 

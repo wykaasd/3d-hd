@@ -2,6 +2,7 @@ extends Node3D
 
 const WALK_SPEED := 3.2
 const RUN_SPEED := 5.35
+const Paths := preload("res://trails/paths.gd")
 const QINGHE := preload("res://qinghe.gd")
 var blocks = []
 var in_shop=false
@@ -62,11 +63,12 @@ func floor_at(point):
 	var depth = point.y
 	if depth < -70 and ridge: return ridge.elevation(point)
 	if left>QINGHE.WEST: return QINGHE.elevation(point)
+	if left>15.6 and (depth<0.47 or depth>5.32):return Paths.farm(point)
 	if left < -9.3 or depth < -6.6 or depth > 7.35: return -1
 	if left>11.3 and left<=15.6 and (depth < -2 or depth > 6.9): return -1
-	if left>15.6 and (depth<0.47 or depth>5.32): return -1
 	if left>15.6 and left<19.2 and (depth<1.89 or depth>4.36): return -1
 	if left>0.25 and left<6.75:
+		if depth<1.5:return Paths.landing(point)
 		return 0.57*(1-pow((left-3.5)/3.25,2)) if abs(depth-3)<0.79 else -1
 	for wall in blocks:
 		if left>=wall[0] and left<=wall[1] and depth>=wall[2] and depth<=wall[3]: return -1
@@ -156,9 +158,9 @@ func navigate(target):
 # Keep outdoor grids ready before the first click, including paths over the
 # town / ridge boundary. Regenerate with tools/navigation.gd after map edits.
 const NAV_PATH = "res://navigation.json"
-const NAV_VERSION = 1
-const VILLAGE_REGION = Rect2i(-47,-33,470,71)
-const TOWN_REGION = Rect2i(157,-410,376,560)
+const NAV_VERSION = 2
+const VILLAGE_REGION = Rect2i(-47,-45,470,117)
+const TOWN_REGION = Rect2i(157,-410,376,576)
 var navigation_cached := false
 
 func _configure_grid(grid:AStarGrid2D, region:Rect2i, spacing:float) -> void:
@@ -182,7 +184,7 @@ func _navigation_signature() -> int:
 	# new props and changes to mountain trails invalidate the baked runs.
 	var land = ridge.terrain
 	return hash([NAV_VERSION,VILLAGE_REGION,TOWN_REGION,blocks,QINGHE.layout,
-		QINGHE.blocked,land.distance,land.deck,land.holes])
+		Paths.fields.floors,Paths.port.floors,Paths.mill,QINGHE.blocked,land.distance,land.deck,land.holes])
 
 func _restore_grid(grid:AStarGrid2D, runs:PackedInt32Array) -> void:
 	var area := grid.region

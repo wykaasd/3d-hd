@@ -5,8 +5,7 @@ func _initialize():
 		push_error("Use a graphics driver to save MultiMesh transforms")
 		quit(1)
 		return
-	for asset in ["geometry","avatar"]:
-		build(asset)
+	build("geometry")
 	quit()
 
 func build(asset):

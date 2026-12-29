@@ -40,16 +40,14 @@ func _ready():
 	brush.hinting = TextServer.HINTING_NONE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_studio()
-	var pigments := {}
 	for i in CAST.size():
 		var stage := Node3D.new()
 		add_child(stage)
 		stages.append(stage)
 		_plinth(stage)
-		var scene := load("res://models/tangmen/%s.glb" % CAST[i][2]) as PackedScene
-		var person := scene.instantiate()
+		var person := preload("res://people/figure.gd").new()
 		stage.add_child(person)
-		preload("res://tangmen/finish.gd").apply(person,pigments)
+		person.setup(CAST[i][2], CAST[i][0], [1.86,1.74,1.8,1.7][i])
 	resized.connect(_layout)
 	_layout()
 

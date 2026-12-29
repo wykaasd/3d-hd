@@ -30,6 +30,7 @@ func run():
 	while game.preparing:await process_frame
 	game.set_process(false)
 	game.music.stop()
+	game.muted=true # The accelerated check finishes before one-shot sounds drain.
 	var hero=game.hero
 	var body: Figure=hero.sprite
 	var start=hero.here()
@@ -39,10 +40,10 @@ func run():
 			for pack in ["","pack"]:
 				hero.dress({"衣装":suit,"兵器":weapon,"背饰":pack})
 				body.set_fold(true)
-				check(body.parts.Pack.visible==(pack=="pack") and body.fold.visible==body.parts.Pack.visible,"basket and fold")
-				check(body.parts.Wood.visible==(weapon=="wood") and body.parts.Sword.visible==(weapon=="sword"),"weapon selection")
-				for part in ["linen","jade","ember"]:
-					check(body.parts[part].visible==(part==(suit if suit else "linen")),"change costume")
+				check(body.packed==(pack=="pack") and body.folded==body.packed,"basket and fold")
+				check(body.figure.texture==(Figure.Ink.PACK if pack else Figure.Ink.HERO),"matching hero sheet")
+				check(body.ink.get_shader_parameter("weapon")==["","wood","sword"].find(weapon),"weapon palette")
+				check(body.ink.get_shader_parameter("outfit")==["","jade","ember"].find(suit),"change costume")
 	check(game.profile.gear==gear and hero.here()==start,"equipment changes leave state alone")
 	hero.dress(gear)
 	body.set_fold(false)
@@ -53,8 +54,10 @@ func run():
 			body.animate(.092,heading,mode)
 			var forward=body.basis.z
 			check(Vector2(forward.x,forward.z).dot(heading)>.999,"turn in world space")
-			for j in body.rig.get_bone_count():
-				check(body.rig.get_bone_global_pose(j).is_finite(),"finite joint")
+			var row:=posmod(roundi((body.rotation.y-game.camera.rotation.y)*4./PI),8)
+			check(body.figure.frame_coords.y==row,"screen-relative facing")
+			var first:=12 if mode==Figure.RUN else 4 if mode==Figure.WALK else 0
+			check(body.figure.frame_coords.x>=first and body.figure.frame_coords.x<first+(4 if first==0 else 8),"clip bounds")
 	hero.warp(Vector2(-3.48,2.66))
 	hero.heading=Vector2.DOWN
 	game.update_view(0.,true)
@@ -70,7 +73,7 @@ func run():
 	check(game.farewell!=null,"start farewell")
 	for mark in [2.64,5.6,8.25,8.65,12.8,16.64]:
 		while game.farewell and game.farewell.age<mark:game._process(1./30.)
-		check(body.fold.visible==(mark>8.38),"cloth passes to basket")
+		check(body.folded==(mark>8.38),"cloth passes to basket")
 		await shot("porch-%04d"%roundi(mark*100))
 	while game.farewell:game._process(.1)
 	game.community.book.open(5)
@@ -83,4 +86,7 @@ func run():
 	game.update_people(0.)
 	await shot("street")
 	print("ACTIONS checks=",count," failures=",errors)
+	game.queue_free()
+	await process_frame
+	await create_timer(.15).timeout
 	quit(1 if errors else 0)

@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Run with --headless --script res://people/check_gallery.gd for a model check.
+# Run with --headless --script res://people/check_gallery.gd to check all character sprites.
 # With a display, append -- --shots=<directory> for one PNG per spread.
 var gallery
 var failures := 0
@@ -15,7 +15,7 @@ func _check(ok: bool, message: String):
 		printerr("FAILED ",message)
 
 func _shot(label: String):
-	# One frame also lets queued models from the previous spread be released.
+	# One frame also lets queued sprites from the previous spread be released.
 	await process_frame
 	if output.is_empty(): return
 	await RenderingServer.frame_post_draw
@@ -37,7 +37,7 @@ func _run():
 		return
 	root.add_child(gallery)
 	var seen := {}
-	var models := {}
+	var tiles := {}
 	_check(gallery.PAGES.size()==28 and gallery.PAGES.size()==4*gallery.ROWS,"four full directory columns")
 	for page in gallery.PAGES.size():
 		gallery._open_page(page)
@@ -49,15 +49,12 @@ func _run():
 			seen[person]=true
 			_check(gallery.stages[i].visible,person+" stage")
 			var actor: Node3D = gallery.figures[i]
-			var rigs := actor.find_children("*","Skeleton3D",true,false)
-			_check(rigs.size()==1 and rigs[0].get_bone_count()==17,person+" skeleton")
-			_check(not actor.find_children("*","MeshInstance3D",true,false).is_empty(),person+" geometry")
-			var row: Dictionary = gallery.roster[person]
-			var model: Node3D = actor if row.has("tang") else actor.get("figure")
-			var expected: String = "res://models/tangmen/%s.glb"%row.tang if row.has("tang") else "res://models/people/%s.glb"%row.code
-			_check(model!=null and model.scene_file_path==expected,person+" asset")
-			_check(not models.has(expected),"duplicate "+expected)
-			models[expected]=true
+			_check(actor.find_children("*","Skeleton3D",true,false).is_empty(),person+" no skeleton")
+			var sprite: Sprite3D = actor.get("figure")
+			_check(sprite!=null and sprite.texture!=null and sprite.texture_filter==BaseMaterial3D.TEXTURE_FILTER_NEAREST,person+" pixel sprite")
+			var tile: int = actor.get("number")
+			_check(tile>0 and tile<=200 and not tiles.has(tile),"distinct portrait for "+person)
+			tiles[tile]=true
 		await _shot("%02d-%s" % [page+1,gallery.PAGES[page][0]])
 		for i in gallery.names.size():
 			gallery._activate(str(i))
@@ -66,7 +63,7 @@ func _run():
 		gallery._activate("next")
 		_check(gallery.page==(page+1)%gallery.PAGES.size() and gallery.current==0,"portrait to next page")
 		gallery._activate("all")
-	_check(seen.size()==109 and models.size()==109 and gallery.roster.size()==109,"109 distinct characters")
+	_check(seen.size()==109 and tiles.size()==109 and gallery.roster.size()==109,"109 distinct characters")
 	for person in gallery.roster:
 		_check(seen.has(person),"missing "+person)
 	gallery._activate("index")
@@ -115,5 +112,5 @@ func _run():
 	gallery._activate("all")
 	gallery._activate("next")
 	_check(gallery.page==0 and gallery.current==gallery.GROUP,"last to first spread")
-	print("GALLERY pages=",gallery.PAGES.size()," names=",seen.size()," models=",models.size()," failures=",failures)
+	print("GALLERY pages=",gallery.PAGES.size()," names=",seen.size()," tiles=",tiles.size()," failures=",failures)
 	quit(1 if failures else 0)

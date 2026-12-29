@@ -111,9 +111,6 @@ func build(ridge):
 		var id:=String(obj.name)
 		parts[id]=obj
 		obj.mesh.surface_set_material(0,ridge.paint)
-		if id in ["Guard","Smith","Student"]:
-			obj.visible=false
-			continue
 		if id.ends_with("Paving") or id.ends_with("Rail") or id.ends_with("Bridge"):continue
 		if id in ["EastCourt","Ascension","UpperStair"] or id.begins_with("WingBase"):continue
 		var bounds:AABB=(obj.global_transform*obj.get_aabb()).grow(.15)

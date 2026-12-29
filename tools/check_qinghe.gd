@@ -51,9 +51,7 @@ func water(p):
 			if absf(p.x-x)<(2.32 if x==182 else 1.82):return false
 		return true
 	if p.y>game.town.profile_at(map.shore,p.x).x-.32:
-		for x in [172,182,192]:
-			if absf(p.x-x)<1.76 and p.y<game.town.profile_at(map.shore,x).x+2.5:return false
-		return true
+		return game.hero.Paths.wharf(p)<0.
 	return false
 
 func reason(p):
@@ -80,7 +78,11 @@ func residents():
 		var label = str(actor.name)
 		var row = {"name":label,"start":xy(actor.point),"segments":[]}
 		report.people.append(row)
-		if actor.point.distance_to(point(actor.route[0]))>.001: issue("出生点/"+label,str(row.start))
+		var initial:=0
+		if actor.get("life_shift",0)==1 and game.people.Calendar.ROUTES[label][5]!="round":
+			initial=actor.life_stop
+		if actor.index!=initial or actor.point.distance_to(point(actor.route[initial]))>.001:
+			issue("出生点/"+label,str(row.start))
 		if hero.floor_at(actor.point)<0:
 			issue("镇民起点/"+label,"%s %s，邻近可行点 %s" % [row.start,reason(actor.point),suggest(actor.point)])
 		for i in actor.route.size():
@@ -177,6 +179,9 @@ func checks():
 			path("栈桥/"+str(x),prev,pier)
 			path("栈桥返程/"+str(x),pier,Vector2(178,6))
 			prev=pier
+		for x in [172,182,192]:
+			path("回灯台/"+str(x),Vector2(x,70),Vector2(182,79.78))
+			path("回灯台返程/"+str(x),Vector2(182,79.78),Vector2(x,70))
 	hero.warp(Vector2(181.9,-1.6))
 	game.update_view(0,true)
 	game.update_people(0)
@@ -283,10 +288,12 @@ func _audit():
 	for src in ["layout.json","townsfolk.json","hero.gd","main.gd","qinghe.gd"]:
 		report.inputs[src]=FileAccess.get_sha256("res://"+src)
 	game=load("res://qinghe.tscn").instantiate()
-	game.process_mode=Node.PROCESS_MODE_DISABLED
 	game.set_process(false)
 	game.set_process_input(false)
 	root.add_child(game)
+	# The title card yields before start_location sets the town spawn.
+	while game.preparing:await process_frame
+	game.process_mode=Node.PROCESS_MODE_DISABLED
 	game.checks=true
 	game.overview=false
 	game.muted=true
@@ -317,4 +324,7 @@ func _audit():
 	out.close()
 	print("QA counts ",stats)
 	print("QA issues=",report.issues.size()," report=",ProjectSettings.globalize_path(file))
+	game.queue_free()
+	await process_frame
+	await process_frame
 	quit(0 if report.issues.is_empty() else 1)

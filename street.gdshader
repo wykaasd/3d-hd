@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "res://qinghe_relief.gdshaderinc"
+#include "res://luoxia/gate_path.gdshaderinc"
 uniform int material_quality = 1;
 uniform sampler2D coverage : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D shelter : filter_linear_mipmap, repeat_disable;
@@ -76,4 +77,5 @@ void fragment(){
 	NORMAL=surface_relief(VERTEX,NORMAL,bump,material_quality);
 	ROUGHNESS=.95-.595*pool;
 	SPECULAR=.075+.303*pool;
+	gate_path(place,max(length(dFdx(place)),length(dFdy(place))),wet,snow,ALBEDO,ROUGHNESS,SPECULAR);
 }

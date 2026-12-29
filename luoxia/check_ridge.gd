@@ -173,7 +173,7 @@ func run(scene):
 	for id in figures:
 		var actor=figures[id]
 		var point=ridge.residents.CAST[id].point
-		verify(actor.rig.get_bone_count()==17 and actor.label.visible,"rig and name "+id)
+		verify(actor.figure.figure is Sprite3D and actor.label.visible,"sprite and name "+id)
 		verify(hero.floor_at(point)<0 and absf(actor.root.position.y-23.317)<.02,"reserved floor "+id)
 	game.zoom=1.12
 	await shot("cast",0.)

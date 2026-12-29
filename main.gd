@@ -6,6 +6,9 @@ const Animal=preload("res://people/animal.gd")
 
 var data = JSON.parse_string(FileAccess.get_file_as_string("res://journey.json"))
 var hero = preload("res://hero.gd").new()
+var trails = preload("res://trails/journey.gd").new()
+var trail_demo = false
+var scenery = preload("res://trails/scenery.gd").new()
 @onready var land = $Landscape
 @onready var town = $Qinghe
 @onready var ridge = $Luoxia
@@ -96,17 +99,24 @@ const VISITS = [["yard",-7.5,3.1,1.96],["mill",0.83,-1.68,2.12],["well",13.62,0.
 const DISCOVERY = {"vista":"落霞岭","granny":"古竹林","boy":"白鹭滩","elder":"松风坳","aunt":"清河镇","farmer":"黑石山","girl":"东田","yard":"晒谷场","mill":"水车","well":"石井","paddy":"东田","willow":"柳树下","bridge":"溪桥","wagon":"牛车","harvest":"秋收田","pavilion":"望山亭"}
 
 func _ready():
+	trail_demo=get_tree().get_meta("hd2d_tour",false) or (OS.get_cmdline_user_args().has("--trails") and not get_tree().has_meta("hd2d_trails_started"))
+	if trail_demo:get_tree().set_meta("hd2d_trails_started",true)
+	get_tree().set_meta("hd2d_tour",false)
 	hero.ridge=ridge
 	profile.slots.resize(24)
 	save_path="user://qinghe_tour.json" if town_overview_start else Journal.FILES[Journal.slot(get_tree())]
+	if checks:
+		# Headless farewell checks may run while the graphical suite is saving.
+		save_path="user://ridge_check.json" if ridge_checks else "user://farewell_check.json" if OS.get_cmdline_user_args().has("--farewell") else "user://check.json"
 	if not checks:
 		sensitivity=Journal.preferences().get_value("menu","speed",100)*.01
 		muted=AudioServer.is_bus_mute(0)
-		if not bridge_preview and not farewell_preview and FileAccess.file_exists(save_path):restore(save_path)
+		if not bridge_preview and not farewell_preview and not trail_demo and FileAccess.file_exists(save_path):restore(save_path)
 	economy.bind(profile,world_time)
 	_setup_environment()
 	_build_world()
 	town.join_road(land)
+	scenery.bind(self)
 	world_time.bind_land(self)
 	surfaces.bind_land(self)
 	data.actors.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://townsfolk.json")))
@@ -150,7 +160,7 @@ func _ready():
 		muted=true
 	else:
 		music.play()
-	if not checks and not bridge_preview and not farewell_preview and (get_tree().has_meta("dawn_slot") or pending_farewell()):
+	if not checks and not bridge_preview and not farewell_preview and not trail_demo and (get_tree().has_meta("dawn_slot") or pending_farewell()):
 		resume_at_save()
 	if not checks and get_tree().get_meta("dawn_new",false):
 		get_tree().set_meta("dawn_new",false)
@@ -182,6 +192,13 @@ func start_location():
 		var tea=OS.get_cmdline_user_args().has("--tea")
 		hero.warp(hospitality.TEA_DOOR if tea else hospitality.INN_DOOR)
 		switch_shop(true,"Tea" if tea else "Inn")
+	elif trail_demo:
+		hero.warp(Vector2(25.8,3.))
+		hero.heading=Vector2.RIGHT
+		orbit=-.211
+		trails.selected=1
+		notice("山水试玩 · 不写存档　　Tab 查看五处风物")
+		update_view(0,true)
 	elif run_preview:
 		world_time.preview=212*1440+925
 		world_time.manual=0
@@ -242,7 +259,7 @@ func resume_at_save():
 	var loc=profile.get("location",[])
 	if pending_farewell() and (loc.size()!=2 or Vector2(loc[0],loc[1]).distance_to(TARGETS[1])>1.18 or hero.floor_at(Vector2(loc[0],loc[1]))<0):
 		loc=[-2.94,.44]
-	if loc.size()==2 and loc[0]>78.6 and loc[0]<=266 and loc[1]>=-70 and loc[1]<=74 and hero.floor_at(Vector2(loc[0],loc[1]))<0:
+	if loc.size()==2 and loc[0]>78.6 and loc[0]<=266 and loc[1]>=-70 and loc[1]<=81.7 and hero.floor_at(Vector2(loc[0],loc[1]))<0:
 		# A previous street may now lie under a roof or inside the river.
 		loc=[178.,6.]
 	if loc.size()==2 and hero.floor_at(Vector2(loc[0],loc[1]))>=0:
@@ -259,6 +276,8 @@ func begin_farewell():
 	add_child(farewell)
 
 func reset(replay=true):
+	trails.cancel(true)
+	trails.wander_to=-1
 	ridge.looking=false
 	ridge.reveal=0.0
 	shop.hide()
@@ -312,20 +331,19 @@ func save_game():
 	# During the scene the hero is being staged. Keep the porch checkpoint.
 	if farewell:return true
 	autosave=0.0
-	if bridge_preview or farewell_preview:
+	if bridge_preview or farewell_preview or trail_demo:
 		hero.dress(profile.gear)
 		return true
 	economy.sync()
 	profile.minutes=world_time.minutes
 	hero.dress(profile.gear)
-	var destination="user://ridge_check.json" if ridge_checks else "user://check.json" if checks else save_path
 	var spot=shop.entrance if shop.visible else hero.here()
 	profile.location=[spot.x,spot.y]
 	profile.met=met
 	profile.registered=checked_in
 	profile.saved_at=Time.get_unix_time_from_system()
 	profile.place="落霞岭" if on_ridge else "清河镇" if in_town else "秋收路" if outside else "青溪村"
-	if not Journal.write(destination,profile):
+	if not Journal.write(save_path,profile):
 		notice("存档写入失败")
 		return false
 	return true
@@ -557,8 +575,8 @@ func update_people(delta,pose_delta=-1.):
 			var ground = max(hero.floor_at(point),0)
 			actor.shadow.position = Vector3(point.x,ground+0.017,point.y)
 			actor.sprite.position = actor.shadow.position
-		# Distant residents continue following their schedules. Only pose a
-		# skeleton when it is near enough to see or engaged in dialogue.
+		# Distant residents still follow their schedules. Limit the rate
+		# of sprite frame changes outside the active camera.
 		var range_sq:float=hero.here().distance_squared_to(point)
 		if speaking or range_sq<38.*38.:
 			# Movement and schedules run every tick. Accumulate elapsed time only
@@ -595,7 +613,7 @@ func update_view(delta,snap=false):
 	var mountain = smoothstep(68.,83.,-depth)
 	ridge.reveal=move_toward(ridge.reveal,1. if ridge.looking else 0.,delta*.72)
 	var gaze=smoothstep(0.,1.,ridge.reveal)
-	town.visible = left>49 and not shop.visible
+	town.visible = left>38 and not shop.visible
 	land.visible=not shop.visible
 	$Pavilion.visible=not shop.visible
 	sky.visible=not shop.visible
@@ -611,7 +629,9 @@ func update_view(delta,snap=false):
 	pack.visible = profile.stage<2
 	var country = smoothstep(12,21,left)
 	var framing=dialogue.step(delta,snap)
+	var reveal:float=trails.advance(self,delta,snap)
 	yaw = camera_angle()+dialogue.turn*framing
+	if reveal>0.:yaw=lerp_angle(yaw,trails.SITES[trails.current].yaw,reveal)
 	hero.orient(yaw,delta)
 	var district = smoothstep(79,102,left)
 	var forward = Vector3(-sin(yaw),0,-cos(yaw))
@@ -619,6 +639,15 @@ func update_view(delta,snap=false):
 	if inside: aim = Vector3(-4,.91,-1.55)
 	var slope = .71 if inside else lerpf(.355,.204,country)
 	var distance = (8.8 if inside else 15.7)/zoom
+	# Lift above the wheat on approach. Track the hero up the mill steps.
+	if left>19.2 and left<76.:
+		var spur:=smoothstep(19.2,25.,left)*(1.-smoothstep(68.,76.,left))
+		var turn:=spur*smoothstep(.3,5.4,absf(depth-2.91))
+		slope=lerpf(slope,.285,spur)
+		slope=lerpf(slope,.465,turn)
+		aim.y+=hero.position.y*spur-.41*turn
+		aim+=forward*.63*turn
+		distance+=1.2*turn/zoom
 	if run_preview and not inside and not overview:
 		var lane := smoothstep(19.,24.,left)*(1.-smoothstep(72.,79.,left))
 		aim.y=lerpf(aim.y,.97,lane*smoothstep(1.52,2.1,zoom))
@@ -649,13 +678,26 @@ func update_view(delta,snap=false):
 	if framing>0.:
 		aim=aim.lerp(dialogue.focus+Vector3.UP*.49,framing)
 		distance=lerpf(distance,8.6+maxf(0.,dialogue.spacing-1.5)*1.4,framing)
+	if reveal>0.:
+		var site=trails.SITES[trails.current]
+		aim=aim.lerp(site.aim,reveal)
+		slope=lerpf(slope,site.pitch,reveal)
+		distance=lerpf(distance,site.range,reveal)
 	if focus_effect:
 		focus_effect.set_shader_parameter("dialogue",framing)
-		focus_effect.set_shader_parameter("panorama",maxf(float(overview),maxf(.33*mountain,gaze)))
+		focus_effect.set_shader_parameter("panorama",maxf(float(overview),maxf(.33*mountain,maxf(gaze,.38*reveal))))
 		focus_effect.set_shader_parameter("urban",district*(1.-.29*mountain))
 		focus_effect.set_shader_parameter("town",district*(1.-mountain) if not shop.visible else 0.)
 		focus_effect.set_shader_parameter("interior",float(inside))
 	world_time.illuminate(self,district,distance)
+	if left>19. and left<79.:
+		var haze = smoothstep(19.,28.,left)*(1.-smoothstep(72.,79.,left))
+		town_env.fog_depth_begin+=haze*4.2
+		town_env.fog_depth_end+=haze*5.8
+	if reveal>0.:
+		town_env.fog_depth_begin+=2.5*reveal
+		town_env.fog_depth_end+=7.*reveal
+	camera.set_meta("ink_night",snappedf(world_time.darkness,.01))
 	if graphics.game:graphics.light(distance)
 	surfaces.step(self)
 	if shop.visible:
@@ -671,12 +713,20 @@ func update_view(delta,snap=false):
 		camera.position.y+=ridge.camera_lift(hero.position+Vector3.UP*.78,camera.position)
 	if gaze>0: camera.position=camera.position.lerp(Vector3(166,40.4,-163),gaze)
 	camera.look_at(target.lerp(Vector3(139,46.7,-193),gaze))
+	if focus_effect:
+		var size=get_viewport().get_visible_rect().size
+		var base=camera.unproject_position(hero.position)
+		var top=camera.unproject_position(hero.position+Vector3.UP*hero.sprite.height)
+		var extent=base.distance_to(top)
+		var core=base.lerp(top,.5)/size
+		focus_effect.set_shader_parameter("actor_plane",Vector4(core.x,core.y,extent*.44/size.x,extent*.63/size.y))
 	ridge.step(camera.position,hero.position,overview,delta,world_time,ui!=null and ui.clean)
 	for canopy in world_time.canopies:
 		canopy.set_shader_parameter("sight_focus",hero.position+Vector3.UP*.93)
 		canopy.set_shader_parameter("sight_enabled",not overview and not shop.visible)
 	if town.visible:town.check_sight(camera.position,hero.position,overview,delta,snap or overview)
 	reflected.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	scenery.step(self,delta)
 	if not graphics.settings.reflection:
 		ridge.lake_material.set_shader_parameter("mirrored",false)
 		if town.visible and not on_ridge and not shop.visible:
@@ -685,6 +735,8 @@ func update_view(delta,snap=false):
 			town.river_surface.set_shader_parameter("cloud",world_time.air.x)
 	elif left<=17:
 		reflect_creek(target)
+	elif not shop.visible and scenery.reflect(self):
+		town.river_surface.set_shader_parameter("reflected",0.)
 	else:
 		ridge.reflection(reflected,mirror,camera.position,target,on_ridge and not overview and point.distance_to(Vector2(166,-99))<28.)
 		if town.visible and not on_ridge and not shop.visible:
@@ -710,7 +762,9 @@ func camera_angle():
 	return orbit+.17*(1-smoothstep(12,21,hero.position.x))*(.22 if inside else 1.0)
 
 func rotate_view(angle):
-	if angle!=0: ridge.looking=false
+	if angle!=0:
+		ridge.looking=false
+		trails.cancel()
 	orbit = wrapf(orbit+angle,-PI,PI)
 
 func _process(delta):
@@ -740,7 +794,7 @@ func _process(delta):
 	if water_level!=flood_height:
 		flood_height=water_level
 		town.river_surface.set_shader_parameter("flood",flood_height)
-	if not (checks or bridge_preview or farewell_preview):
+	if not (checks or bridge_preview or farewell_preview or trail_demo):
 		autosave+=delta
 		if autosave>=30: save_game()
 	town.step(delta,hero.position.x)
@@ -750,7 +804,10 @@ func _process(delta):
 	var input = Vector2(int(held(KEY_D,KEY_RIGHT))-int(held(KEY_A,KEY_LEFT)),int(held(KEY_S,KEY_DOWN))-int(held(KEY_W,KEY_UP)))
 	var running = Input.is_key_pressed(KEY_SHIFT)
 	if input!=Vector2.ZERO: overview=false
-	if input!=Vector2.ZERO or hero.route: ridge.looking=false
+	if input!=Vector2.ZERO or hero.route:
+		ridge.looking=false
+		trails.cancel()
+	if input!=Vector2.ZERO:trails.wander_to=-1
 	var remain = min(delta,0.13)
 	var before_step=hero.here()
 	while remain>0:
@@ -952,6 +1009,8 @@ func nearby():
 	if shop.visible:
 		var choice=shop.action(hero.here())
 		return choice if world_time.preview<0 or choice.begins_with("出门 · ") or choice=="下楼 · 大堂" else ""
+	var scenic=trails.prompt(self)
+	if scenic:return scenic
 	if world_time.preview>=0: return ""
 	if not overview:
 		for store in hospitality.SHOPS.values():
@@ -996,6 +1055,7 @@ func interact():
 		notice("走近人物或物件，再按 E")
 		return
 	hero.route.clear()
+	if trails.toggle(self):return
 	if community.interact(choice):return
 	if choice.begins_with("休息 · "):
 		ui.show_panel("rest")
@@ -1158,7 +1218,11 @@ func _input(event):
 		if ui.mode:
 			ui.key(event.keycode)
 			return
+		if trails.viewing and event.keycode not in [KEY_E,KEY_ENTER,KEY_SPACE,KEY_H,KEY_F6,KEY_F7,KEY_F8,KEY_F9]:
+			trails.cancel()
+			if event.keycode==KEY_ESCAPE:return
 		match event.keycode:
+			KEY_TAB:ui.show_panel("trails")
 			KEY_L:community.open_book()
 			KEY_G:community.visit("garden")
 			KEY_Y:community.visit("yard")
@@ -1206,15 +1270,19 @@ func _input(event):
 					drag = false
 				elif event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 					ridge.looking=false
+					trails.cancel()
 					zoom = clampf(zoom*(1.08 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1/1.08),0.81,2.45 if run_preview else 1.52)
 			elif event.button_index==drag_button and press!=null:
 				if not drag and not overview and drag_button==MOUSE_BUTTON_LEFT:
-					if ridge.looking:
+					if ridge.looking or trails.viewing:
+						trails.cancel()
 						ridge.looking=false
 						press=null
 						return
 					var point = pick_ground(event.position)
-					if point!=null: hero.navigate(point)
+					if point!=null:
+						trails.wander_to=-1
+						hero.navigate(point)
 				press = null
 
 func life_changed():
@@ -1252,7 +1320,18 @@ func pick_ground(pixel):
 	var high = origin.y/-direction.y+.1
 	# On a switchback a ray can meet several slopes. Bracket the nearest
 	# surface first, then refine it using exactly the same heights as walking.
-	if on_ridge or hero.position.z< -49:
+	if (hero.position.x>12 and hero.position.x<81) or hero.position.z>55:
+		# A ray crossing a high deck may hit flat land again behind it.
+		var near:=maxf(0.,(origin.y-1.61)/-direction.y)
+		while near<minf(high,85.):
+			var at=origin+direction*near
+			var y=hero.floor_at(Vector2(at.x,at.z))
+			if y>=0. and at.y<=y:
+				high=near
+				low=maxf(0.,near-.095)
+				break
+			near+=.095
+	elif on_ridge or hero.position.z< -49:
 		var cursor = .18
 		while cursor<minf(high,85.):
 			var at = origin+direction*cursor

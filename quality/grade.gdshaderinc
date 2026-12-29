@@ -1,3 +1,5 @@
+// Fit the focus ellipse to the projected soles and head at the active zoom.
+uniform vec4 actor_plane = vec4(-2.,-2.,0.,0.);
 uniform float night;
 uniform float dusk;
 uniform float urban=0.;
@@ -108,15 +110,19 @@ vec3 grade_landscape(vec3 color,vec2 coord){
 }
 void fragment(){
 	vec2 coord=SCREEN_UV;
+	vec2 delta=(coord-actor_plane.xy)/max(actor_plane.zw,vec2(.001));
+	float actor=1.-smoothstep(.9,1.26,length(delta));
 	float fringe=dialogue*smoothstep(.175,.47,length((coord-vec2(.5,.53))*vec2(1.32,1.)));
 #ifdef PAPER_LITE
-	vec3 scene=smooth_edges(coord,SCREEN_PIXEL_SIZE,ink_sample(coord));
+	vec3 sharp=ink_sample(coord);
+	vec3 scene=mix(smooth_edges(coord,SCREEN_PIXEL_SIZE,sharp),sharp,actor*.9);
 #else
-	float blur=.79*smoothstep(.816,1.,coord.y)+.64*(1.-smoothstep(.0,.225,coord.y));
+	float blur=1.24*smoothstep(.774,1.,coord.y)+.97*(1.-smoothstep(.0,.257,coord.y));
+	blur*=1.-actor;
 	float mip=(blur*(1.-interior*.28)+fringe*.81)*(1.-panorama*.98);
 	vec3 scene=textureLod(frame_tex,coord,mip).rgb;
 	if(mip<.69)
-		scene=mix(scene,smooth_edges(coord,SCREEN_PIXEL_SIZE,scene),1.-smoothstep(.14,.69,mip));
+		scene=mix(scene,smooth_edges(coord,SCREEN_PIXEL_SIZE,scene),(1.-actor*.93)*(1.-smoothstep(.14,.69,mip)));
 	vec3 nearby=textureLod(frame_tex,coord,2.45).rgb;
 	vec3 shimmer=max(nearby-vec3(.67,.66,.60),vec3(0.));
 	scene+=shimmer*(.118+.105*urban);

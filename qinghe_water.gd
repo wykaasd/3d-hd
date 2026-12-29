@@ -68,6 +68,14 @@ static func shade(point:Vector3,town,water_rocks)->Vector2:
 			elif x==182:
 				warm=maxf(warm,(1.-smoothstep(.0,2.2,absf(dx-4.)))*(1.-smoothstep(42.,49.,point.z)))
 	else:
+		# Contact under the three slips and the two low wings of the quay.
+		if p.y>71.0 and p.x>168. and p.x<196.:
+			var slip:=minf(absf(p.x-172.),minf(absf(p.x-182.),absf(p.x-192.)))
+			var run:=maxf(absf(p.x-182.)-11.,absf(p.y-78.65)-1.1)
+			var deck:=maxf(absf(p.x-182.)-2.5,absf(p.y-79.6)-2.1)
+			cold=maxf(cold,1.-smoothstep(.05,1.47,minf(minf(run,deck),maxf(slip-1.,p.y-78.6))))
+			var glint:=absf(absf(p.x-182.)-2.17)
+			warm=maxf(warm,(1.-smoothstep(.05,1.5,glint))*(1.-smoothstep(.3,4.4,absf(p.y-81.55))))
 		for x in [172,182,192]:
 			if absf(p.x-x)>3.5:continue
 			var dz=p.y-1.-town.profile_at(plan.shore,x).x

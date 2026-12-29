@@ -185,9 +185,7 @@ def build():
     build_east()
     build_west()
     from estate_banners import build_banners
-    from estate_disciples import build_disciples
     build_banners()
-    build_disciples()
     for i,x in enumerate((114.75,123.8)):
         turned(p(0,0,0),[(0,.33,timber),(.08,.33,ink),(.44,.29,timber),
                         (.47,.31,brass),(.51,.24,slate),(.69,.18,ink)],8)

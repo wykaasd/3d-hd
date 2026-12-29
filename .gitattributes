@@ -6,3 +6,8 @@
 *.png binary
 *.webp binary
 *.wav binary
+*.ogg binary
+*.bin binary
+*.meshbin binary
+*.height binary
+*.tscn text eol=lf

@@ -1,0 +1,31 @@
+山水篇场景制作
+
+在工程根目录用 Python 3 运行对应场景脚本。例如 python tools/diorama/village.py
+只重建青溪村。home、village、town、ridge、summit 分别对应阿禾家、青溪村、
+清河镇、落霞岭和天门。模型是程序生成的分组网格，运行时不需要 Python。
+
+X 与 Z 对应 pixel/ 中原地图的横纵像素，Y 是离地基准的高度。游戏中每单位
+等于 Godot 的 0.04 个单位。原地图的 *_walk.png 继续负责通行判定。
+改变建筑位置时，同时核对通行图和 pixel/chronicle.gd 的交互点。
+青溪桥的拱度与侧梯见 diorama/stage.gd 中的 altitude()。
+落霞岭在重建时同时写入 ridge.height，每 4 个地图单位采样一次。
+
+from craft import Model
+m=Model()
+m.group('house') # 设置后续网格的分组。会挡住人物的前景可用 hide_ 前缀。
+m.box(x,y,z,w,h,d,c,yaw=0,mat='solid') # 以中心定位，yaw 以弧度表示
+m.beam(a,b,w,c,h=None,mat='solid') # a、b 为两端的 (x,y,z)
+m.tube(a,b,r,c,n=8,r2=None,mat='solid') # r2=0 可生成圆锥
+m.ell(x,y,z,rx,ry,rz,c,n=8,rings=4,mat='solid')
+m.face(points,c,mat='solid') # 凸多边形
+m.tri(a,b,d,c,mat='solid')
+m.quad(a,b,d,e,c,mat='solid')
+m.light(x,y,z,c,r=80,power=1.0)
+m.save('town') # 写入 diorama/sets/town.meshbin
+
+颜色使用六位 sRGB 十六进制或 0~255 的 RGB 元组。材质对应 miniature.gdshader
+与 stage.gd 中的 solid、wood、leaf、grass、glow、water、falls、stone、roof、gold。
+wheel 和 sleep_blanket 分组分别由水车和起床演出控制。
+用以下命令预览两个村庄机位。参数依次为横坐标、纵坐标、视野宽度、俯角、
+水平角和焦点高度。角度采用度数，后四项可留空。
+godot --path . --script res://tools/preview_stage.gd -- village D:/out 240,280,490,36,8,20 620,375

@@ -70,25 +70,17 @@ func _open_page(number: int, slot := GROUP):
 		figures.clear()
 		page = posmod(number,PAGES.size())
 		names = PAGES[page][2].split(" ")
-		var pigments := {}
 		for person in names:
 			var stage := Node3D.new()
 			add_child(stage)
 			stages.append(stage)
 			_plinth(stage)
 			var row: Dictionary = roster[person]
-			if row.has("tang"):
-				var scene := load("res://models/tangmen/%s.glb" % row.tang) as PackedScene
-				var original := scene.instantiate() as Node3D
-				stage.add_child(original)
-				preload("res://tangmen/finish.gd").apply(original,pigments)
-				figures.append(original)
-			else:
-				var figure := Figure.new()
-				stage.add_child(figure)
-				figure.setup(row.code,person,row.height)
-				figure.animate(0.,Vector2.DOWN,0)
-				figures.append(figure)
+			var figure := Figure.new()
+			stage.add_child(figure)
+			figure.setup(row.get("code",row.get("tang","")),person,row.height)
+			figure.animate(0.,Vector2.DOWN,0)
+			figures.append(figure)
 	_choose(mini(slot,names.size()-1))
 
 func _process(delta: float):

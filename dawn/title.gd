@@ -6,13 +6,13 @@ const QualityPanel=preload("res://quality/panel.gd")
 const GOLD=Color("ffd995")
 const PAPER=Color("fff1d2")
 const INK=Color("081b23")
-const ITEMS=["继续游戏","开始游戏","读取存档","游戏设置","退出游戏"]
+const ITEMS=["继续游戏","开始游戏","读取存档","山水试玩","归潮篇","游戏设置","退出游戏"]
 const OPTIONS=["显示模式","总音量","帧率上限","镜头速度","开场运镜","画质预设","返回"]
 const QUALITY_ROW=5
 const KEYS=["fullscreen","volume","fps","speed","cinema"]
 const DEFAULT=[false,80,60,100,true]
 const VALUES=[[false,true],[0,10,20,30,40,50,60,70,80,90,100],[30,60,90,120,0],[50,75,100,125,150],[false,true]]
-const BYPASS=["--graphics","--check","--check-ridge","--ridge","--market","--town","--pharmacy","--inn","--tea","--forge","--silk","--feast","--farewell-preview","--bridge-preview"]
+const BYPASS=["--trails","--graphics","--check","--check-ridge","--ridge","--market","--town","--pharmacy","--inn","--tea","--forge","--silk","--feast","--farewell-preview","--bridge-preview"]
 var font=SystemFont.new()
 var config=Journal.preferences()
 var quality_settings: Dictionary
@@ -34,7 +34,12 @@ var note=""
 var origin_row=1
 
 func _ready():
+	get_window().title="青溪初晓 · 山水行记"
+	if get_tree().get_meta("hd2d_return",false):
+		intro=4.
+		get_tree().set_meta("hd2d_return",false)
 	for flag in OS.get_cmdline_user_args():
+		if flag=="--trails" and get_tree().has_meta("hd2d_trails_started"):continue
 		if flag in BYPASS:
 			set_process(false)
 			set_process_input(false)
@@ -51,7 +56,7 @@ func _ready():
 		if saves[i] and (latest<0 or saves[i].get("saved_at",0)>=saves[latest].get("saved_at",0)):latest=i
 	cursor=0 if latest>=0 else 1
 	active=cursor
-	intro=4. if get_tree().has_meta("dawn_slot") or not option(4) else 0.
+	intro=4. if intro>=4. or get_tree().has_meta("dawn_slot") or not option(4) else 0.
 	canvas_fx.shader=preload("res://dawn/light.gdshader")
 	canvas.texture=preload("res://dawn/creek.png")
 	canvas.material=canvas_fx
@@ -92,7 +97,7 @@ func _process(delta):
 		closing+=delta
 		if closing>1.16:
 			set_process(false)
-			var err=get_tree().change_scene_to_file("res://main.tscn")
+			var err=get_tree().change_scene_to_file("res://diorama/game.tscn" if origin_row==4 else "res://main.tscn")
 			if err!=OK:
 				note="无法加载青溪村"
 				closing=0
@@ -147,8 +152,8 @@ func paint():
 	word("青",435,203,14,Color(PAPER,alpha),26)
 	word("溪",435,218,14,Color(PAPER,alpha),26)
 	if page=="main":
-		for i in 5:
-			var y=296.+i*54.
+		for i in ITEMS.size():
+			var y=288.+i*47.
 			var t=smoothstep(2.09+i*.127,2.75+i*.127,intro)
 			var focus=maxf(0.,1.-absf(active-i))
 			var locked=disabled(i)
@@ -163,14 +168,16 @@ func paint():
 					stripe(Vector2(96+k*3,y+15),Vector2(99+k*3,y+15),Color(GOLD,(1.-k/75.)*a*.82),1.)
 				jewel(Vector2(84,y-9),7.2+sin(elapsed*2.)*.84,Color(GOLD,a))
 			word("  ".join(ITEMS[i].split("")),104+focus*11.,y+1+(1.-t)*6,26,shade)
+		var hint=["接续青溪村的旅程","从青溪村的清晨启程","读取青溪村存档","从麦田出发 · 不写存档","八章独立剧情 · 另有存档","画面、声音与操作",""][cursor]
+		word(hint,70,616,18,Color(GOLD,alpha))
 		word("↑ ↓  选择      Enter  确认",69,674,16,Color(PAPER,alpha*.75))
-		if note:word(note,70,610,19,GOLD)
+		if note:word(note,70,641,18,GOLD)
 	else:
 		panel()
 	if closing>0.:
 		overlay.draw_rect(Rect2(0,0,1280,720),Color(INK,smoothstep(0.,.95,closing)))
-		word("第一章　·　过桥要数人",0,336,31,Color(GOLD,smoothstep(.39,.94,closing)),1280)
-		word("正在准备　青溪村",0,422,18,Color(PAPER,smoothstep(.6,1.,closing)),1280)
+		word("归 潮 篇" if origin_row==4 else "青溪初晓　·　山水行记" if origin_row==3 else "第一章　·　过桥要数人",0,336,31,Color(GOLD,smoothstep(.39,.94,closing)),1280)
+		word("正在准备　秋收路" if origin_row==3 else "正在准备　青溪村",0,422,18,Color(PAPER,smoothstep(.6,1.,closing)),1280)
 
 func disabled(i):
 	if page=="main":return i in [0,2] and latest<0
@@ -179,11 +186,11 @@ func disabled(i):
 	return false
 
 func count_rows():
-	return {"main":5,"new":4,"load":4,"settings":OPTIONS.size(),"quit":2}[page]
+	return {"main":ITEMS.size(),"new":4,"load":4,"settings":OPTIONS.size(),"quit":2}[page]
 
 func region(i):
 	match page:
-		"main":return Rect2(62,262+i*54,257,50)
+		"main":return Rect2(62,256+i*47,257,46)
 		"settings":return Rect2(390,207+i*58,500,51)
 		"quit":return Rect2(392+257*i,384,239,54)
 		_:return Rect2(369,204+i*92,542,80 if i<3 else 47)
@@ -283,8 +290,12 @@ func choose():
 				0:enter(latest,false)
 				1:select_page("new",saves.find(null) if saves.has(null) else 3)
 				2:select_page("load",latest)
-				3:select_page("settings",0)
-				4:select_page("quit",0)
+				3,4:
+					get_tree().set_meta("hd2d_tour",cursor==3)
+					get_tree().set_meta("hd2d_return",true)
+					closing=.001
+				5:select_page("settings",0)
+				6:select_page("quit",0)
 		"settings":
 			if cursor==OPTIONS.size()-1:select_page("main",origin_row)
 			else:adjust(1)

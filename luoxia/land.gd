@@ -154,6 +154,7 @@ func build(data: Dictionary):
 		ground[i]=h
 	school_terrace(data.school)
 	preload("res://tangmen/terraces.gd").prepare(self)
+	grade_landing(data)
 	# Interpolate from the last plank to the bank over a full grid cell.
 	for i in COUNT:
 		if deck[i] > 0: continue
@@ -173,6 +174,28 @@ func build(data: Dictionary):
 				tops.append(sample(road_y,start.lerp(end,(j+.5)/count))+TREAD_OFFSET)
 			stairs.append({"start":start,"direction":start.direction_to(end),"span":start.distance_to(end),
 				"bounds":Rect2(start,end-start).abs().grow(route.width*.5),"half":route.width*.5,"tops":tops})
+
+# At the first bend a diagonal shortcut leaves the bottom two treads
+# sideways. Bring the adjoining dirt up to the nosing with an earthen
+# shoulder, keeping the stair top, ground mesh and sample() in agreement.
+func grade_landing(data) -> void:
+	for route in data.routes:
+		if route.kind!="steps" or route.points[0][0]!=163:continue
+		var a:=Vector2(route.points[0][0],route.points[0][1])
+		var b:=Vector2(route.points[1][0],route.points[1][1])
+		var d:=a.direction_to(b)
+		var origin:=index_at(a)
+		for j in range(-11,12):
+			for k in range(-11,12):
+				var i:int=origin+j*W+k
+				var s:=point(i)-a
+				var along:=s.dot(d)
+				var across:float=-d.cross(s)
+				if across<1. or across>3.9 or along<0. or along>4.:continue
+				var ramp:=sample(ground,a+d*along)
+				var feather:=smoothstep(.98,1.9,across)*(1.-smoothstep(2.23,3.9,across))
+				feather*=smoothstep(0.,.94,along)*(1.-smoothstep(2.34,4.,along))
+				ground[i]=lerpf(ground[i],maxf(ground[i],ramp),feather)
 
 # Distances are signed relative to the outside of each corridor. At junctions
 # blend the two grades before taking their union to avoid a vertical seam.

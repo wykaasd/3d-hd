@@ -139,7 +139,7 @@ func test():
 	scene.set_process(false)
 	verify(scene.state.current==9,"starter seed")
 	var farmer=scene.hero
-	verify(farmer._actor.rig is Skeleton3D,"field shares the rigged hero")
+	verify(farmer._actor.figure is Sprite3D and farmer._actor.number==132,"field shares the pixel hero")
 	for verb in ["till","water","fill","sow","harvest"]:
 		farmer.play_action(verb)
 		farmer._refresh(.24)

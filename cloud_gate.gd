@@ -147,12 +147,7 @@ func animate(seconds,tint):
 	traveller.visible=progress>0. and progress<1.
 	ribbon.clear_surfaces()
 	if not traveller.visible:return
-	rider.bend("chest",.17+.08*cos(seconds*3.))
-	rider.bend("head",-.13)
-	rider.bend("upper_arm.L",-.63,0.,.39)
-	rider.bend("upper_arm.R",.54,0.,-.24)
-	rider.bend("thigh.L",-.19)
-	rider.bend("thigh.R",.19)
+	rider.pose(.15+.03*cos(seconds*3.),.3)
 	ribbon.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for sample in 26:
 		var fade=sample/25.

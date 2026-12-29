@@ -3,26 +3,20 @@ extends Node3D
 # The four figures face the south entrance. The path along x=164 stays open.
 const CAST := {
 	"tang": {
-		"model": preload("res://models/tangmen/tang_mingwei.glb"),
 		"title": "宗主·唐明伟", "point": Vector2(162.75,-157.25), "yaw": .12, "height": 1.86
 	},
 	"tan": {
-		"model": preload("res://models/tangmen/tan_xianggui.glb"),
 		"title": "大师兄·谭祥贵", "point": Vector2(160.75,-155.75), "yaw": .48, "height": 1.74
 	},
 	"gu": {
-		"model": preload("res://models/tangmen/gu_jiacheng.glb"),
 		"title": "二师兄·顾嘉诚", "point": Vector2(165.75,-156.75), "yaw": -.27, "height": 1.8
 	},
 	"bo": {
-		"model": preload("res://models/tangmen/tan_bozhi.glb"),
 		"title": "三师妹·谭博之", "point": Vector2(168.25,-154.75), "yaw": -.56, "height": 1.7
 	}
 }
-const JOINTS := ["chest","head","upper_arm.L","upper_arm.R","forearm.L","forearm.R"]
 
 var members := {}
-var materials := {}
 var shadow := StandardMaterial3D.new()
 var font := SystemFont.new()
 
@@ -51,18 +45,9 @@ func _make(id:String,at:Vector3):
 	actor.position=at
 	actor.rotation.y=entry.yaw
 	add_child(actor)
-	var figure:Node3D=entry.model.instantiate()
+	var figure:=preload("res://people/figure.gd").new()
 	actor.add_child(figure)
-	if id=="bo": figure.scale*=1.04
-	preload("res://tangmen/finish.gd").apply(figure,materials)
-	# Express chest, head and arm motion in character space despite glTF joint roll.
-	var rig:Skeleton3D=figure.find_children("*","Skeleton3D",true,false)[0]
-	var joints:={}
-	for bone in JOINTS:
-		var i:=rig.find_bone(bone)
-		var global_rest:=rig.get_bone_global_rest(i).basis.get_rotation_quaternion()
-		var local_rest:=rig.get_bone_rest(i).basis.get_rotation_quaternion()
-		joints[bone]=[i,local_rest*global_rest.inverse(),global_rest]
+	figure.setup(id,entry.title.get_slice("·",1),entry.height)
 	var title:=Label3D.new()
 	title.name="Name"
 	title.text=entry.title
@@ -88,9 +73,7 @@ func _make(id:String,at:Vector3):
 	shade.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shade.material_override=shadow
 	actor.add_child(shade)
-	members[id]={"root":actor,"rig":rig,"bones":joints,"label":title,
-		"phase":fposmod(id.hash()*.01,TAU),"time":0.0}
-	_idle(members[id])
+	members[id]={"root":actor,"figure":figure,"label":title}
 
 func tick(eye:Vector3, feet:Vector3, wide:bool, delta:float, clean:bool):
 	for id in members:
@@ -100,20 +83,4 @@ func tick(eye:Vector3, feet:Vector3, wide:bool, delta:float, clean:bool):
 		label.visible=nearby and not clean and eye.distance_squared_to(label.global_position)<31.*31.
 		if label.visible:
 			label.pixel_size=clampf(eye.distance_to(label.global_position)*.00037,.0033,.0081)
-		if nearby:
-			actor.time+=delta
-			_idle(actor)
-
-func _bend(actor:Dictionary,bone:String,pitch:float,yaw:=0.,roll:=0.):
-	var b:Array=actor.bones[bone]
-	var local:=Quaternion.from_euler(Vector3(pitch,yaw,roll))
-	actor.rig.set_bone_pose_rotation(b[0],b[1]*local*b[2])
-
-func _idle(actor:Dictionary):
-	var breath:=sin(actor.time*2.36+actor.phase)
-	_bend(actor,"chest",.017*breath,0.,.01*breath)
-	_bend(actor,"head",.011*breath,.035*sin(actor.time*1.2+actor.phase),-.0026*breath)
-	_bend(actor,"upper_arm.L",0.,0.,-.042)
-	_bend(actor,"upper_arm.R",0.,0.,.042)
-	_bend(actor,"forearm.L",-.093+.02*breath)
-	_bend(actor,"forearm.R",-.093+.02*breath)
+		if nearby:actor.figure.animate(delta,Vector2.DOWN,0)

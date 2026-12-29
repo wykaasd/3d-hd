@@ -10,6 +10,7 @@ void vertex(){
 	float edge=max(max(75.-place.x,place.x-270.),max(-place.y-74.,place.y-92.));
 	float distant=smoothstep(.0,44.,edge);
 	float valley=smoothstep(14.,37.,abs(place.y));
+	valley*=mix(smoothstep(24.,40.,abs(place.y)),1.,smoothstep(62.,86.,place.x));
 	float rise=7.*smoothstep(31.,46.,-place.y)*smoothstep(99.,128.,place.x);
 	float river=1.-smoothstep(3.,6.,abs(place.x-94.+sin(place.y*.12)*1.3));
 	float outflow=1.-smoothstep(3.,7.,abs(place.y-46.+sin(place.x*.13)));

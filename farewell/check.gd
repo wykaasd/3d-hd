@@ -2,7 +2,7 @@ extends RefCounted
 
 const HOME=Vector2(-2.94,.44)
 const LANDING=Vector2(-3.34,.97)
-const SAVE="user://check.json"
+const SAVE="user://farewell_check.json"
 const Journal=preload("res://dawn/journal.gd")
 var test
 var g
@@ -83,9 +83,9 @@ func run(suite):
 					porch_in_view=porch_in_view and shot.has_point(g.camera.unproject_position(actor.global_position+Vector3.UP*h))
 			for child in g.farewell.get_children():
 				if child is Control and child.visible and child.get_global_rect().encloses(shot):porch_in_view=false
-			cloth_in_hand=g.porch.blue.visible and not g.hero.sprite.fold.visible
+			cloth_in_hand=g.porch.blue.visible and not g.hero.sprite.folded
 		if g.farewell and g.farewell.active_line==4:
-			cloth_tucked=not g.porch.blue.visible and g.hero.sprite.fold.visible
+			cloth_tucked=not g.porch.blue.visible and g.hero.sprite.folded
 		if g.farewell and g.farewell.lines.speaker:
 			var current=g.farewell.lines.pages[g.farewell.lines.index]
 			if last!=current:
@@ -104,10 +104,10 @@ func run(suite):
 	g.hero.heading=Vector2.RIGHT
 	g.hero.orient(0.)
 	g.porch.place_fold()
-	expect(g.hero.sprite.fold.visible,"blue cloth travels with the basket")
+	expect(g.hero.sprite.folded,"blue cloth travels with the basket")
 	g.profile.gear["背饰"]=""
 	g.porch.place_fold()
-	expect(not g.hero.sprite.fold.visible,"no floating cloth when the basket is unequipped")
+	expect(not g.hero.sprite.folded,"no floating cloth when the basket is unequipped")
 	g.profile.gear["背饰"]="pack"
 	var normal=JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	expect(normal.mother_entrusted and not normal.medicine_delivered and not normal.thread_delivered and not "vista" in normal.seen,"independent story flags without spoilers")

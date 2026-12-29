@@ -62,9 +62,9 @@ func run(scene):
 		var completed=load("res://farewell/check.gd").new().run(self)
 		game.get_tree().quit(1 if failures or not completed else 0)
 		return
-	verify(game.hero.sprite.rig.get_bone_count()==17,"skinned hero")
-	verify(game.ui.model.figure.scene_file_path==game.hero.sprite.figure.scene_file_path,"inventory uses the in-world character")
-	verify(game.actors.filter(func(a): return a.name!="" and a.sprite is Figure).size()==84,"all named residents use 3D models")
+	verify(game.hero.sprite.figure is Sprite3D and game.hero.sprite.figure.vframes==8,"eight-direction pixel hero")
+	verify(game.ui.model.figure.texture==game.hero.sprite.figure.texture,"inventory uses the in-world character")
+	verify(game.actors.filter(func(a): return a.name!="" and a.sprite is Figure and a.sprite.figure is Sprite3D).size()==84,"84 pixel residents")
 	verify(game.land.get_node("Village/Batch0").multimesh.get_instance_transform(0).basis.determinant()!=0,"mesh transforms")
 	await shot("start")
 	var start = game.hero.here()

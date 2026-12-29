@@ -123,12 +123,7 @@ func _refresh(dt: float) -> void:
 	var hit:=smoothstep(.18,.54,t)-smoothstep(.67,1.,t)
 	var swing:=hit if _action=="till" else arc
 	var lean:=.65 if _action in ["harvest","fill"] else .47
-	_actor.bend("chest",lean*swing,.12*swing)
-	_actor.bend("head",.19-.1*swing)
-	_actor.bend("upper_arm.R",-.76-.33*(1.-swing),0.,.21)
-	_actor.bend("forearm.R",-.55-.25*(1.-swing),.26,.07)
-	_actor.bend("upper_arm.L",-.38+.4*swing,0.,.16*swing)
-	_actor.bend("forearm.L",-.65,-.14)
+	_actor.pose(lean*swing*.4,.45+.5*swing,0.,swing)
 	prop.position=Props.grip(_actor,".R")
 	prop.visible=true
 	prop.rotation=Vector3.ZERO

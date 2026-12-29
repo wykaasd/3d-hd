@@ -1,5 +1,6 @@
 extends Node3D
 
+const Paths := preload("res://trails/paths.gd")
 const WEST = 78.6
 const EAST = 266.0
 static var layout = JSON.parse_string(FileAccess.get_file_as_string("res://layout.json"))
@@ -83,7 +84,7 @@ static func ground(point):
 static func elevation(point):
 	var x=point.x
 	var z=point.y
-	if x>EAST or z< -70 or z>74:return -1.
+	if x>EAST or z< -70 or z>81.7:return -1.
 	if x<89:
 		if z<.5 or z>5.32 or (x<80.18 and z<1.24):return -1.
 		return .19*smoothstep(80.,87.,x)
@@ -99,9 +100,7 @@ static func elevation(point):
 					return .19
 			return -1.
 		if z>profile_at(layout.shore,x).x-.32:
-			for x0 in [172,182,192]:
-				if absf(x-x0)<1.76 and z<profile_at(layout.shore,x0).x+2.5:return .19
-			return -1.
+			return Paths.wharf(point)
 	if point.distance_squared_to(Vector2(182,-10))<46.24 or obstructed(point):return -1.
 	return ground(point)
 
@@ -371,6 +370,14 @@ func grow_trees():
 		var local=i<layout.trees.size()
 		if local and (elevation(point)<0 or obstructed(point,.35)):continue
 		var height=entry[3]*(1.21 if local else 1.12)
+		# Keep the southern hedge on the far side of the lotus reach.
+		# Relocate after generating the grove so the town keeps its seed.
+		if not local and point.x>160 and point.x<203 and point.y>91. and point.y<105.:
+			point.y=105.+(point.y-91.)*.41
+		if not local and point.x<73. and point.y>7. and point.y<25.:
+			var clearing:=smoothstep(44.,49.,point.x)*(1.-smoothstep(68.,73.,point.x))
+			point.y=lerpf(point.y,24.+(point.y-8.)*.68,clearing)
+			height*=1.-.26*clearing
 		var mirror=random.randf()>.5
 		var base=ground(point)
 		if not local and (point.x>272 or point.x<town_limit(point.y) or point.y>74):
@@ -402,6 +409,7 @@ func outside_height(p):
 	var edge=maxf(maxf(75.-p.x,p.x-270.),maxf(-p.y-74.,p.y-92.))
 	var swell=1.2+.39*sin(p.x*.13+cos(p.y*.11))+.41*cos(p.y*.14+sin(p.x*.1))+.17*sin(p.x*.54+p.y*.21)*cos(p.y*.41)
 	var h=16.*smoothstep(0.,44.,edge)*swell*smoothstep(14.,37.,absf(p.y))
+	h*=lerpf(smoothstep(24.,40.,absf(p.y)),1.,smoothstep(62.,86.,p.x))
 	return -.73+h+7.*smoothstep(31.,46.,-p.y)*smoothstep(99.,128.,p.x)
 
 func town_limit(z):

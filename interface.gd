@@ -10,9 +10,7 @@ var pictures = {}
 var view = SubViewport.new()
 const Figure = preload("res://people/figure.gd")
 var model = Figure.new()
-var likeness: Figure
 var sitter := ""
-var portrait_view: SubViewport
 var model_camera = Camera3D.new()
 var turn = 0.0
 var scale_factor = 1.0
@@ -37,6 +35,7 @@ const GREEN = Color("294c43")
 const PANEL = Color("231910f5")
 const FILTER = ["全部","装备","药品","食物","材料","杂物"]
 const SHEETS = ["tiannan","kingdom","prefecture","county","village","lane","qinghe","luoxia"]
+const Guide=preload("res://trails/guide.gd")
 const TownAtlas = preload("res://qinghe_atlas.gd")
 const RidgeAtlas = preload("res://luoxia/atlas.gd")
 const QUALITY_ENTRY = Rect2(480,206,320,45)
@@ -76,35 +75,14 @@ func _ready():
 				poly.append(Vector2(pair[0],pair[1]))
 			region.poly = poly
 
-# Render the selected resident once, independently of indoor visibility,
-# time of day and the equipment preview. Keep just one portrait in memory.
+# The story portrait and map sprite use the same identity.
 func portrait(person: Dictionary) -> Texture2D:
-	if not portrait_view:
-		portrait_view = SubViewport.new()
-		portrait_view.size = Vector2i(256,256)
-		portrait_view.transparent_bg = true
-		portrait_view.own_world_3d = true
-		portrait_view.msaa_3d = Viewport.MSAA_4X
-		add_child(portrait_view)
-		for light in view.get_children():
-			if light is DirectionalLight3D or light is WorldEnvironment:
-				portrait_view.add_child(light.duplicate())
-		var lens := Camera3D.new()
-		portrait_view.add_child(lens)
-		lens.projection = Camera3D.PROJECTION_ORTHOGONAL
-		lens.size = .94
-		lens.position = Vector3(0,1.73,4)
-		lens.look_at(Vector3(0,1.44,0))
-	if sitter != person.name:
-		if likeness:
-			likeness.free()
-		sitter = person.name
-		likeness = Figure.new()
-		portrait_view.add_child(likeness)
-		likeness.setup(person.kind,sitter,1.8)
-		likeness.rotation.y = .20
-		portrait_view.render_target_update_mode = SubViewport.UPDATE_ONCE
-	return portrait_view.get_texture()
+	sitter=person.name
+	var tile:=AtlasTexture.new()
+	tile.atlas=Figure.Ink.PORTRAITS
+	tile.region=Figure.Ink.region(int(Figure.Ink.cast[sitter])-1,Vector2(128,128))
+	tile.filter_clip=true
+	return tile
 
 func prepare_minimaps():
 	# Decode the four walking maps together during scene setup. Crossing a
@@ -176,6 +154,9 @@ func _draw():
 		return
 	if mode:
 		draw_rect(Rect2(0,0,1280,720),Color("100d09af"))
+		if mode=="trails":
+			Guide.album(self)
+			return
 		if mode=="trade": draw_trade()
 		if mode=="bag": draw_bag()
 		if mode=="atlas": draw_map()
@@ -191,7 +172,7 @@ func _draw():
 			text_at("青 溪 初 晓",410,180,32,GOLD,460)
 			button(QUALITY_ENTRY,"画质设置　F5")
 			text_at("行走时预览　F6 时刻　F7 四季　F8 天气　F9 复原",300,606,18,GOLD,680)
-			var leave="结束预览（不存档）" if game.farewell_preview or game.bridge_preview else "保存并返回主菜单"
+			var leave="返回主菜单（不存档）" if game.trail_demo else "结束预览（不存档）" if game.farewell_preview or game.bridge_preview else "保存并返回主菜单"
 			for index in 5:
 				button(Rect2(480,265+index*59,320,45),["继续行走","重温清晨","恢复声音" if game.muted else "静音","退出游戏",leave][index])
 		button(Rect2(1180,44,66,35),"关闭")
@@ -199,7 +180,10 @@ func _draw():
 		prompt=Rect2()
 		game.dialogue.draw(self)
 	elif not clean and game.dialogue.weight==0.:
-		draw_hud()
+		if game.trails.viewing:
+			prompt=Rect2(1095,656,157,58)
+			Guide.looking(self)
+		else:draw_hud()
 
 func draw_trade():
 	var key=game.shop.room
@@ -230,12 +214,14 @@ func draw_trade():
 
 func mini_point(point):
 	if game.on_ridge: return thumb.position+thumb.size*RidgeAtlas.map_point(point)/RidgeAtlas.SIZE
-	if game.in_town: return thumb.position+thumb.size*game.town.map_point(point)/Vector2(1200,900)
+	if game.in_town: return thumb.position+thumb.size*Guide.town_point(point)/Vector2(1200,900)
 	var factor = Vector2((90+(point.x-15.6)*25.5)/1800,(540+(point.y-3)*44)/1080) if game.outside else Vector2((216+point.x*19.45)/552,(156+point.y*19.45)/330)
 	return thumb.position+thumb.size*factor
 
 func tracking():
 	var story=game.profile
+	if game.trails.wander_to>=0:return ["前往"+game.trails.SITES[game.trails.wander_to].title,null]
+	if game.trail_demo:return ["循小径访五景",null]
 	if game.pending_farewell() and game.farewell and game.farewell.age<1.:return [game.TITLES[1],null]
 	if story.mother_entrusted and not story.medicine_delivered:
 		var mark=null
@@ -276,6 +262,8 @@ func draw_hud():
 		if game.hospitality.visible:
 			title=game.shop.TITLES[game.shop.room]
 			area="清河镇 · "+(game.shop.SHOPS[game.shop.room].area if game.shop.room in game.shop.SHOPS else {"Inn":"西市","Suite":"长风驿","Tea":"南市"}[game.shop.room])
+	var near=game.trails.here(game)
+	if near>=0:area=game.trails.SITES[near].title+" · E 观景"
 	thumb = Rect2(1050,31,198,198 if game.on_ridge else 148.5 if game.in_town else 119)
 
 	text_at(title,77,60,33)
@@ -291,6 +279,10 @@ func draw_hud():
 	var mini = "luoxia_mini" if game.on_ridge else "qinghe" if game.in_town else "lane" if outside else "mini"
 	draw_texture_rect(pic(mini),thumb,false,Color(.79,.78,.73))
 	draw_rect(thumb,GOLD,false,2)
+	Guide.routes(self,true)
+	if not game.farewell:
+		button(Guide.tab(self),"Tab　山水行记　%d/5"%game.trails.count(game))
+		Guide.beacon(self)
 	for actor in game.actors:
 		if game.on_ridge or not actor.sprite.visible or actor.get("town",false)!=game.in_town: continue
 		if not actor.name or bool(actor.get("outside",false))!=outside: continue
@@ -358,7 +350,12 @@ func click(point):
 		elif point.x<214:game.community.visit("garden")
 		else:game.community.open_book(1)
 		return true
-	if thumb.has_point(point): show_panel("atlas")
+	if game.trails.viewing:
+		if prompt.has_point(point):game.interact()
+		else:game.trails.cancel()
+		return true
+	if Guide.tab(self).has_point(point):show_panel("trails")
+	elif thumb.has_point(point): show_panel("atlas")
 	elif prompt.has_point(point): game.interact()
 	elif Rect2(1050,thumb.end.y+7,62,30).has_point(point): game.mute()
 	elif Rect2(1118,thumb.end.y+7,62,30).has_point(point): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -368,6 +365,12 @@ func click(point):
 	return true
 
 func show_panel(next):
+	if next:
+		game.trails.cancel(true)
+		game.trails.wander_to=-1
+	if next=="trails":
+		var nearest=game.trails.nearest(game.hero.here())
+		if nearest>=0:game.trails.selected=nearest
 	if next=="quality": quality.open(mode)
 	mode = next
 	game.hero.route.clear()
@@ -501,7 +504,7 @@ func pin():
 	var point = game.hero.here()
 	if level==4:
 		if game.on_ridge: return RidgeAtlas.map_point(point)
-		if game.in_town: return game.town.map_point(point)
+		if game.in_town: return Guide.town_point(point)
 		if game.outside: return Vector2(90+(point.x-15.6)*25.5,540+(point.y-3)*44)
 		return Vector2(714+point.x*60,516+point.y*60)
 	if level==3 and game.on_ridge: return Vector2(562,62)
@@ -598,6 +601,7 @@ func draw_map():
 	var focus = locked if locked else hover
 	var ridge_page = level==4 and game.on_ridge
 	var town_page=level==4 and game.in_town
+	if level==4:Guide.routes(self,false)
 	if town_page:TownAtlas.draw(self,focus)
 	elif ridge_page: RidgeAtlas.draw_guide(self,focus)
 	else: draw_regions(focus)
@@ -616,6 +620,7 @@ func draw_map():
 			draw_circle(feet,6,Color("73ffd2"))
 	draw_rect(board,GOLD,false,2)
 	text_at("山 河 舆 图",53,68,30,GOLD)
+	button(Guide.ATLAS,"山水行记 Tab")
 	for index in 5:
 		button(Rect2(293+index*138,39,124,41),game.data.maps[local_index() if index==4 else index].title,index==level)
 	text_at("魔道　·　胥国　·　"+game.data.maps[local_index()].title,55,671,20)
@@ -636,6 +641,12 @@ func draw_map():
 		text_at(detail.substr(19,19),origin.x+17,origin.y+89,16)
 
 func key(code):
+	if mode=="trails":
+		Guide.key(self,code)
+		return
+	if mode=="atlas" and code==KEY_TAB:
+		show_panel("trails")
+		return
 	if mode=="quality":
 		quality.key(self,code)
 		return
@@ -666,6 +677,9 @@ func key(code):
 		if code in [KEY_MINUS,KEY_KP_SUBTRACT]: change(0.78,board.get_center())
 
 func mouse(event):
+	if mode=="trails":
+		Guide.mouse(self,event)
+		return
 	if mode=="quality":
 		quality.mouse(self,event)
 		return
@@ -726,6 +740,10 @@ func mouse(event):
 		for index in 5:
 			if Rect2(480,265+index*59,320,45).has_point(point):
 				if index==4:
+					if game.trail_demo:
+						get_tree().set_meta("hd2d_return",true)
+						get_tree().change_scene_to_file("res://dawn/title.tscn")
+						return
 					if game.farewell_preview or game.bridge_preview:
 						get_tree().quit()
 						return
@@ -739,6 +757,7 @@ func mouse(event):
 				if index==1: game.reset()
 				if index<2: show_panel("")
 	elif mode=="atlas":
+		if Guide.map_click(self,point):return
 		for index in 5:
 			if Rect2(293+index*138,39,124,41).has_point(point): page_to(index)
 		if Rect2(874,643,116,40).has_point(point): page_to(4,1.47)

@@ -130,6 +130,11 @@ func lamp(p:Vector3,radius:=3.4):
 	lights.append(light)
 
 func architecture():
+	# Leave the view through the ring open. The two feet are outside the fork.
+	for x in [199.53,202.47]:terrain.reserve(Vector2(x,-164.48),.54,true)
+	terrain.reserve(Vector2(201,-163.9),2.35)
+	var rim_pine:=prop("OldPine",Vector2(196.25,-165.78),-.66,-1.,.87)
+	terrain.reserve(Vector2(rim_pine.position.x,rim_pine.position.z),1.44)
 	var stele:=prop("Tablet",Vector2(184.92,-79),-.32)
 	sign_at(stele,"落\n霞\n岭",Vector3(0,1.2,.33),.0049,Color("942517"))
 	terrain.reserve(Vector2(184.92,-79),1.,true)
@@ -160,7 +165,7 @@ func architecture():
 	for item in [[178.5,-77],[185.5,-77],[171.54,-90],[176.46,-90],[171.54,-108],[176.46,-108],
 			[183.7,-97],[150.5,-95],[163,-117.6],[156,-113.6],[143,-123.2],[129,-119.7],
 			[124,-131.1],[144.8,-135],[165,-139.4],[181,-149.5],[197.1,-145.0],
-			[196.9,-161.5],[183.5,-160.35],[144,-164.4],[131,-175.3],
+			[196.94,-159.91],[183.5,-160.35],[144,-164.4],[131,-175.3],
 			[129.7,-182.4],[135.9,-185.2]]:
 		var p:=Vector2(item[0],item[1])
 		var post:=prop("StoneLamp",p)

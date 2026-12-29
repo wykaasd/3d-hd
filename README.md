@@ -1,32 +1,36 @@
-# 青溪初晓 · Godot 4.8
+# 青溪初晓 · 山水行记
 
-这里是从 Qingxi3D 迁入的开发工程。双击 run.cmd 试玩，双击 open_editor.cmd 打开本机编辑器。也可以在 Godot 4.8 导入 project.godot 后按 F5。运行时无需浏览器、Blender 或 Node.js。
+在 Godot 4.8 导入 [project.godot](project.godot) 按 F5，或在 Windows 双击 [run.cmd](run.cmd)。启用兼容渲染器。场景保留真实高差、环境光和水面倒影，人物与动物用像素图集。主菜单从 [dawn/title.tscn](dawn/title.tscn) 进入。
 
-## 版本切换
-
-Windows 用户在完整的 Git 克隆中双击 **versions.cmd**，按数字选择版本。关闭游戏后再次打开菜单即可换版。每版有独立的试玩存档、画质配置和导入缓存。正常游玩已有存档请继续使用各版本自己的 run.cmd。
-
-| 选择 | Git 版本 | 内容 |
+| 菜单 | 内容 | 存档 |
 | --- | --- | --- |
-| 1 | feature/3d-models-lighting | 当前工程。全员 3D、唐门山城、光影与 F5 画质设置 |
-| 2 | qingxi-before-remodel | 换模前的原版。保留清河生活、种田、送别与原光影 |
-| 3 | qingxi-original | 当时的 main 版本。较早的清河镇与溪桥剧情 |
+| 开始游戏 / 继续游戏 | 默认进入重构的青溪村、秋收路、清河镇和落霞岭。延续吃粥、取篓、送别、过桥的主线 | 三个位置，兼容原版主线存档 |
+| 山水试玩 | 从牛车旁起步。也可双击 [trails.cmd](trails.cmd) | 临时游览，离开即结束 |
+| 归潮篇 | 进入独立的八章剧情。暂停返回篇章标题后，选「返回青溪初晓」回主菜单 | 单独三个位置，兼容本篇旧像素存档 |
 
-菜单用 Git 在本机提取历史版本，首次打开需要等待 Godot 4.8 导入资源。历史文件和试玩存档放在 %LOCALAPPDATA% 下的 QingxiVersions 文件夹。若使用浅克隆，可先执行 git fetch origin --tags。也可安装 Godot 4.8 并通过 GODOT_BIN 指定编辑器路径。
+## 山水行记
 
-开发时可在完整克隆中运行以下命令，将两版放在不同目录，保留手头工作。
+按 **Tab** 展开。方向键或数字 **1–5** 选景，回车或点击「循路前往」沿路行走，随时可用方向键接手。到达后按 **E** 看景并盖印，再按 **E**、**Esc** 或移动离开。**M** 打开舆图，**H** 收起界面。路过不会自动盖印。时辰预览中只看景，按 F9 恢复正常时间再收录。
 
-~~~powershell
-git fetch origin --tags
-git worktree add --detach ../qingxi-old qingxi-before-remodel
-git worktree add --detach ../qingxi-3d qingxi-remodel-v1
-~~~
+| 景点 | 走法 |
+| --- | --- |
+| 汲水台 | 从青溪桥西侧顺水车边的小路走到木台，原路返回桥头 |
+| 听风台 | 从秋收路牛车西侧向北，沿石阶上风车台，东侧下坡接回官道 |
+| 藕花汀 | 从麦田南边走上曲桥，绕过荷塘，从东侧回到望山亭方向 |
+| 回灯台 | 从清河南门走到河埠，沿任一座码头前往罗盘。横栈道连通三座码头 |
+| 悬霞石 | 从落霞岭断桥前向西绕上红枫石径，穿过铜环旁的崖顶看断桥，再从另一侧下山 |
 
-## 全员三维人物
+主线位置、行囊、生活进度和已访风物存放于 Godot 的 `user://qingxi_v1.json`、`qingxi_slot2.json`、`qingxi_slot3.json`。归潮篇使用 `qingxi_river_1.json` 至 `qingxi_river_3.json`。某个位置没有归潮篇存档时，才读取对应的 `qingxi_pixels_*.json`，下次保存写入新文件。两篇共享人物图集，各自记录故事选择。
 
-双击 `people.cmd` 打开独立人物图录，不读写游戏存档。共 28 页，109 名角色各有独立模型。按 F 查看面部近景，再按左右键逐人比较。按 Tab 或 M 打开目录，左右翻页，点选人物后拖动旋转、滚轮缩放。按 R 复位，H 隐藏文字，Esc 回到合影。原有的 `tangmen.cmd` 仍可单独查看唐门四人。
+## 归潮篇
 
-主线、村庄、清河镇、店铺、落霞岭、山田和小院共用三维角色。阿禾的衣装、背篓和武器随穿戴变化。黄牛、母鸡、公鸡和雏鸡也有独立模型。分组、源文件位置、重建命令与检查步骤详见[人物制作与校验](people/README.md)。
+在主菜单选择「归潮篇」。从家中醒来，点击娘或粥碗，按 E 推进对白。出门取药篓，走到桥头找石头。过桥后按 J 打开手记，第六页「山河」可循路游览本篇的十二景。按 Esc 暂停。键位随场景变化，详见[流程](docs/归潮篇三小时流程.md)、[地图](docs/归潮篇地图与游戏设计.md)和[可切换选择的剧本](docs/归潮篇剧本.html)。
+
+八章场景入口为 [diorama/game.tscn](diorama/game.tscn)。`pixel/` 存放共用的输入、地表、遮罩和对白逻辑，`river/` 负责剧情、居民和战斗。第三章起由 [voyage.json](story/voyage.json) 驱动 67 个事件，第一、二章文本和演出见 [tales.gd](story/tales.gd)。另见[剧情联调记录](docs/story-notes.md)。
+
+## 像素人物
+
+[people.cmd](people.cmd) 可看 109 人图录，分 28 页。按 F 看面容，Tab 打开目录。阿禾有八方向待机、步行和奔跑帧。居民、店员、御剑人、唐门弟子与四位门人均使用像素图。图集和校验方法见[人物说明](people/README.md)。
 
 ## 烟火清河 · 种田与卖菜
 
@@ -36,7 +40,7 @@ git worktree add --detach ../qingxi-3d qingxi-remodel-v1
 - 想边收边卖，按 **C** 切到「收获即卖」，再点金星。只卖刚摘下来的这一批，仓里已有的同类作物仍保留。再次按 **C** 或重新进田就会恢复入仓。
 - 54 种作物的直接售价固定，无需接单、加工或走到集市。仓里留的作物不会腐坏，点配方才会消耗材料。例如两份小麦可以磨出两份面粉。
 - **B** 选种，点空地播种并浇水，**Q** 浇全田，**R** 歇到次日，**H** 查种植说明，**Esc** 返回。
-- 在大地图按 **L** 看生活簿、**Y** 回小院、**T** 调节时间流速。田地、小院、库存和人情跟随主线的三个存档位。使用旧版程序前请另存备份。剧情预览和时辰预览不开放田园操作。
+- 在大地图按 **L** 看生活簿、**Y** 回小院、**T** 调节时间流速。田地、小院、库存和人情跟随主线的三个存档位。剧情预览和时辰预览不开放田园操作。
 
 生活玩法的测试脚本位于 `living/tests/` 以及 `living` 内各模块的 `tests/` 下。可运行 `godot --headless --path . --script res://living/tests/trade.gd` 检查售卖、留料、跨日和读档。
 
@@ -45,7 +49,7 @@ git worktree add --detach ../qingxi-3d qingxi-remodel-v1
 以清河镇为参照，村庄、溪桥、秋收路、望山亭、落霞岭和唐门沿用同一套时辰、天空光和天气变化。检查木料、瓦、墙灰和石岸时可在清晨、雨后与夜间各看一次。七间室内使用单独的局部光照与贴地阴影。
 
 - [画质设置与调用方式](quality/README.md)涵盖三档预设、渲染比例、抗锯齿、材质、阴影及倒影。轻量档关闭实时倒影，均衡档使用 384 × 216，精致档使用 768 × 432。
-- `almanac.gd` 调节天光与季节色。`village_surfaces.gd`、`tangmen/finish.gd` 和 `luoxia/mineral.gdshader` 处理不同建筑与地貌的材质。`flow_noise.gdshaderinc` 提供水流噪声。
+- `almanac.gd` 调节天光与季节色。`village_surfaces.gd`、`tangmen/school.gd` 和 `luoxia/mineral.gdshader` 处理不同建筑与地貌的材质。`flow_noise.gdshaderinc` 提供水流噪声。
 - `shop_lighting/` 已包含室内所需的光照贴图。改动家具布局后，可在工程根目录用 `python shop_lighting/source/bake.py` 重新生成，再让 Godot 导入图片。仅此步骤需要 NumPy、SciPy 和 Pillow。
 
 ## 首次加载和寻路
@@ -67,9 +71,9 @@ godot --headless --path . --script res://tools/navigation.gd
 
 走到粥碗旁按 E，绕过桌角从正门出去，在门廊右侧按 E 背上药篓。娘会起身替阿禾松一松背带。送别会自动播完，按 E 可加快当句，长按 Esc 约 0.8 秒可跳过。等界面回来后，用方向键、WASD 或鼠标左键出门。还想听一遍嘱托，可以回到针线筐旁按 E。
 
-本阶段实现到送药指引。过桥、换区、进店或上山都不会把嘱托替换成登记目标。回春堂验收、购买针线和行旅手记留待下一阶段。
+本阶段实现到送药指引。过桥、换区、进店或上山都不会把嘱托替换成登记目标。交药和买针线尚未开放。五景收录与剧情独立。
 
-开发验证可运行 `godot --headless --path . res://main.tscn -- --check --farewell`，检查取篓、演出、读档及鼠标行走。测试使用独立的 `user://check.json`。
+开发验证可运行 `godot --headless --path . res://main.tscn -- --check --farewell`，检查取篓、演出、读档及鼠标行走。测试使用独立的 `user://farewell_check.json`。
 
 ### 清河镇
 
@@ -85,7 +89,7 @@ godot --headless --path . --script res://tools/navigation.gd
 
 玩家走到溪桥桥心时，镜头和对白会自行推进。观看或跳过均会自动保存进度。旧档已取篓时沿用原位置和桥上进度，不补播送别。新档在送别中途退出会从刚取篓的门廊继续。
 
-双击 `ridge_view.cmd` 直接查看[落霞岭地图](luoxia/README.md)与[唐门四人模型](tangmen/README.md)。方向键左右换景，0 查看全山，1 回到唐门，2–5 近看四人。单独查看人物可运行 `tangmen.cmd`。
+双击 `ridge_view.cmd` 直接查看[落霞岭地图](luoxia/README.md)与[唐门四人图录](tangmen/README.md)。方向键左右换景，0 查看全山，1 回到唐门，2–5 近看四人。单独查看人物可运行 `tangmen.cmd`。
 
 双击 `luoxia.cmd` 从清河镇北门外上山，也可从镇内步行出北门。M 打开舆图后选择“唐门”，点击“循路前往”即可走到练武场。地图沿用主工程的时辰、季节和天气。
 
@@ -97,9 +101,9 @@ godot --headless --path . --script res://tools/navigation.gd
 
 - WASD、方向键或左键点击地面移动。按住 Shift 跑步。走到人物或物品旁按 E、空格、回车或点击提示互动。
 - 按住 Q / R 或按住鼠标右键、左键横拖，连续 360° 环绕。移动方向随镜头变化，小地图上方始终朝北。滚轮调整距离，C 复位。F 全屏，H 隐藏界面，N 静音，Esc 或 P 暂停。
-- B 行囊。点击或方向键选择，回车穿卸。全部页可拖放换位。拖动模型旋转，滚轮缩放。Z / X 切换衣装和武器。
+- B 行囊。点击或方向键选择，回车穿卸。全部页可拖放换位。拖动角色转身，滚轮缩放。Z / X 切换衣装和武器。
 - M 舆图。滚轮或加减键缩放，拖动平移，悬停和点击查看地块，Home 定位。最细一级随场景切换。
-- 进度、物品、穿戴、领取和探索记录保存在 Godot 的 user://qingxi_v1.json。重启从屋前出发。重温清晨保留物品和已发现地点。网页版 localStorage 不会自动导入。
+- 主线继续游戏时恢复上次的位置。重温清晨保留物品和已发现地点。
 
 ## 时辰、四季和歇脚
 - 初次进入为天元 1073 年七月初三辰时。现实 1 秒经过游戏 1 分钟。每月 30 天，三个月为一季，一年 360 天。暂停、行囊、舆图、休息选择期间不走时，退出后不计算离线时间。自动保存间隔 30 秒，旧档读取时沿用原有物品和任务。
@@ -124,8 +128,9 @@ godot --headless --path . --script res://tools/navigation.gd
 - townsfolk.json 保存镇民路线与对白。node tools/townsfolk.cjs --new 只重绘新增的 36 位镇民，并保留现有路线和对白。省略 --new 则重绘全部镇民。使用 Godot 重新导入生成的 PNG 和 GLB 后运行检查。
 - 使用图形模式运行 `godot --path . --script res://tools/check_qinghe.gd`，可复查镇民路线、避雨点、店铺出入、桥面、码头与各地标间的寻路。报告写入 `user://qinghe_routes.json`，发现问题时进程返回非零退出码。
 - main.tscn 挂载村庄、外道和望山亭。models/geometry.scn 是按材质合批的原生场景，Mill 是水车，Roof 是进屋隐藏的屋顶和外墙。角色、动效、光照与互动在运行时生成。
-- main.gd 管理场景、任务、对话、进度、NPC、镜头和音频。hero.gd 管理碰撞、寻路和朝向，people/figure.gd 驱动三维人物骨架。interface.gd 绘制 HUD、行囊和舆图。journey.json 记录原始坐标、路点、物品和区域。
-- blender/ 下保留场景和角色源模型与构建脚本。阿禾的实机与换装预览共用 models/people/hero.glb，models/avatar.scn 随旧素材保留。
-- audio/ 包含一条由原网页合成器录制的 42 秒循环环境音乐以及七条提示及动作音效。画面使用 Godot 兼容渲染器，界面、雾、倒影和景深经过重新适配。
-- 只需更新原版素材时才运行 tools/export.cjs 和 tools/audio.cjs，它们依赖同级 Qingxi3D 源码、Node.js、Playwright 与 Chrome。重新转换会覆盖导出数据。导入资产后使用 Godot 图形模式运行 --path . --script tools/build.gd 重建两个 scn，不能用 headless 构建 MultiMesh。
-- 用本机 Godot 控制台程序运行 --path . -- --check 执行回归检查。使用 user://check.json 隔离存档，实机图保存在 screenshots。
+- main.gd 管理场景、任务、对话、进度、NPC、镜头和音频。hero.gd 管理碰撞、寻路和朝向，people/figure.gd 按镜头方向和装备选择像素帧。interface.gd 绘制 HUD、行囊和舆图。journey.json 记录原始坐标、路点、物品和区域。
+- `blender/` 仅用于场景制作。新路线的布局、建模、导出、视线和净空检查见 [HANDOFF.md](HANDOFF.md)。
+- `trails/paths.gd` 负责通行，`trails/scenery.gd` 加载栈道、风车、灯火和荷塘。`trails/journey.gd` 管理机位和收藏，`trails/guide.gd` 绘制行记及地图标识。
+- 运行 `godot --headless --path . --script res://tools/hd2d/check_trails.gd` 校验绕行、寻路、观景和防穿越。设置 RESULTS 为可写目录时，还会写入隔离的测试存档并读回。
+- 图形模式运行 `godot --path . res://main.tscn -- --check` 检查主线。运行 `godot --headless --path . --script res://tools/check_river.gd` 检查归潮篇的两条互补路线、托付和藏物。
+- 安装 Godot 4.8 的 Windows 导出模板后，在工程外的空目录导出 `godot --headless --path . --export-release "Windows Desktop" "../发行/青溪初晓.exe"`。同名 PCK 放在 EXE 旁，发行时保留 Godot 许可说明。资源包同时包含两个场景和共用图集。

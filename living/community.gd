@@ -51,7 +51,7 @@ func can_open():
 	if game.world_time.preview>=0:
 		game.notice("按 F9 离开时辰预览，再打开生活簿。")
 		return false
-	if game.farewell_preview or game.bridge_preview:
+	if game.farewell_preview or game.bridge_preview or game.trail_demo:
 		game.notice("剧情试玩不写存档，请从主菜单进入田园生活。")
 		return false
 	return not (game.farewell or game.bridge_scene or game.dialogue.speaker or game.ui.mode or game.arriving or game.preparing)
@@ -140,7 +140,7 @@ func _input(e):
 
 func nearby(point):
 	if not game or game.shop.visible or game.overview or game.inside or game.world_time.preview>=0:return ""
-	if game.bridge_preview or game.farewell_preview:return ""
+	if game.bridge_preview or game.farewell_preview or game.trail_demo:return ""
 	for row in SPOTS:
 		if row[0]=="gate" and not game.economy.sealed():continue
 		if point.distance_to(row[2])<row[3]:return row[1]

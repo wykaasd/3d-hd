@@ -1,0 +1,14 @@
+config_version=5
+[application]
+config/name="人物攻击法术动画验证 · 像素拳剑对比"
+run/main_scene="res://stage.tscn"
+config/features=PackedStringArray("4.8","GL Compatibility")
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+[rendering]
+renderer/rendering_method="gl_compatibility"
+anti_aliasing/quality/msaa_3d=2
+lights_and_shadows/directional_shadow/size=4096

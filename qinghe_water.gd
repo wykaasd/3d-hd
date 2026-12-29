@@ -54,19 +54,22 @@ static func shade(point:Vector3,town,water_rocks)->Vector2:
 	var warm=0.
 	if point.x<104:
 		cold=1.-smoothstep(2.,4.5,absf(point.z-3.))
+		warm=(1.-smoothstep(.12,2.21,absf(absf(point.z-3.)-2.34)))*(1.-smoothstep(.31,3.3,absf(absf(point.x-94.)-5.)))
 	elif point.z<60:
 		for x in plan.bridges:
 			var dx=absf(point.x-x)
 			if dx>7.:continue
 			var width=3. if x==235 else 2.2
 			cold=maxf(cold,1.-smoothstep(width-.4,width+2.15,dx))
-			# Only the covered bridge and the north landing of the stone
-			# bridge have lanterns. The wooden crossing remains unlit.
+			# Light the new bridge ends, and the mid-span stone lanterns.
 			if x==235:
 				var ends=absf(point.z-town.profile_at(plan.river,x).x)
 				warm=maxf(warm,(1.-smoothstep(.0,1.8,absf(dx-2.54)))*smoothstep(1.,5.,ends))
 			elif x==182:
-				warm=maxf(warm,(1.-smoothstep(.0,2.2,absf(dx-4.)))*(1.-smoothstep(42.,49.,point.z)))
+				var d:=absf(point.z-48.)
+				warm=maxf(warm,(1.-smoothstep(.0,2.2,absf(dx-2.59)))*(1.-smoothstep(.44,3.1,minf(d,absf(d-7.15)))))
+			else:
+				warm=maxf(warm,(1.-smoothstep(.0,1.77,absf(dx-2.08)))*(1.-smoothstep(.4,3.5,absf(absf(point.z-46.)-5.58))))
 	else:
 		# Contact under the three slips and the two low wings of the quay.
 		if p.y>71.0 and p.x>168. and p.x<196.:
@@ -74,7 +77,8 @@ static func shade(point:Vector3,town,water_rocks)->Vector2:
 			var run:=maxf(absf(p.x-182.)-11.,absf(p.y-78.65)-1.1)
 			var deck:=maxf(absf(p.x-182.)-2.5,absf(p.y-79.6)-2.1)
 			cold=maxf(cold,1.-smoothstep(.05,1.47,minf(minf(run,deck),maxf(slip-1.,p.y-78.6))))
-			var glint:=absf(absf(p.x-182.)-2.17)
+			var glint:=absf(absf(p.x-182.)-2.73)
+			warm=maxf(warm,.66*(1.-smoothstep(2.5,5.8,absf(absf(p.x-182.)-6.47)))*(1.-smoothstep(.71,3.,absf(p.y-77.7))))
 			warm=maxf(warm,(1.-smoothstep(.05,1.5,glint))*(1.-smoothstep(.3,4.4,absf(p.y-81.55))))
 		for x in [172,182,192]:
 			if absf(p.x-x)>3.5:continue

@@ -18,7 +18,10 @@ void fragment() {
 	#endif
 	vec4 occluder=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,z,1.);
 	float gap=occluder.z/occluder.w-VERTEX.z;
-	if (gap<.08) discard;
+	// Leave feet naturally behind handrails and planks. Only use the
+	// occlusion cue where the player's silhouette is actually obscured.
+	float low=1.-smoothstep(39.,53.,mod(UV.y*512.,64.));
+	if (gap<.08||low<.015) discard;
 	vec2 d=1./vec2(textureSize(sheet,0));
 	vec2 center=(floor(UV/d)+.5)*d;
 	float inside=textureLod(sheet,center,0.).a;
@@ -30,5 +33,5 @@ void fragment() {
 	}
 	if (rim < .45) discard;
 	ALBEDO=mix(vec3(.38,.19,.06),vec3(1.,.86,.53),inside);
-	ALPHA=mix(.38,.94,inside)*smoothstep(.08,.29,gap);
+	ALPHA=mix(.34,.81,inside)*smoothstep(.08,.29,gap)*low;
 }

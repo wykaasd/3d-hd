@@ -4,9 +4,9 @@ extends Node3D
 # whole stands of maples without tracking individual trees in _process.
 enum Kind { MAPLE, CAMPHOR, BAMBOO, GRASS, LITTER, DRIFT }
 const TREES = [
-	preload("res://art/maple.webp"),
-	preload("res://art/camphor.webp"),
-	preload("res://art/bamboo.webp"),
+	preload("res://yunxiu/grove/maple.png"),
+	preload("res://yunxiu/grove/camphor.png"),
+	preload("res://yunxiu/grove/bamboo.png"),
 ]
 const CELL = 36.0
 const TREE_SHADER = preload("res://luoxia/maple.gdshader")
@@ -29,13 +29,7 @@ func build(ridge):
 		var paint := ShaderMaterial.new()
 		if kind < Kind.GRASS:
 			paint.shader = TREE_SHADER
-			# The source sprites have mipmaps disabled for the town. Generate a
-			# private mip chain so fine foliage stays stable on the distant hills.
-			var image: Image = TREES[kind].get_image()
-			var tex: Texture2D = TREES[kind]
-			if image != null and not image.is_compressed() and image.generate_mipmaps() == OK:
-				tex = ImageTexture.create_from_image(image)
-			paint.set_shader_parameter("crown",tex)
+			paint.set_shader_parameter("crown",TREES[kind])
 			paint.set_shader_parameter("species",kind)
 		else:
 			paint.shader = LEAF_SHADER

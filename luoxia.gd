@@ -7,14 +7,19 @@ var districts = data.districts
 var terrain = preload("res://luoxia/land.gd").new()
 var forest = preload("res://luoxia/forest.gd").new()
 var assets := {}
+var arcade=preload("res://yunxiu/arcade.gd").new()
+var paints:Array[ShaderMaterial]=[]
 var scenery := []
+var canopy:MeshInstance3D
+var roof_cut:=0.
 var sight=preload("res://luoxia/cover.gd").new()
-var paint := ShaderMaterial.new()
 var lake_material: ShaderMaterial
+var cascade=preload("res://yunxiu/cascade.gd").new()
 var fall:=ShaderMaterial.new()
-var clouds: Array[ShaderMaterial] = []
+var clouds: Array[Array] = []
 var font := SystemFont.new()
 var looking := false
+var dial_view:=0.
 var reveal := 0.0
 var time := 0.0
 var lights := []
@@ -41,7 +46,7 @@ func plantable(point: Vector2, margin: float) -> bool:
 # and the player. Lift the boom enough to keep the entire sightline clear.
 func camera_lift(focus: Vector3, eye: Vector3) -> float:
 	var lift := 0.0
-	var count := ceili(focus.distance_to(eye)/.55)
+	var count := maxi(1,ceili(focus.distance_to(eye)/.29))
 	for i in range(1,count+1):
 		var fraction := float(i)/count
 		var p := focus.lerp(eye,fraction)
@@ -50,23 +55,30 @@ func camera_lift(focus: Vector3, eye: Vector3) -> float:
 		lift=maxf(lift,gap/fraction)
 	return lift
 
+# The old vertical correction doubled the distance to the hero when turning
+# uphill in the gully. Retract on the already cleared ray so the depth,
+# player height in frame and response to the wheel stay consistent.
+func clear_eye(focus:Vector3,eye:Vector3)->Vector3:
+	var lift:=camera_lift(focus,eye)
+	if lift<=.0001:return eye
+	var radius:=focus.distance_to(eye)
+	var ray:=eye+Vector3.UP*lift-focus
+	return focus+ray.normalized()*radius
+
 func _ready():
 	font.font_names=PackedStringArray(["KaiTi","STKaiti","Microsoft YaHei"])
 	terrain.build(data)
 	earth.shader=preload("res://luoxia/earth.gdshader")
-	earth.set_shader_parameter("lithic",preload("res://art/stone.webp"))
+	earth.set_shader_parameter("lithic",preload("res://yunxiu/swatch/Fieldstone.png"))
+	earth.set_shader_parameter("flags",preload("res://yunxiu/swatch/Ashlar.png"))
+	earth.set_shader_parameter("grass",preload("res://yunxiu/swatch/Grass.png"))
+	earth.set_shader_parameter("grit",preload("res://yunxiu/swatch/Earth.png"))
+	earth.set_shader_parameter("slab",preload("res://yunxiu/swatch/Slab.png"))
+	earth.set_shader_parameter("flat_pass",OS.get_environment("QX_MATERIALS")=="flat")
+	earth.set_shader_parameter("clay",OS.get_environment("QX_MATERIALS")=="clay")
 	# Exclude terrain below the water plane from the reflected camera.
 	instance("Ground",terrain.mesh,earth).layers=2
-	paint.shader=preload("res://luoxia/mineral.gdshader")
-	paint.set_shader_parameter("fibres",preload("res://art/qinghe_fibres.png"))
-	paint.set_shader_parameter("tiles",preload("res://art/qinghe_tiles.png"))
-	paint.set_shader_parameter("lithic",preload("res://art/stone.webp"))
-	paint.set_shader_parameter("court_origin",Vector2(data.school.center[0],data.school.center[1]))
-	var library=preload("res://models/luoxia.glb").instantiate()
-	for node in library.find_children("*","MeshInstance3D",true,false):
-		assets[str(node.name)]=node.mesh
-		node.mesh.surface_set_material(0,paint)
-	library.free()
+	arcade.add(self,"sanctuary")
 	architecture()
 	school=preload("res://tangmen/school.gd").new()
 	add_child(school)
@@ -77,8 +89,8 @@ func _ready():
 	add_child(medicine)
 	medicine.build(self)
 	sight.prepare(scenery)
-	var masonry=preload("res://luoxia/masonry.gd").new()
-	instance("Footpaths",masonry.build(terrain,data),paint)
+	# Stairs and bridge structure are drawn by Yunxiu Stage. The grid still
+	# supplies height, collision, stair projection and route reservations.
 	water_and_clouds()
 	add_child(forest)
 	forest.build(self)
@@ -98,7 +110,7 @@ func prop(id:String, p:Vector2, angle:=0., base:float=-1., size:=1.) -> MeshInst
 	node.position=Vector3(p.x,h,p.y)
 	node.rotation.y=angle
 	node.scale=Vector3.ONE*size
-	if id!="StoneLamp":
+	if id!="MapleCanopy":
 		scenery.append([node,(node.transform*node.get_aabb()).grow(.18)])
 	return node
 
@@ -133,7 +145,7 @@ func architecture():
 	# Leave the view through the ring open. The two feet are outside the fork.
 	for x in [199.53,202.47]:terrain.reserve(Vector2(x,-164.48),.54,true)
 	terrain.reserve(Vector2(201,-163.9),2.35)
-	var rim_pine:=prop("OldPine",Vector2(196.25,-165.78),-.66,-1.,.87)
+	var rim_pine:=prop("OldPine",Vector2(196.25,-165.78),-.033,-1.,.87)
 	terrain.reserve(Vector2(rim_pine.position.x,rim_pine.position.z),1.44)
 	var stele:=prop("Tablet",Vector2(184.92,-79),-.32)
 	sign_at(stele,"落\n霞\n岭",Vector3(0,1.2,.33),.0049,Color("942517"))
@@ -144,6 +156,7 @@ func architecture():
 	for x in [136.,142.]: lamp(Vector3(x,45.1,-190.05))
 	for x in range(135,144): terrain.reserve(Vector2(x,-193),3.31,true)
 	prop("MaplePavilion",Vector2(148,-99),0,9.5)
+	canopy=prop("MapleCanopy",Vector2(148,-99),0,9.5)
 	lamp(Vector3(148,11.85,-99))
 	for i in 6:
 		var r:=TAU*i/6.
@@ -177,8 +190,7 @@ func water_and_clouds():
 		var plane:=PlaneMesh.new()
 		plane.size=Vector2(pool[2],pool[3])*2.4
 		var water:=ShaderMaterial.new()
-		water.shader=preload("res://luoxia/lake.gdshader")
-		water.set_shader_parameter("flow",preload("res://art/qinghe_fibres.png"))
+		preload("res://yunxiu/waterways.gd").dress(water,4)
 		pools.append(water)
 		if pool==data.pools[0]: lake_material=water
 		water.set_shader_parameter("waterfall",pool==data.pools[1])
@@ -186,19 +198,7 @@ func water_and_clouds():
 		node.position=Vector3(pool[0],pool[4],pool[1])
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.layers=2
-	fall.shader=preload("res://luoxia/fall.gdshader")
-	fall.set_shader_parameter("flow",preload("res://art/qinghe_fibres.png"))
-	for strand in [[134.,-141.7,4.25,26.58],[132.28,-141.,1.18,26.18],[135.72,-141.5,.86,26.33]]:
-		var st:=SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for i in 24:
-			for corner in [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]:
-				var t:float=(i+corner[1])/24.
-				var width:float=strand[2]*(1.0+.12*t+.03*cos(t*23.0))
-				st.set_uv(Vector2(corner[0],t))
-				st.add_vertex(Vector3(strand[0]+width*(corner[0]-.5),lerpf(strand[3],15.64,t*t),lerpf(strand[1],-138.,t)))
-		var ribbon:=instance("Waterfall",st.commit(),fall)
-		ribbon.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cascade.build(self,fall)
 	for item in [[134,16.9,-137,15,4,0],[167,9.15,-101,30,3.5,.53],[144,27,-149,15,4,0],
 			[207,27,-170,32,10,.3],[174,33,-163,26,5,-.3],[147,33,-183,38,10,.7],
 			[137,36,-176,28,9,-.6],[172,38,-195,50,11,0],[127,41,-202,53,10,-.3],
@@ -211,7 +211,7 @@ func water_and_clouds():
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.position=Vector3(item[0],item[1],item[2])
 		node.rotation.y=item[5]
-		if item[1]>=44: clouds.append(mist)
+		clouds.append([mist,float(item[1])])
 
 func reflection(viewport:SubViewport, mirror: Camera3D, eye:Vector3, aim:Vector3, enabled:bool):
 	var water_level:float=data.pools[0][4]
@@ -219,6 +219,7 @@ func reflection(viewport:SubViewport, mirror: Camera3D, eye:Vector3, aim:Vector3
 	if not enabled: return
 	viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	lake_material.set_shader_parameter("reflection",viewport.get_texture())
+	lake_material.set_shader_parameter("aspect",get_viewport().get_visible_rect().size.aspect()/Vector2(viewport.size).aspect())
 	mirror.position=Vector3(eye.x,2*water_level-eye.y,eye.z)
 	mirror.look_at(Vector3(aim.x,2*water_level-aim.y,aim.z))
 
@@ -227,22 +228,19 @@ func step(eye:Vector3, feet:Vector3, wide:bool, delta:float, calendar, clean:boo
 	visible=feet.x>95 and (feet.z< -21 or wide)
 	if not visible: return
 	school.parts["EastRotor"].rotation.z=time*.29
+	school.firelight(feet,wide,time)
 	var camera:=get_viewport().get_camera_3d()
 	if wide and school.panorama and camera:
 		eye=school.overlook(camera)
 	if not wide:school.panorama=false
 	if not wide and reveal==0. and "town_env" in get_parent():
-		var estate:float=smoothstep(129.,143.,-feet.z)
-		var env:Environment=get_parent().town_env
-		env.fog_depth_end+=estate*60.
-		env.fog_depth_begin+=estate*16.
 		var adjusted:Vector3=school.frame(camera,feet,eye)
 		if not adjusted.is_equal_approx(eye):
 			eye=adjusted
-			var lift:=camera_lift(feet+Vector3.UP*.78,eye)
-			if lift>.001:
+			var safe_eye:=clear_eye(feet+Vector3.UP*.78,eye)
+			if not eye.is_equal_approx(safe_eye):
 				var aim:=eye-camera.global_basis.z*eye.distance_to(feet)
-				eye.y+=lift
+				eye=safe_eye
 				camera.global_position=eye
 				camera.look_at(aim)
 	residents.tick(eye,feet,wide,delta,clean)
@@ -251,12 +249,26 @@ func step(eye:Vector3, feet:Vector3, wide:bool, delta:float, calendar, clean:boo
 	forest.update_view(eye,feet,wide,delta,climate)
 	earth.set_shader_parameter("climate",climate)
 	earth.set_shader_parameter("wet",calendar.wet)
-	paint.set_shader_parameter("snow",calendar.snow)
-	paint.set_shader_parameter("night",calendar.darkness)
-	paint.set_shader_parameter("wet",calendar.wet)
+	for swatch in paints:
+		swatch.set_shader_parameter("snow",calendar.snow)
+		swatch.set_shader_parameter("wet",calendar.wet)
+		swatch.set_shader_parameter("night",calendar.darkness)
 	fall.set_shader_parameter("night",calendar.darkness)
+	cascade.step(feet,calendar.darkness,wide)
 	for material in pools:
 		material.set_shader_parameter("climate",climate)
+	var span:=Vector2(feet.x,feet.z).distance_to(Vector2(148.,-99.))
+	var opening:=0. if wide else 1.-smoothstep(2.07,3.11,span)
+	if not wide and opening<1. and span<24.:
+		var point:=feet+Vector3.UP*.866
+		var distance_y:=eye.y-point.y
+		if distance_y>1.:
+			var line:=point.lerp(eye,clampf((12.98-point.y)/distance_y,0.,1.))
+			var radius:=Vector2(line.x-148.,line.z+99.).length()
+			opening=maxf(opening,1.-smoothstep(3.23,4.031,radius))
+	roof_cut=opening if delta==0. or wide else move_toward(roof_cut,opening,delta*5.19)
+	var lid:ShaderMaterial=canopy.mesh.surface_get_material(0)
+	lid.set_shader_parameter("threshold_cut",roof_cut)
 	var cut:float=school.threshold(eye,feet,wide,delta)
 	for entry in scenery:
 		var front:bool=entry[0].name in school.FRONT
@@ -269,8 +281,14 @@ func step(eye:Vector3, feet:Vector3, wide:bool, delta:float, calendar, clean:boo
 		light.visible=(not wide or school.panorama) and evening*falloff>.001
 		if light.visible: light.light_energy=(1.28+.05*sin(time*3.+light.position.x))*evening*falloff
 	var opacity=smoothstep(11.,22.,Vector2(feet.x,feet.z).distance_to(LODGE))
-	for cloud in clouds:
-		var mist:=lerpf(.055,.39+.08*sin(time*.32),opacity*(1.-reveal))
+	for row in clouds:
+		var cloud:=row[0] as ShaderMaterial
+		var level:float=row[1]
+		var mist:=.169+.036*sin(time*.49+level)
+		if level>43.:mist=lerpf(.045,.364+.071*sin(time*.32),opacity*(1.-reveal))
+		elif level>30.:mist*=1.38-.59*reveal
+		elif is_equal_approx(level,27.):mist*=1.-.81*dial_view
+		elif is_equal_approx(level,16.9):mist=.28
 		cloud.set_shader_parameter("density",mist*(.57 if wide else 1.))
 		cloud.set_shader_parameter("mist_color",Color("f0e6db").lerp(Color("6c7994"),evening))
 

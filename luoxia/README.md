@@ -8,9 +8,9 @@
 
 山路树冠在生成时依据路面和高差分层。靠近镜头的树叶只在人物轮廓附近让开。建筑和路牌先检查外框，再用实际模型检测头、胸和下身三条视线。连续遮挡 0.18 秒才扩大范围，空隙短于 0.46 秒时保持原状态。唐门山门内外采用不同的过门位置，跨过门槛后门楼和前墙一起让开。V 全山视角恢复建筑。
 
-重建唐门建筑时，从工程根目录用 Blender 的 Python 运行 `blender/tang_school.py`。入口调用同目录的 `tang_gate.py`、`tang_flanks.py`、`tang_hall.py` 和 `tang_court.py`，输出 `blender/tang_school.blend` 和 `models/tang_school.glb`。再运行同目录的 `estate.py` 重建两翼、主殿、桥梁与长阶，输出 `estate.blend` 和 `models/estate.glb`。千机殿及山门题字和入院镜头由 `tangmen/school.gd` 控制。
+唐门前院使用 `models/yunxiu_tang.glb`，上院使用 `models/yunxiu_highcourt.glb`。两者分别由 `blender/yunxiu/tang.py` 和 `highcourt.py` 从原版的构件数据重建。题字、轮轴、炉火、入院与千机殿镜头见 `tangmen/school.gd`。
 
-用 Godot 4.8 打开 `luoxia/preview.tscn` 按 F6，或在 Windows 上双击 `ridge_view.cmd`，直接查看地图和四人。← / → 切换景点，0 看全山，1 回唐门，2–5 依次查看唐明伟、谭祥贵、顾嘉诚、谭博之。按住左键旋转视角，滚轮缩放，H 隐藏名牌和操作提示。独立查看使用秋日光照，不读写存档。
+用 Godot 4.8 打开 `luoxia/preview.tscn` 按 F6，或在 Windows 上双击 `ridge_view.cmd`，直接查看地图和四人。← / → 切换景点，0 看全山，1 回唐门，2–5 依次查看唐明伟、谭祥贵、顾嘉诚、谭博之。按住左键旋转视角，滚轮缩放，H 隐藏名牌和操作提示。独立查看默认使用秋日光照，Ctrl + 1 至 8 可试灯，Ctrl + 0 复原，Ctrl + F 开关景深。预览不读写存档。
 
 ## 在完整工程中步行
 
@@ -48,9 +48,9 @@ Godot 4.8 打开项目。F5 从青溪村开始。单独打开 `luoxia.tscn` 按 
 
 ## Blender 资产
 
-山门与练武场的基础模型见 `blender/tang_school.blend`，对应运行时资源为 `models/tang_school.glb`。人物图集见[像素人物说明](../people/README.md)。前庭以 `luoxia.json` 中的 `school` 为原点，山城其它建筑采用全局坐标。地台、楼梯与桥面由 `tangmen/terraces.gd` 定义，弟子和工匠由 `tangmen/disciples.gd` 摆放。改动行走范围后运行 `godot --headless --path . --script tools/navigation.gd -- --bake`。
+前庭以 `luoxia.json` 中的 `school` 为原点，山城其它建筑采用全局坐标。地台、楼梯与桥面由 `tangmen/terraces.gd` 定义，弟子和工匠由 `tangmen/disciples.gd` 摆放。[人物说明](../people/README.md) 记录八向图集的映射。
 
-用 Blender 打开 `blender/luoxia.blend` 可查看七个可编辑模块。运行时加载 `models/luoxia.glb` 中每个对象的局部网格。建筑正面朝 Godot +Z，地面中心为原点。保持对象名、单位缩放和顶点色属性 `Paint`。地形、石阶、桥和林木由 Godot 按路线生成，Blender 文件内只摆放模型库。
+可编辑模型在 `blender/yunxiu/`。山庄、寺墙、凉亭和古松用 `yunxiu_sanctuary.blend`，远山用 `yunxiu_horizon.blend`，栈道与观景台用 `yunxiu_hiking.blend`。建筑正面朝 Godot +Z。请保留原点、单位、对象名、颜色属性、材质名和米制 UV。古松的针叶用 `yunxiu/swatch/Needles.png` 做透明裁切。下列为场景中的部分模块。
 
 | 对象 | 用途 |
 | --- | --- |
@@ -61,7 +61,7 @@ Godot 4.8 打开项目。F5 从青溪村开始。单独打开 `luoxia.tscn` 按 
 下面的命令在工程根目录执行。重建脚本会覆盖同名 Blend 和 GLB，手工修模前另存副本。建模已用 Blender Python 5.3.1 测试。
 
 ```sh
-blender -b -t 4 --python blender/luoxia.py
+blender -b -t 4 --python blender/yunxiu/sanctuary.py
 godot --headless --path . --import
 ```
 
@@ -75,4 +75,4 @@ godot --path . -- --check-ridge
 godot --path . -- --check
 ```
 
-场景参考来自[江苏省林业局的栖霞山虎山森林步道介绍](https://lyj.jiangsu.gov.cn/art/2024/5/22/art_88444_11250365.html)与[南京市文联的栖霞秋景记录](https://wl.nanjing.gov.cn/wlzx/202512/t20251209_5709911.html)。项目保留原有角色、树木贴图和音频。未引入景区照片。
+场景参考来自[江苏省林业局的栖霞山虎山森林步道介绍](https://lyj.jiangsu.gov.cn/art/2024/5/22/art_88444_11250365.html)与[南京市文联的栖霞秋景记录](https://wl.nanjing.gov.cn/wlzx/202512/t20251209_5709911.html)。人物与树木使用云岫版资源，音频沿用原作。未引入景区照片。

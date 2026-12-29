@@ -16,5 +16,5 @@ void fragment(){
 	float rim=smoothstep(1.55,7.,distance_to_player);
 	float face=.78+.22*max(0.,NORMAL.y);
 	ALBEDO=mix(vec3(.31,.374,.40),paint,.65)*face*mix(vec3(1.),vec3(.32,.44,.72),night);
-	ALPHA=.058*rim*sight_amount;
+	ALPHA=.009*rim*sight_amount;
 }

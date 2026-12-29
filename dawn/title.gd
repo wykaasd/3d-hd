@@ -34,7 +34,7 @@ var note=""
 var origin_row=1
 
 func _ready():
-	get_window().title="青溪初晓 · 山水行记"
+	get_window().title="青溪初晓 · 云岫"
 	if get_tree().get_meta("hd2d_return",false):
 		intro=4.
 		get_tree().set_meta("hd2d_return",false)
@@ -149,8 +149,8 @@ func paint():
 	var alpha=smoothstep(2.13,2.89,intro)
 	overlay.draw_rect(Rect2(436,186,24,37),Color(.66,.16,.095,alpha))
 	overlay.draw_rect(Rect2(438,188,20,33),Color(PAPER,alpha*.62),false,.9)
-	word("青",435,203,14,Color(PAPER,alpha),26)
-	word("溪",435,218,14,Color(PAPER,alpha),26)
+	word("云",435,203,14,Color(PAPER,alpha),26)
+	word("岫",435,218,14,Color(PAPER,alpha),26)
 	if page=="main":
 		for i in ITEMS.size():
 			var y=288.+i*47.

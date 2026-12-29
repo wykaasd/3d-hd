@@ -7,7 +7,7 @@ const FOCUS=preload("res://focus.gdshader")
 const LITE=preload("res://quality/soft.gdshader")
 const SURFACES=[
 	preload("res://village_surface.gdshader"),preload("res://painted.gdshader"),
-	preload("res://street.gdshader"),preload("res://luoxia/mineral.gdshader"),
+	preload("res://street.gdshader"),
 	preload("res://luoxia/earth.gdshader")]
 const SCALES=[60,70,80,90,100,110,120,130,140,150]
 const FIELDS=["scale","shadow","reflection","detail","post","aa","fps"]
@@ -158,7 +158,7 @@ func _apply():
 	game.stream_surface.set_shader_parameter("mirrored",settings.reflection>0)
 	# Existing occlusion copies stay in sync. New copies inherit the
 	# parameter from their source when entering a building later.
-	for paint in [game.ridge.paint,game.ridge.earth,game.town.pavement]:_material(paint)
+	for paint in [game.ridge.earth,game.town.pavement]:_material(paint)
 	for group in [game.town.paints,game.surfaces._finishes.values(),
 			game.ridge.sight.materials.values(),game.roof_sight.layers.values()]:
 		for paint in group:_material(paint)

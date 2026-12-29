@@ -30,6 +30,8 @@ func dissolve(mesh,amount):
 	if originals[mesh] is ShaderMaterial:
 		material.set_shader_parameter("night",originals[mesh].get_shader_parameter("night"))
 		# Reused roof layers must reflect the season after sleeping or loading.
+		if material.shader==preload("res://pharmacy.gdshader"):
+			material.set_shader_parameter("sky_light",originals[mesh].get_shader_parameter("sky_light"))
 		if material.shader==preload("res://village_surface.gdshader"):
 			for key in ["weather","tint"]:
 				material.set_shader_parameter(key,originals[mesh].get_shader_parameter(key))
@@ -71,6 +73,13 @@ func building(node,bounds,eye,focus,covered,delta,snap):
 	if not covered and not states.has(node):return
 	var amount=transition(node,covered,delta,snap)
 	var base=node.mesh.surface_get_material(0)
+	if node.name.begins_with("House"):
+		var bay:MeshInstance3D=node.get_node_or_null("InnerBay")
+		if bay:
+			bay.visible=amount>.001
+			if bay.visible:
+				bay.set_instance_shader_parameter("open_bay",amount)
+				bay.set_instance_shader_parameter("actor_feet",focus)
 	if amount>0.:
 		if not node.material_override:
 			node.material_override=base.duplicate()

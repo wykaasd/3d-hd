@@ -2,12 +2,9 @@ extends Node3D
 ## The imported mesh is visual only. Traversal uses the measured planes in
 ## Paths, and Luoxia's heightfield. Lamps, water and trees share main's clock.
 const Paths=preload("res://trails/paths.gd")
-const LIBRARY=preload("res://models/trails.glb")
 const MOVED := [[36.86,-2.47,41.44,-9.4],[39.70,-4.20,29.20,-9.90]]
 const LIGHTS := [[32.55,3.29,-7.31],[37.55,3.29,-7.31],[57.95,1.71,10.83],
-	[171.58,2.85,77.64],[180.42,3.3,77.8],[183.59,3.3,77.8],[192.43,2.85,77.64],
-	[179.24,2.1,81.49],[184.74,2.1,81.49],[201.,32.,-163.94]]
-var finish:=ShaderMaterial.new()
+	[201.,32.,-163.94]]
 var water:=ShaderMaterial.new()
 var lamps:Array[OmniLight3D]=[]
 var rotor:MeshInstance3D
@@ -21,22 +18,28 @@ func bind(game) -> void:
 	game.add_child(self)
 	_field_edges(game)
 	if DisplayServer.get_name()!="headless":_make_room(game.land.get_node("Village"))
-	finish.shader=preload("res://trails/lacquer.gdshader")
-	finish.set_shader_parameter("fibres",preload("res://art/qinghe_fibres.png"))
-	finish.set_shader_parameter("lithic",preload("res://art/qinghe_stone.png"))
-	water.shader=preload("res://trails/lotus.gdshader")
+	preload("res://yunxiu/waterways.gd").dress(water,3)
 	water.set_shader_parameter("reflection",game.reflected.get_texture())
-	var model:=LIBRARY.instantiate()
-	add_child(model)
-	for node:MeshInstance3D in model.find_children("*","MeshInstance3D",true,false):
-		var id:=str(node.name)
-		pieces[id]=node
-		node.material_override=finish
-		if id=="Wind_Rotor":rotor=node
-		if id=="Lotus_Pool":
-			node.layers=2
-			node.material_override=water
-			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Build the water alone from the very same boundary as the walk grid.
+	# The structures, banks and every decorative rock live in Yunxiu Stage.
+	var pond:Dictionary=Paths.fields.solids[-1]
+	var rim:=PackedVector3Array()
+	for p in pond.outline:rim.append(Vector3(p[0],pond.top,p[1]))
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in rim.size():
+		for v in [Vector3(57.28,pond.top,9.52),rim[j-1],rim[j]]:
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(v.x,v.z))
+			st.add_vertex(v)
+	var pool:=MeshInstance3D.new()
+	pool.mesh=st.commit()
+	pool.layers=2
+	pool.name="Lotus_Pool"
+	pool.material_override=water
+	pool.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pieces.Lotus_Pool=pool
+	add_child(pool)
 	for site in LIGHTS:
 		var lamp:=OmniLight3D.new()
 		lamp.position=Vector3(site[0],site[1],site[2])
@@ -134,10 +137,6 @@ func step(game,delta:float) -> void:
 	if not visible:return
 	var weather=game.world_time
 	var env:=Vector4(weather.snow,weather.wet,weather.darkness,maxf(weather.spring,weather.summer))
-	finish.set_shader_parameter("climate",env)
-	finish.set_shader_parameter("focus",p+Vector3.UP*.87)
-	finish.set_shader_parameter("cutaway",not game.overview)
-	finish.set_shader_parameter("breeze",1.+weather.air.z*.68)
 	water.set_shader_parameter("climate",env)
 	water.set_shader_parameter("mirrored",false)
 	phase=fposmod(phase+delta*(.281+.15*weather.air.x+.11*weather.air.z),TAU)
@@ -146,12 +145,7 @@ func step(game,delta:float) -> void:
 		lamp.visible=weather.darkness>.015 and lamp.position.distance_squared_to(p)<37.*37.
 		if lamp.visible:
 			lamp.light_energy=weather.darkness*(1.19+.081*sin(4.6*game.clock+lamp.position.x))
-	for id:String in pieces:
-		var piece:MeshInstance3D=pieces[id]
-		if id.begins_with("Port"):piece.visible=game.in_town and (game.overview or p.z>10.)
-		elif id.begins_with("Cliff"):piece.visible=game.on_ridge
-		elif id.begins_with("Mill"):piece.visible=p.x<32.
-		else:piece.visible=p.x<109 and p.z> -29 and p.z<49 and not game.overview
+	pieces.Lotus_Pool.visible=game.overview or (p.x<109 and p.z> -29 and p.z<49)
 
 func reflect(game) -> bool:
 	# Use the existing half-resolution viewport only when the pond is visible.

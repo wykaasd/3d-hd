@@ -1,0 +1,762 @@
+{
+  "QX001": {
+    "name": "青溪村·娘",
+    "image": "QX001_walk_iso8.png",
+    "metadata": "QX001_walk_iso8.meta.json",
+    "sha256": "4712b02156eba5b1464824ff240cf06d77f6723bcb2ac420c8435fa918f6a113",
+    "gameCode": "mother",
+    "height": 1.6
+  },
+  "QX002": {
+    "name": "云中客·御剑人",
+    "image": "QX002_walk_iso8.png",
+    "metadata": "QX002_walk_iso8.meta.json",
+    "sha256": "688e4fb7c778eedf92d43a4dbdaabc946c87ed93da9016463141d4392c224f4f",
+    "gameCode": "rider",
+    "height": 1.82
+  },
+  "QX003": {
+    "name": "青溪村·周婆婆",
+    "image": "QX003_walk_iso8.png",
+    "metadata": "QX003_walk_iso8.meta.json",
+    "sha256": "d3c888da8e4895860d707ef8755421feedb274ffe75cf9249d111b27c9a4c94d",
+    "gameCode": "village_00",
+    "height": 1.53
+  },
+  "QX004": {
+    "name": "青溪村·桃儿",
+    "image": "QX004_walk_iso8.png",
+    "metadata": "QX004_walk_iso8.meta.json",
+    "sha256": "31f8f22dcd26ad4e319147656978fa9f1027f798ffd439f3c4a454077c8a2856",
+    "gameCode": "village_01",
+    "height": 1.12
+  },
+  "QX005": {
+    "name": "青溪村·石头",
+    "image": "QX005_walk_iso8.png",
+    "metadata": "QX005_walk_iso8.meta.json",
+    "sha256": "61c3cf095da568bbf9d046367bcb0164631fa0c2c2201d660549e47a5b371c14",
+    "gameCode": "village_02",
+    "height": 1.21
+  },
+  "QX006": {
+    "name": "青溪村·柳伯",
+    "image": "QX006_walk_iso8.png",
+    "metadata": "QX006_walk_iso8.meta.json",
+    "sha256": "ad6710a5b2af01a6d1f0caf9cb20f3d6513c72252f5aefe6731806a5c9a5f859",
+    "gameCode": "village_03",
+    "height": 1.67
+  },
+  "QX007": {
+    "name": "青溪村·田叔",
+    "image": "QX007_walk_iso8.png",
+    "metadata": "QX007_walk_iso8.meta.json",
+    "sha256": "dae32b0d6e3346073648a5d8d1bdaf173b1993be56cb92b5bcf1a90308e13714",
+    "gameCode": "village_04",
+    "height": 1.76
+  },
+  "QX008": {
+    "name": "青溪村·桂婶",
+    "image": "QX008_walk_iso8.png",
+    "metadata": "QX008_walk_iso8.meta.json",
+    "sha256": "7079bc293a662ce8bba3288033148c05eb52d28b9cfeaae1d8792e6bddeb4781",
+    "gameCode": "village_05",
+    "height": 1.6
+  },
+  "QX009": {
+    "name": "秋收路·赵叔",
+    "image": "QX009_walk_iso8.png",
+    "metadata": "QX009_walk_iso8.meta.json",
+    "sha256": "5446aab7c94b0141b096cd75a03abf245c2850e2ea1d57149bfadc22f55209ec",
+    "gameCode": "village_06",
+    "height": 1.72
+  },
+  "QX010": {
+    "name": "秋收路·沈婶",
+    "image": "QX010_walk_iso8.png",
+    "metadata": "QX010_walk_iso8.meta.json",
+    "sha256": "5602c1e03a6f2c63ee75fe3cbb2def4d6f876650671881e80b655829260d1f85",
+    "gameCode": "village_07",
+    "height": 1.64
+  },
+  "QX011": {
+    "name": "秋收路·魏叔",
+    "image": "QX011_walk_iso8.png",
+    "metadata": "QX011_walk_iso8.meta.json",
+    "sha256": "5b6d100126cc7c5c794fc53c73a6ccfde46ce99a59fbcdf17e85c49f63e1dc21",
+    "gameCode": "village_08",
+    "height": 1.68
+  },
+  "QX012": {
+    "name": "望山亭·林伯",
+    "image": "QX012_walk_iso8.png",
+    "metadata": "QX012_walk_iso8.meta.json",
+    "sha256": "62787b5c4b59be28b887a2c814ee120363e5c7595d602d340960cd50c2a4d076",
+    "gameCode": "village_09",
+    "height": 1.66
+  },
+  "QX013": {
+    "name": "望山亭·阿梨",
+    "image": "QX013_walk_iso8.png",
+    "metadata": "QX013_walk_iso8.meta.json",
+    "sha256": "86927a890eec67f403342ad7e7cd0eecef9a05232334556e278e8c773109bf16",
+    "gameCode": "village_10",
+    "height": 1.23
+  },
+  "QX014": {
+    "name": "望山亭·陌生少年",
+    "image": "QX014_walk_iso8.png",
+    "metadata": "QX014_walk_iso8.meta.json",
+    "sha256": "a5e3844a627085b9af62354ad3e4dd9c3de721e518b8e4896d1919738c8fbaef",
+    "gameCode": "village_11",
+    "height": 1.58
+  },
+  "QX015": {
+    "name": "清河镇·茶娘芸姐",
+    "image": "QX015_walk_iso8.png",
+    "metadata": "QX015_walk_iso8.meta.json",
+    "sha256": "060fd06ce4575cbfc59e0ec5631971891a5d55b8a0b70d5dde3b9989cced663d",
+    "gameCode": "qh_0",
+    "height": 1.59
+  },
+  "QX016": {
+    "name": "清河埠·船娘春水",
+    "image": "QX016_walk_iso8.png",
+    "metadata": "QX016_walk_iso8.meta.json",
+    "sha256": "2307c0bbbdc2922dabfa581dbce52f0d546d545f6107f063e5ab394a33c983ed",
+    "gameCode": "qh_2",
+    "height": 1.646
+  },
+  "QX017": {
+    "name": "清河镇·巡丁韩武",
+    "image": "QX017_walk_iso8.png",
+    "metadata": "QX017_walk_iso8.meta.json",
+    "sha256": "0f8f30877188e2fdf674e3f9319c1a9ca879ccbdb7e8288683e429335ee403b7",
+    "gameCode": "qh_4",
+    "height": 1.7
+  },
+  "QX018": {
+    "name": "清河镇·方药师",
+    "image": "QX018_walk_iso8.png",
+    "metadata": "QX018_walk_iso8.meta.json",
+    "sha256": "71e8ab5af26bc42ed9ed23489772c2aa2d6d4c3c78ac68ed060b61b5e6b194d5",
+    "gameCode": "qh_10",
+    "height": 1.756
+  },
+  "QX019": {
+    "name": "清河镇·绣娘玉檀",
+    "image": "QX019_walk_iso8.png",
+    "metadata": "QX019_walk_iso8.meta.json",
+    "sha256": "73b3328f4c1f97fab47cb537832e52c9e4087c3f2ace8fb3ef2e358386fa7692",
+    "gameCode": "qh_11",
+    "height": 1.674
+  },
+  "QX020": {
+    "name": "清河镇·信使江川",
+    "image": "QX020_walk_iso8.png",
+    "metadata": "QX020_walk_iso8.meta.json",
+    "sha256": "623ad0505716ec3dfc8210101b45c24cec589fcd8e85cdf1dc25d6086ef83960",
+    "gameCode": "qh_30",
+    "height": 1.756
+  },
+  "XX001": {
+    "name": "青云剑修·林渊",
+    "image": "XX001_walk_iso8.png",
+    "metadata": "XX001_walk_iso8.meta.json",
+    "sha256": "9d850c83cc0179382538c2d94bfd3d12f25ad4462f2c661bb78a2d9d9ac6a841"
+  },
+  "XX002": {
+    "name": "寒霜大师姐·苏清漪",
+    "image": "XX002_walk_iso8.png",
+    "metadata": "XX002_walk_iso8.meta.json",
+    "sha256": "ac9312429dd57033a083afdb0df0cb16a8931f94ef8d616d6df7fa09b4f4643b"
+  },
+  "XX003": {
+    "name": "紫霄雷法修士·陆鸣",
+    "image": "XX003_walk_iso8.png",
+    "metadata": "XX003_walk_iso8.meta.json",
+    "sha256": "55f8ab3c356ddd90b1b17e6b51de6d402bdb1f508fe92c56c100d2ff45af51a6"
+  },
+  "XX004": {
+    "name": "赤霞女剑客·顾红绫",
+    "image": "XX004_walk_iso8.png",
+    "metadata": "XX004_walk_iso8.meta.json",
+    "sha256": "bcc1776bf969e70a91b8cd10ecbfa3135673d22ca40c5deb3fe3d9a184439419"
+  },
+  "XX005": {
+    "name": "太虚符箓道士·周玄清",
+    "image": "XX005_walk_iso8.png",
+    "metadata": "XX005_walk_iso8.meta.json",
+    "sha256": "b508f2240db6f50cd5e0ecf3a244763d65d04782ef4bf55250f8e9c70c576f93"
+  },
+  "XX006": {
+    "name": "碧波水修仙子·沈洛灵",
+    "image": "XX006_walk_iso8.png",
+    "metadata": "XX006_walk_iso8.meta.json",
+    "sha256": "13a2f09e1b5170882df9ddaf63c4cf43fce90f7c569c098c41437e85c89553ae"
+  },
+  "XX007": {
+    "name": "金刚体修师兄·石破天",
+    "image": "XX007_walk_iso8.png",
+    "metadata": "XX007_walk_iso8.meta.json",
+    "sha256": "2d418941b36e8d31514ecb1e04e6179bf0de9b1ecbc21521f8d6f021b5798c8c"
+  },
+  "XX008": {
+    "name": "灵音琴修女弟子·柳如烟",
+    "image": "XX008_walk_iso8.png",
+    "metadata": "XX008_walk_iso8.meta.json",
+    "sha256": "5b82af950c61990a5c6ee126a3105b7ce71be1bede261a59851a72f0129070e3"
+  },
+  "XX009": {
+    "name": "御风枪修·萧长风",
+    "image": "XX009_walk_iso8.png",
+    "metadata": "XX009_walk_iso8.meta.json",
+    "sha256": "d751d86f5f2434437e9a80b1a2da7b256ead1e44e9d34dd8b1d11a129a22a542"
+  },
+  "XX010": {
+    "name": "星辰占卜女修·白星语",
+    "image": "XX010_walk_iso8.png",
+    "metadata": "XX010_walk_iso8.meta.json",
+    "sha256": "cc288f410e334b1e61f32255b2f374aedfa70ce8d796c910a4251d0c9db522e1"
+  },
+  "XX011": {
+    "name": "青云白须掌门·玄阳真人",
+    "image": "XX011_walk_iso8.png",
+    "metadata": "XX011_walk_iso8.meta.json",
+    "sha256": "a8d311b9d8917ede27b62d819e1dab169be58e9bc559eebfa8b61394f572a384"
+  },
+  "XX012": {
+    "name": "丹阁慈眉太上长老·梅姥姥",
+    "image": "XX012_walk_iso8.png",
+    "metadata": "XX012_walk_iso8.meta.json",
+    "sha256": "0fea97749853fdc69e523137a09909b4c917b1c7ddeda42bead29554974d8242"
+  },
+  "XX013": {
+    "name": "执法堂铁面长老·雷刑",
+    "image": "XX013_walk_iso8.png",
+    "metadata": "XX013_walk_iso8.meta.json",
+    "sha256": "645e7b1b0909ef2faa49dae46a15a35e8ac6647492b94374f764cc2abfa38efa"
+  },
+  "XX014": {
+    "name": "寒梅剑宗老祖·冷霜婆婆",
+    "image": "XX014_walk_iso8.png",
+    "metadata": "XX014_walk_iso8.meta.json",
+    "sha256": "4d1a92dd3bd473f389f82b3e20ccffa37c5c8d5ed00fa6afc2725bd53b80fe7d"
+  },
+  "XX015": {
+    "name": "藏经阁白眉老道·守卷翁",
+    "image": "XX015_walk_iso8.png",
+    "metadata": "XX015_walk_iso8.meta.json",
+    "sha256": "c6535cc00f8b4e8da1b1ad07e82f6a7a4a86dc999442f6bd220b24051dd3a5f2"
+  },
+  "XX016": {
+    "name": "灵兽峰驯兽老妪·百兽婆",
+    "image": "XX016_walk_iso8.png",
+    "metadata": "XX016_walk_iso8.meta.json",
+    "sha256": "b1012784b4530b0f377934e94a1b74dc133938900dfa19864bb24df753763ad8"
+  },
+  "XX017": {
+    "name": "独臂断剑剑圣·莫问天",
+    "image": "XX017_walk_iso8.png",
+    "metadata": "XX017_walk_iso8.meta.json",
+    "sha256": "f4f09068d031627b5e7ab7a7e1dde0f27918cf528d8d2a1e0fa31217df37ba7d"
+  },
+  "XX018": {
+    "name": "药王谷白发医仙·素心姑",
+    "image": "XX018_walk_iso8.png",
+    "metadata": "XX018_walk_iso8.meta.json",
+    "sha256": "1edeea4a6fcccb495c5c9a90055fb944cc60e002f1696113bd62a88fff379e17"
+  },
+  "XX019": {
+    "name": "蓬莱竹杖散仙·云游子",
+    "image": "XX019_walk_iso8.png",
+    "metadata": "XX019_walk_iso8.meta.json",
+    "sha256": "81ea0d4b199d6df80e647d1adf952dd374c3c31330359d0bbea9f724e7e71c35"
+  },
+  "XX020": {
+    "name": "铸剑山庄老庄主·欧阳铸",
+    "image": "XX020_walk_iso8.png",
+    "metadata": "XX020_walk_iso8.meta.json",
+    "sha256": "79312634f5557b09e5e59d49c2b13015381bc828fb3a8d82902898e86a3ce05c"
+  },
+  "XX021": {
+    "name": "青云外门扫地道童·小石头",
+    "image": "XX021_walk_iso8.png",
+    "metadata": "XX021_walk_iso8.meta.json",
+    "sha256": "8ba40c8aa82bae9d7dcba570c04ca9526eac260b752f160e1a24be85126155ea"
+  },
+  "XX022": {
+    "name": "丹房烧火小药童·豆豆",
+    "image": "XX022_walk_iso8.png",
+    "metadata": "XX022_walk_iso8.meta.json",
+    "sha256": "c5017ff26891d398259482b2d88b261cc303a8e4d6e276471238b0d5aba96404"
+  },
+  "XX023": {
+    "name": "剑冢背剑少年·阿尘",
+    "image": "XX023_walk_iso8.png",
+    "metadata": "XX023_walk_iso8.meta.json",
+    "sha256": "f91b8050321a35f875051913044d7b3666990eb15abb1fbce4f9702dec7685f6"
+  },
+  "XX024": {
+    "name": "灵泉采露少女·青儿",
+    "image": "XX024_walk_iso8.png",
+    "metadata": "XX024_walk_iso8.meta.json",
+    "sha256": "29f2c4cb6abe6a96a96972a2e19927fd854b2a545c89cc651f352cc01133778d"
+  },
+  "XX025": {
+    "name": "顽皮画符小道童·墨墨",
+    "image": "XX025_walk_iso8.png",
+    "metadata": "XX025_walk_iso8.meta.json",
+    "sha256": "dfc549142faad95f74da583979fccd3ee6c057406192aa8dca41b612098cc1c7"
+  },
+  "XX026": {
+    "name": "御兽小师妹·桃桃",
+    "image": "XX026_walk_iso8.png",
+    "metadata": "XX026_walk_iso8.meta.json",
+    "sha256": "f41d99158ed5061ed6bdd3fb47280918075c82a602bc5d207adc0c31ab90044a"
+  },
+  "XX027": {
+    "name": "阵法书院小书童·知棋",
+    "image": "XX027_walk_iso8.png",
+    "metadata": "XX027_walk_iso8.meta.json",
+    "sha256": "a9980a90d9881aefcaf76eeb59773c845ddd5895114610aad8e9b2429b321b6a"
+  },
+  "XX028": {
+    "name": "习武倔强少女·小虎妞",
+    "image": "XX028_walk_iso8.png",
+    "metadata": "XX028_walk_iso8.meta.json",
+    "sha256": "69496c82c00564efc267abc29a6a953da69ebad762f247b5a8708ea1cc9aff09"
+  },
+  "XX029": {
+    "name": "仙门世家小公子·玉衡",
+    "image": "XX029_walk_iso8.png",
+    "metadata": "XX029_walk_iso8.meta.json",
+    "sha256": "2a65c4c55e5ad30bf768d4cc0e14fef14db42039ba4f378dc235f4d11b318a1a"
+  },
+  "XX030": {
+    "name": "灵茶园采茶小仙姑·茗茗",
+    "image": "XX030_walk_iso8.png",
+    "metadata": "XX030_walk_iso8.meta.json",
+    "sha256": "cb560a44b03cea5cad3e4529fd305757c5b91e517f2f3efb13b5058748854790"
+  },
+  "XX031": {
+    "name": "九转炼丹师·丹阳子",
+    "image": "XX031_walk_iso8.png",
+    "metadata": "XX031_walk_iso8.meta.json",
+    "sha256": "2cfe5100d2697597786d6f925c2fd96fac806e8d35d776a3ae5e016c62dbc7ba"
+  },
+  "XX032": {
+    "name": "百草女药师·温知夏",
+    "image": "XX032_walk_iso8.png",
+    "metadata": "XX032_walk_iso8.meta.json",
+    "sha256": "da9515ace0c74ad5e8f9df05c7ee437f00387c3e56cb31069bb93f0ec6b27115"
+  },
+  "XX033": {
+    "name": "炽火炼器大汉·铁山",
+    "image": "XX033_walk_iso8.png",
+    "metadata": "XX033_walk_iso8.meta.json",
+    "sha256": "e1b8b4f72bff81718c817afec95fe793c1327a58c2bbd86bd72fea2eaa7d8b7d"
+  },
+  "XX034": {
+    "name": "天机阵法师·墨羽",
+    "image": "XX034_walk_iso8.png",
+    "metadata": "XX034_walk_iso8.meta.json",
+    "sha256": "236b8017e85a1cf22d2ae3911597f9baf8535c7365b5d8c869070cda63a94463"
+  },
+  "XX035": {
+    "name": "灵植园老园丁·木伯",
+    "image": "XX035_walk_iso8.png",
+    "metadata": "XX035_walk_iso8.meta.json",
+    "sha256": "0595e3ba243a344a3fe9952b6c55683352af3cd90eee9cf254c03db6b867c286"
+  },
+  "XX036": {
+    "name": "傀儡机关女匠师·公输巧",
+    "image": "XX036_walk_iso8.png",
+    "metadata": "XX036_walk_iso8.meta.json",
+    "sha256": "9760479d22eca7e093e4b195c3e0cdd9742a6b0238e5f199ffb1034a4c1d3243"
+  },
+  "XX037": {
+    "name": "制符老妇人·朱砂婆",
+    "image": "XX037_walk_iso8.png",
+    "metadata": "XX037_walk_iso8.meta.json",
+    "sha256": "5bcec5db7c04cd1af9fe9d08340dd04e7bf30bf0e0b1e00d848fd626028920d0"
+  },
+  "XX038": {
+    "name": "灵酿酒师·杜康儿",
+    "image": "XX038_walk_iso8.png",
+    "metadata": "XX038_walk_iso8.meta.json",
+    "sha256": "f61767d5599212ef4794e176e6655cd880940b5891bfe5db31e5a75197c55b8f"
+  },
+  "XX039": {
+    "name": "采矿寻灵少年·岩仔",
+    "image": "XX039_walk_iso8.png",
+    "metadata": "XX039_walk_iso8.meta.json",
+    "sha256": "cfc96f76b5147bb4b5e16b54fb0cd4ff575850d95bb47ce9213c138abb924224"
+  },
+  "XX040": {
+    "name": "灵蚕织锦绣娘·苏锦儿",
+    "image": "XX040_walk_iso8.png",
+    "metadata": "XX040_walk_iso8.meta.json",
+    "sha256": "5593bfa1ab4129568ced4f362e66561eaa0e2ce63caed171faee00431ae89212"
+  },
+  "XX041": {
+    "name": "醉剑葫芦散修·李太白",
+    "image": "XX041_walk_iso8.png",
+    "metadata": "XX041_walk_iso8.meta.json",
+    "sha256": "fd169bc033d59efc30be02ce4bd93a936122e7431f3da726ddc52a5cbdd4bc7c"
+  },
+  "XX042": {
+    "name": "竹笠独行女刀客·寒鸦",
+    "image": "XX042_walk_iso8.png",
+    "metadata": "XX042_walk_iso8.meta.json",
+    "sha256": "fb4b1376c75961a5b243520e9efa4d8b289b5ce6eda045f68afbb8adc6440462"
+  },
+  "XX043": {
+    "name": "盲眼算命老先生·天盲翁",
+    "image": "XX043_walk_iso8.png",
+    "metadata": "XX043_walk_iso8.meta.json",
+    "sha256": "70d36e385b0d448c30de4faf8c6779933b8e4028e0580cedfa6eb4dbc051d3f5"
+  },
+  "XX044": {
+    "name": "江湖侠女红衣镖师·燕飞霜",
+    "image": "XX044_walk_iso8.png",
+    "metadata": "XX044_walk_iso8.meta.json",
+    "sha256": "c36a32aed5153ca15de0906d32e9423adc554c542e04991630d0414931294140"
+  },
+  "XX045": {
+    "name": "荒野赏金猎妖人·狼七",
+    "image": "XX045_walk_iso8.png",
+    "metadata": "XX045_walk_iso8.meta.json",
+    "sha256": "43884a5dd6734eb6fd4b87672c808198639a813d91af1652fb3bb38fdd8d7cc6"
+  },
+  "XX046": {
+    "name": "走江湖戏法少女·铃铛儿",
+    "image": "XX046_walk_iso8.png",
+    "metadata": "XX046_walk_iso8.meta.json",
+    "sha256": "726d20d3bd7030f0e3ba59aad491e318bc6aa7efa2369d63b67879432f0095b7"
+  },
+  "XX047": {
+    "name": "破衫邋遢老乞丐·洪老怪",
+    "image": "XX047_walk_iso8.png",
+    "metadata": "XX047_walk_iso8.meta.json",
+    "sha256": "90ab514c008dd34ce26310b5762bb459bca303f533a42af2f05c93c40c9d4a21"
+  },
+  "XX048": {
+    "name": "游方采药少年郎·阿野",
+    "image": "XX048_walk_iso8.png",
+    "metadata": "XX048_walk_iso8.meta.json",
+    "sha256": "179da8fa7e8c5622ac45cb068b06c9fec6cec85ccee1a28505b0d62f33d63014"
+  },
+  "XX049": {
+    "name": "异域西域琵琶女散修·沙罗",
+    "image": "XX049_walk_iso8.png",
+    "metadata": "XX049_walk_iso8.meta.json",
+    "sha256": "08015a187f8e320bfedf285d0191ee62838d7a47b232c75f3d06af7aaae33b6c"
+  },
+  "XX050": {
+    "name": "老江湖总镖头·镇山岳",
+    "image": "XX050_walk_iso8.png",
+    "metadata": "XX050_walk_iso8.meta.json",
+    "sha256": "b6a00dbcd870c2573a3fee3e8c3751d1ec5ff54fd6e0b80d853e8568a0e697a7"
+  },
+  "XX051": {
+    "name": "血煞魔宗少主·厉无咎",
+    "image": "XX051_walk_iso8.png",
+    "metadata": "XX051_walk_iso8.meta.json",
+    "sha256": "5d11c99fb5e4a1e30dd1360e6322f628d44f151773860a26b5e73ca42e4b6310"
+  },
+  "XX052": {
+    "name": "幽冥白骨女祭司·白骨姬",
+    "image": "XX052_walk_iso8.png",
+    "metadata": "XX052_walk_iso8.meta.json",
+    "sha256": "756f7aede5754ee58820bb9d1daffb28c5829851a39fa450fd8fdcf6e3fa7c2d"
+  },
+  "XX053": {
+    "name": "万毒谷阴鸷老怪·千毒翁",
+    "image": "XX053_walk_iso8.png",
+    "metadata": "XX053_walk_iso8.meta.json",
+    "sha256": "0bef82c3141cb669c197d29f9c0ae19b0793d0f221881a0218a3f77d4527933c"
+  },
+  "XX054": {
+    "name": "南疆苗毒蛊少女·阿漓",
+    "image": "XX054_walk_iso8.png",
+    "metadata": "XX054_walk_iso8.meta.json",
+    "sha256": "d7bc2658774daba98a4ef55e1c52314c0cb6eb511df0d7191904bef289716bd0"
+  },
+  "XX055": {
+    "name": "鬼市黑袍掮客·无面客",
+    "image": "XX055_walk_iso8.png",
+    "metadata": "XX055_walk_iso8.meta.json",
+    "sha256": "782bb3546f68499e474a4dd9568c297a58ee88c8c06d42b7c241531be7e19f1a"
+  },
+  "XX056": {
+    "name": "炼尸宗枯瘦老太·阴婆婆",
+    "image": "XX056_walk_iso8.png",
+    "metadata": "XX056_walk_iso8.meta.json",
+    "sha256": "3a43294abf5b064c42ad9bebd9d3a8d01013c923da0eea97caa9989ee2f174e9"
+  },
+  "XX057": {
+    "name": "嗜血狂刀魔修·屠战",
+    "image": "XX057_walk_iso8.png",
+    "metadata": "XX057_walk_iso8.meta.json",
+    "sha256": "41640c2b618ed52c6730df9d325d05d08791594ebf2c2552690e94ae0204c86b"
+  },
+  "XX058": {
+    "name": "魅影刺客女魔修·夜莺",
+    "image": "XX058_walk_iso8.png",
+    "metadata": "XX058_walk_iso8.meta.json",
+    "sha256": "6ba8496808288dd4bd67b00f3bd05a95c2b98e148282999f88c2b18023d162df"
+  },
+  "XX059": {
+    "name": "鬼火提灯小鬼童·冥仔",
+    "image": "XX059_walk_iso8.png",
+    "metadata": "XX059_walk_iso8.meta.json",
+    "sha256": "4b1f59e621d783e8ca9e42a5837140b93e944747407e44dd5d0570eee6a4e6d7"
+  },
+  "XX060": {
+    "name": "合欢宗冷艳丹女·冷月华",
+    "image": "XX060_walk_iso8.png",
+    "metadata": "XX060_walk_iso8.meta.json",
+    "sha256": "bc2c298d58d4cd955034bead9d9e5ff4fab5658749662a900c48a3d4b1b86cd5"
+  },
+  "XX061": {
+    "name": "金刚降魔武僧·慧明",
+    "image": "XX061_walk_iso8.png",
+    "metadata": "XX061_walk_iso8.meta.json",
+    "sha256": "79d0cc9d1a2ec1758322c8c10a1bdfd5209f3390bb7d18fa43e719d87442980f"
+  },
+  "XX062": {
+    "name": "灵山白眉高僧·无尘大师",
+    "image": "XX062_walk_iso8.png",
+    "metadata": "XX062_walk_iso8.meta.json",
+    "sha256": "76a5a050d9b09b851ac5b9bf0db0bbb14ee754eda6532e3a7de7d760f3064fb0"
+  },
+  "XX063": {
+    "name": "古寺扫地小沙弥·小圆",
+    "image": "XX063_walk_iso8.png",
+    "metadata": "XX063_walk_iso8.meta.json",
+    "sha256": "82b4a9bbeaec21f6b6a97d8781e1b254f90ca336d42e396c2c7a5770e6a7fd2e"
+  },
+  "XX064": {
+    "name": "静心庵女尼姑·妙音师太",
+    "image": "XX064_walk_iso8.png",
+    "metadata": "XX064_walk_iso8.meta.json",
+    "sha256": "6a729e941b872e5e5a6d796ad433f32b11035bcc14d21daf156db9eb30154b21"
+  },
+  "XX065": {
+    "name": "浩然书院青衫儒生·温言",
+    "image": "XX065_walk_iso8.png",
+    "metadata": "XX065_walk_iso8.meta.json",
+    "sha256": "c3353147e617bf7afc315bb3cae6f562ca329193c0c4c84bf02c3f53b8557e33"
+  },
+  "XX066": {
+    "name": "折扇女才子·谢清辞",
+    "image": "XX066_walk_iso8.png",
+    "metadata": "XX066_walk_iso8.meta.json",
+    "sha256": "102d68b0d64994c8ff3b87fd8b24375c8766bcfaa7bf8a80baffe5336389bd3d"
+  },
+  "XX067": {
+    "name": "书院白须老夫子·陈山长",
+    "image": "XX067_walk_iso8.png",
+    "metadata": "XX067_walk_iso8.meta.json",
+    "sha256": "b2174f91cda9521df5bc9458b379ce46003c4840cb7ce5e11c660adfa883e228"
+  },
+  "XX068": {
+    "name": "执笔小女学童·书瑶",
+    "image": "XX068_walk_iso8.png",
+    "metadata": "XX068_walk_iso8.meta.json",
+    "sha256": "019e562a84572e03ceef7388dfa7c12a05569dddb72e06b1fefddacc6d9b279c"
+  },
+  "XX069": {
+    "name": "行脚苦行老僧·苦禅",
+    "image": "XX069_walk_iso8.png",
+    "metadata": "XX069_walk_iso8.meta.json",
+    "sha256": "2c24824aea6d39d35c54721f7ca28cfc729a79b4839fce7fa6c12bab24e4acc7"
+  },
+  "XX070": {
+    "name": "书院少年才俊·顾子昂",
+    "image": "XX070_walk_iso8.png",
+    "metadata": "XX070_walk_iso8.meta.json",
+    "sha256": "ebec1d4e854671e3e0eaa88e634620416257cc7ce7d7466bca9515f315c96f03"
+  },
+  "XX071": {
+    "name": "青丘九尾狐女·苏妲灵",
+    "image": "XX071_walk_iso8.png",
+    "metadata": "XX071_walk_iso8.meta.json",
+    "sha256": "6c3f4e7421c62bd0e8a8e9edac4904c0d746b0bfc37d415c7d2872d8041df4b5"
+  },
+  "XX072": {
+    "name": "白鹤化形仙君·鹤鸣",
+    "image": "XX072_walk_iso8.png",
+    "metadata": "XX072_walk_iso8.meta.json",
+    "sha256": "56df6eb63fef82e6c497a8ac4dac9e47fb02c5d30e6448b8f317b62a8aa0a251"
+  },
+  "XX073": {
+    "name": "赤蛟妖王化形·敖烈",
+    "image": "XX073_walk_iso8.png",
+    "metadata": "XX073_walk_iso8.meta.json",
+    "sha256": "ba96aef4c9764135996374acd55c05cdb2355538bfa85bd17e690dac00df284c"
+  },
+  "XX074": {
+    "name": "灵鹿小药童·茸茸",
+    "image": "XX074_walk_iso8.png",
+    "metadata": "XX074_walk_iso8.meta.json",
+    "sha256": "19a509a41bbd7eed36b73e836372a45fd0a6d22fc683243d6f7a979f137b77ac"
+  },
+  "XX075": {
+    "name": "千年古树老妖·槐翁",
+    "image": "XX075_walk_iso8.png",
+    "metadata": "XX075_walk_iso8.meta.json",
+    "sha256": "30b4508ac289c61e680f616d2e4f17e09a89d5df5c26bc1ff82f8ca21e39c6fd"
+  },
+  "XX076": {
+    "name": "玉兔化形少女·月儿",
+    "image": "XX076_walk_iso8.png",
+    "metadata": "XX076_walk_iso8.meta.json",
+    "sha256": "57a0df0054136e87f79d6e860f6e3334d7bc3c1506fb786b616be7140f62cc84"
+  },
+  "XX077": {
+    "name": "玄龟老妖长老·玄武伯",
+    "image": "XX077_walk_iso8.png",
+    "metadata": "XX077_walk_iso8.meta.json",
+    "sha256": "a904ed764d516fbcc1d5dc516a2e2d38dece1e6488d3ea0ee1baf339ef644340"
+  },
+  "XX078": {
+    "name": "灵猫夜行少年·狸奴",
+    "image": "XX078_walk_iso8.png",
+    "metadata": "XX078_walk_iso8.meta.json",
+    "sha256": "a02183169783fd0443033cb63625b866a278620c44040f7cbe8601e161ce2c7b"
+  },
+  "XX079": {
+    "name": "青蛇化形妖女·青璃",
+    "image": "XX079_walk_iso8.png",
+    "metadata": "XX079_walk_iso8.meta.json",
+    "sha256": "64846eda773e2fa098fea59a715c67ef1e8b48ae11db447d274de3aa38713d82"
+  },
+  "XX080": {
+    "name": "百花老花仙·桂香婆",
+    "image": "XX080_walk_iso8.png",
+    "metadata": "XX080_walk_iso8.meta.json",
+    "sha256": "bfbe6ba78fe2edc298d012e7f7ae9e111c70cd5b079f667f5a880f92df9a832f"
+  },
+  "XX081": {
+    "name": "万宝楼灵石大掌柜·钱多多",
+    "image": "XX081_walk_iso8.png",
+    "metadata": "XX081_walk_iso8.meta.json",
+    "sha256": "842cf5db260756a8a025de304a48602c2cfbdfe83ffe58f6ff8258f806ff7521"
+  },
+  "XX082": {
+    "name": "仙缘茶楼老板娘·柳三娘",
+    "image": "XX082_walk_iso8.png",
+    "metadata": "XX082_walk_iso8.meta.json",
+    "sha256": "b54198b885a2856d542c5ff13c7fe7fb20a60940e11e5e6a2a7311bf5edb8757"
+  },
+  "XX083": {
+    "name": "坊市当铺老朝奉·周老账",
+    "image": "XX083_walk_iso8.png",
+    "metadata": "XX083_walk_iso8.meta.json",
+    "sha256": "95c2763b378fc929d34c55724094d39e20878179eed9193420cb74a5846b7c86"
+  },
+  "XX084": {
+    "name": "仙客来客栈跑堂小二·阿福",
+    "image": "XX084_walk_iso8.png",
+    "metadata": "XX084_walk_iso8.meta.json",
+    "sha256": "679d307a3d195f556cb44f159e035cb8fdbecec35291e7f3afc5f6e38135223f"
+  },
+  "XX085": {
+    "name": "灵膳酒楼女厨娘·鲜姑",
+    "image": "XX085_walk_iso8.png",
+    "metadata": "XX085_walk_iso8.meta.json",
+    "sha256": "eaf2b42aa692a7353aec2299e1f675fffcca0d91400e5cb3460817108e50a0c0"
+  },
+  "XX086": {
+    "name": "坊市铁匠铺壮汉·王铁柱",
+    "image": "XX086_walk_iso8.png",
+    "metadata": "XX086_walk_iso8.meta.json",
+    "sha256": "c350e491f93d61fabc1fa5a56bf477477ef0fbfa2ff4faa4e19223b3a6d68fe6"
+  },
+  "XX087": {
+    "name": "茶馆说书老先生·白玉堂",
+    "image": "XX087_walk_iso8.png",
+    "metadata": "XX087_walk_iso8.meta.json",
+    "sha256": "287152b0fccb9c8b06db00c439af2641594e12b5883c492f3447c268f131adcd"
+  },
+  "XX088": {
+    "name": "卖花小姑娘·小兰",
+    "image": "XX088_walk_iso8.png",
+    "metadata": "XX088_walk_iso8.meta.json",
+    "sha256": "27fb34b3a76bfdeeba164e84f5b1c82e674644bb593543a83c855528bb455652"
+  },
+  "XX089": {
+    "name": "珍宝阁鉴定女执事·沈琉璃",
+    "image": "XX089_walk_iso8.png",
+    "metadata": "XX089_walk_iso8.meta.json",
+    "sha256": "6e8e948fbc38ee1050461cd8b271d66966cb15c49384c5285e649f1b24760a60"
+  },
+  "XX090": {
+    "name": "走街串巷老货郎·货郎伯",
+    "image": "XX090_walk_iso8.png",
+    "metadata": "XX090_walk_iso8.meta.json",
+    "sha256": "6a87caaa95823bd7a7fbdaa9b6496b5c0ec092e5fe9b024508c07313c7cf4cfd"
+  },
+  "XX091": {
+    "name": "凡间世家贵公子·赵景明",
+    "image": "XX091_walk_iso8.png",
+    "metadata": "XX091_walk_iso8.meta.json",
+    "sha256": "aa171234f9b88127b7ce66476dc3fc6a27d8c33b9ffc710a8165551b45d42740"
+  },
+  "XX092": {
+    "name": "官宦大家闺秀·林婉儿",
+    "image": "XX092_walk_iso8.png",
+    "metadata": "XX092_walk_iso8.meta.json",
+    "sha256": "d933f25b48e1c163e6fdb5470b3af3726892245d174b0bb7012211d79f2ff077"
+  },
+  "XX093": {
+    "name": "江畔蓑衣老渔翁·姜老汉",
+    "image": "XX093_walk_iso8.png",
+    "metadata": "XX093_walk_iso8.meta.json",
+    "sha256": "83972a6fcf80d2d7ee2addf6826914f8fb53fa1dd0c19990795a1001042c4a69"
+  },
+  "XX094": {
+    "name": "乡间织布农妇·李大嫂",
+    "image": "XX094_walk_iso8.png",
+    "metadata": "XX094_walk_iso8.meta.json",
+    "sha256": "023584bd123b04ab4d10dcf0451d4bf39b44d9da68f77eaadc00064ef8c5f221"
+  },
+  "XX095": {
+    "name": "村口纳凉老奶奶·张婆婆",
+    "image": "XX095_walk_iso8.png",
+    "metadata": "XX095_walk_iso8.meta.json",
+    "sha256": "24206ea46ed7e8b94e3aa86d56b37f74bdbf979d18da3ca38e19842fac9a2233"
+  },
+  "XX096": {
+    "name": "镇口守城年轻兵卒·陈卫",
+    "image": "XX096_walk_iso8.png",
+    "metadata": "XX096_walk_iso8.meta.json",
+    "sha256": "de4b2fe2737950ab1aae5ce8f9b2c64168ca66c8ac7d8f6251b671a85bdb047c"
+  },
+  "XX097": {
+    "name": "卖冰糖葫芦老伯·甜老汉",
+    "image": "XX097_walk_iso8.png",
+    "metadata": "XX097_walk_iso8.meta.json",
+    "sha256": "9b7cdfa00d5b6ec5df99d9665fc34542b5caa2680e485ccf185e263baeaeb0bd"
+  },
+  "XX098": {
+    "name": "巷口调皮玩耍男童·虎子",
+    "image": "XX098_walk_iso8.png",
+    "metadata": "XX098_walk_iso8.meta.json",
+    "sha256": "a5ca11a0110cebbce732ebe107cb1d9e7a848064ce04cf610acaaee437125666"
+  },
+  "XX099": {
+    "name": "提灯逛庙会小女孩·囡囡",
+    "image": "XX099_walk_iso8.png",
+    "metadata": "XX099_walk_iso8.meta.json",
+    "sha256": "6796207bedcf038b6f246ee64a452d6bf07cb9efa64f962f3e33acf8e3cc721b"
+  },
+  "XX100": {
+    "name": "深山老猎户·山魁伯",
+    "image": "XX100_walk_iso8.png",
+    "metadata": "XX100_walk_iso8.meta.json",
+    "sha256": "0c838047985183e2b52163285d9711a8b5cf9a6ff4b94e021b2ed5cc87c6d933"
+  }
+}

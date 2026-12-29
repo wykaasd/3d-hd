@@ -53,8 +53,9 @@ func _run():
 			var sprite: Sprite3D = actor.get("figure")
 			_check(sprite!=null and sprite.texture!=null and sprite.texture_filter==BaseMaterial3D.TEXTURE_FILTER_NEAREST,person+" pixel sprite")
 			var tile: int = actor.get("number")
-			_check(tile>0 and tile<=200 and not tiles.has(tile),"distinct portrait for "+person)
+			_check(tile>0 and tile<=200 and not tiles.has(tile),"distinct story identity for "+person)
 			tiles[tile]=true
+			_check(actor.costume_id==actor.Ink.choose(person) and sprite.hframes==8 and sprite.vframes==8,person+" artist sheet")
 		await _shot("%02d-%s" % [page+1,gallery.PAGES[page][0]])
 		for i in gallery.names.size():
 			gallery._activate(str(i))

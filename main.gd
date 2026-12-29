@@ -5,6 +5,8 @@ const Figure=preload("res://people/figure.gd")
 const Animal=preload("res://people/animal.gd")
 
 var data = JSON.parse_string(FileAccess.get_file_as_string("res://journey.json"))
+var stage=preload("res://yunxiu/stage.gd").new()
+var film=preload("res://yunxiu/film.gd").new()
 var hero = preload("res://hero.gd").new()
 var trails = preload("res://trails/journey.gd").new()
 var trail_demo = false
@@ -43,7 +45,7 @@ var reflected = SubViewport.new()
 var mirror = Camera3D.new()
 var motes = []
 var camera = Camera3D.new()
-var sky = TextureRect.new()
+var sky = ColorRect.new()
 var music = AudioStreamPlayer.new()
 var footsteps := AudioStreamPlayer.new()
 var preparing := false
@@ -119,6 +121,7 @@ func _ready():
 	scenery.bind(self)
 	world_time.bind_land(self)
 	surfaces.bind_land(self)
+	stage.bind(self)
 	data.actors.append_array(JSON.parse_string(FileAccess.get_file_as_string("res://townsfolk.json")))
 	data.maps.append(town.map_sheet())
 	data.maps.append(preload("res://luoxia/atlas.gd").map_sheet())
@@ -366,57 +369,25 @@ func mute():
 	notice("已静音" if muted else "声音已开启")
 
 func _setup_environment() -> void:
-	var environment := Environment.new()
-	town_env = environment
-	environment.background_mode = Environment.BG_CANVAS
-	environment.background_canvas_max_layer = -1
-	environment.background_color = Color(0.58, 0.51, 0.39)
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.86, 0.79, 0.80)
-	environment.ambient_light_energy = 0.54
-	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	environment.tonemap_exposure = 0.92
-	environment.fog_enabled = true
-	environment.fog_light_color = Color(1.0, 0.83, 0.62)
-	environment.fog_light_energy = 1.0
-	environment.fog_mode = Environment.FOG_MODE_DEPTH
-	environment.fog_depth_begin = 18.8
-	environment.fog_depth_end = 34.0
-	environment.fog_density = 0.73
-	environment.adjustment_enabled = true
-	environment.adjustment_brightness = 1.0
-	environment.adjustment_contrast = 0.99
-	environment.adjustment_saturation = 0.98
-	var world_environment := WorldEnvironment.new()
-	world_environment.environment = environment
-	add_child(world_environment)
-
-	var sun := DirectionalLight3D.new()
-	sunlight = sun
-	sun.light_color = Color(1.0, 0.86, 0.70)
-	sun.light_energy = 0.62
-	sun.rotation_degrees = Vector3(-46.0, -32.0, 0.0)
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 48.0
-	sun.shadow_bias = 0.05
-	sun.shadow_normal_bias = 1.0
-	add_child(sun)
-
-	var fill := DirectionalLight3D.new()
-	fill_light=fill
-	fill.light_color = Color(0.72, 0.82, 1.0)
-	fill.light_energy = 0.14
-	fill.rotation_degrees = Vector3(-30.0, 120.0, 0.0)
-	fill.shadow_enabled = false
-	add_child(fill)
+	sunlight=DirectionalLight3D.new()
+	sunlight.name="Morning"
+	add_child(sunlight)
+	fill_light=DirectionalLight3D.new()
+	fill_light.light_energy=0.
+	add_child(fill_light)
+	town_env=film.attach(camera,sunlight)
+	var shared:=WorldEnvironment.new()
+	shared.environment=town_env
+	add_child(shared)
 
 func _build_world() -> void:
 	seed(7014)
 	var sky_layer := CanvasLayer.new()
 	sky_layer.layer = -10
 	add_child(sky_layer)
-	sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	sky.size = Vector2(1810,1080)
+	sky.material=ShaderMaterial.new()
+	sky.material.shader=preload("res://yunxiu/cloud_sea.gdshader")
+	sky.size=Vector2(1280,720)
 	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sky_layer.add_child(sky)
 	land.get_node("Mill").position = Vector3(0.83,1.08,-1.68)
@@ -433,11 +404,11 @@ func _build_world() -> void:
 	add_child(porch_lamp)
 	var river = MeshInstance3D.new()
 	var plane = PlaneMesh.new()
-	plane.size = Vector2(6.52,29)
+	plane.size = Vector2(6.52,79)
 	river.mesh = plane
 	river.position = Vector3(3.5,-0.41,0)
 	var water = stream_surface
-	water.shader = load("res://water.gdshader")
+	preload("res://yunxiu/waterways.gd").dress(water,1)
 	# One half-height mirror is reused by the creek, the canal and the lake.
 	reflected.size = Vector2i(768,432)
 	reflected.disable_3d = false
@@ -615,7 +586,6 @@ func update_view(delta,snap=false):
 	var gaze=smoothstep(0.,1.,ridge.reveal)
 	town.visible = left>38 and not shop.visible
 	land.visible=not shop.visible
-	$Pavilion.visible=not shop.visible
 	sky.visible=not shop.visible
 	town_env.background_mode=Environment.BG_COLOR if shop.visible else Environment.BG_CANVAS
 	town_env.fog_enabled=not shop.visible
@@ -623,13 +593,12 @@ func update_view(delta,snap=false):
 	# Keep the eaves out of the porch two-shot, even after Ahe steps outside.
 	# Restore them during the pullback, or once a seated conversation ends.
 	var show_roof=not inside and dialogue.speaker!=porch.mother and (farewell==null or farewell.age>=15.7)
-	roof_sight.cutaway(land.get_node("Roof"),show_roof,delta,snap)
-	land.get_node("Mill").rotation.z = -clock*0.35
 	meal.visible = profile.stage==0
 	pack.visible = profile.stage<2
 	var country = smoothstep(12,21,left)
 	var framing=dialogue.step(delta,snap)
 	var reveal:float=trails.advance(self,delta,snap)
+	ridge.dial_view=reveal if reveal>0. and trails.SITES[trails.current].key=="cliff" else 0.
 	yaw = camera_angle()+dialogue.turn*framing
 	if reveal>0.:yaw=lerp_angle(yaw,trails.SITES[trails.current].yaw,reveal)
 	hero.orient(yaw,delta)
@@ -651,8 +620,14 @@ func update_view(delta,snap=false):
 	if run_preview and not inside and not overview:
 		var lane := smoothstep(19.,24.,left)*(1.-smoothstep(72.,79.,left))
 		aim.y=lerpf(aim.y,.97,lane*smoothstep(1.52,2.1,zoom))
+	if not film.original_camera and not inside:
+		# Wider footprint of the same gameplay camera. Keep the mill visible
+		# above the lead, and the close bank in front of the bridge.
+		distance=lerpf(20.65,16.93,district)/zoom
+		slope=lerpf(lerpf(.522,.46,country),slope,district)
+		aim.y-=.21*(1.-district)
 	if district>0:
-		aim = aim.lerp(hero.position+Vector3.UP*1.42+forward*1.55,district)
+		aim = aim.lerp(hero.position+Vector3.UP*(1.42 if film.original_camera else 1.74)+forward*1.55,district)
 		slope = lerpf(slope,.53,district)
 		distance += district*5.2/zoom
 	if mountain>0:
@@ -690,37 +665,22 @@ func update_view(delta,snap=false):
 		focus_effect.set_shader_parameter("town",district*(1.-mountain) if not shop.visible else 0.)
 		focus_effect.set_shader_parameter("interior",float(inside))
 	world_time.illuminate(self,district,distance)
-	if left>19. and left<79.:
-		var haze = smoothstep(19.,28.,left)*(1.-smoothstep(72.,79.,left))
-		town_env.fog_depth_begin+=haze*4.2
-		town_env.fog_depth_end+=haze*5.8
-	if reveal>0.:
-		town_env.fog_depth_begin+=2.5*reveal
-		town_env.fog_depth_end+=7.*reveal
-	camera.set_meta("ink_night",snappedf(world_time.darkness,.01))
+	camera.set_meta("ink_night",snappedf(town.night,.01))
 	if graphics.game:graphics.light(distance)
 	surfaces.step(self)
 	if shop.visible:
 		sunlight.light_energy=.24
 	var blend = 1.0 if snap or was_overview!=overview else 1-exp(-8.0*delta)
 	was_overview = overview
-	if on_ridge and not overview:
-		town_env.fog_depth_begin+=gaze*15
-		town_env.fog_depth_end+=mountain*8.+gaze*23
 	target = target.lerp(aim,blend)
 	camera.position = target+(Vector3.UP*sin(slope)-forward*cos(slope))*distance
 	if on_ridge and not overview:
-		camera.position.y+=ridge.camera_lift(hero.position+Vector3.UP*.78,camera.position)
+		camera.position=ridge.clear_eye(hero.position+Vector3.UP*.78,camera.position)
 	if gaze>0: camera.position=camera.position.lerp(Vector3(166,40.4,-163),gaze)
 	camera.look_at(target.lerp(Vector3(139,46.7,-193),gaze))
-	if focus_effect:
-		var size=get_viewport().get_visible_rect().size
-		var base=camera.unproject_position(hero.position)
-		var top=camera.unproject_position(hero.position+Vector3.UP*hero.sprite.height)
-		var extent=base.distance_to(top)
-		var core=base.lerp(top,.5)/size
-		focus_effect.set_shader_parameter("actor_plane",Vector4(core.x,core.y,extent*.44/size.x,extent*.63/size.y))
 	ridge.step(camera.position,hero.position,overview,delta,world_time,ui!=null and ui.clean)
+	film.focus(self,0. if snap else delta,reveal,gaze)
+	stage.update(self,delta,snap,show_roof)
 	for canopy in world_time.canopies:
 		canopy.set_shader_parameter("sight_focus",hero.position+Vector3.UP*.93)
 		canopy.set_shader_parameter("sight_enabled",not overview and not shop.visible)
@@ -742,14 +702,16 @@ func update_view(delta,snap=false):
 		if town.visible and not on_ridge and not shop.visible:
 			QingheWater.reflect(self)
 	atmosphere()
-	sky.texture = preload("res://art/road.webp") if outside else preload("res://art/valley.webp")
-	sky.position = Vector2(-247+214*sin(orbit)-minf(left,80)*.64,0)
+	sky.material.set_shader_parameter("bearing",Vector2(sin(yaw),cos(yaw)))
+	sky.material.set_shader_parameter("pitch",camera.global_basis.z.y)
+	sky.material.set_shader_parameter("wet",world_time.air.x)
+	sky.material.set_shader_parameter("haze",town_env.fog_light_color)
 
 func reflect_creek(aim:Vector3):
 	# Reject only if the whole water rectangle is outside a frustum plane.
 	# Small water slivers beside the wheel still reflect in an oblique view.
 	for plane in camera.get_frustum():
-		var extent=3.26*absf(plane.normal.x)+14.5*absf(plane.normal.z)
+		var extent=3.26*absf(plane.normal.x)+39.5*absf(plane.normal.z)
 		if plane.distance_to(Vector3(3.5,-.41,0.))>extent+.18:
 			reflected.render_target_update_mode=SubViewport.UPDATE_DISABLED
 			return
@@ -1209,6 +1171,15 @@ func _input(event):
 			if event.keycode in [KEY_E,KEY_ENTER,KEY_SPACE]: interact()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if ui.mode in ["","quality"] and film.action(event):
+			if ui.mode=="quality":
+				update_view(0.,true)
+				ui.queue_redraw()
+				get_viewport().set_input_as_handled()
+				return
+			notice(film.LABELS[film.manual]+(" · 景深开" if film.bokeh else " · 景深关"))
+			get_viewport().set_input_as_handled()
+			return
 		if event.keycode==KEY_N:
 			mute()
 			return

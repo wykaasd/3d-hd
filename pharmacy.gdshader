@@ -7,6 +7,9 @@ uniform float removal = 0.;
 uniform float night = 0.;
 uniform bool forge = false;
 uniform bool silks = false;
+uniform bool clay = false;
+uniform bool flat_pass = false;
+uniform sampler2DArray swatches : source_color,filter_nearest_mipmap,repeat_enable;
 // Daylight, sun arc, sunset colour, cloud cover.
 uniform vec4 sky_light = vec4(1., .2, 0., 0.);
 uniform sampler2D contact : filter_linear, repeat_disable;
@@ -26,8 +29,8 @@ void vertex() {
 	local = VERTEX;
 	axis = NORMAL;
 	pigment = COLOR.rgb;
-	// These meshes have painted vertex colours, no UVs or separate materials.
-	// Identify the shared pigments once per vertex, before lighting or emission.
+	// Preserve the measured lamp, paper and forge colours when bringing in
+	// the new metre-scale UVs and atlas coordinates.
 	float brass = max(match_pigment(pigment,vec3(.745,.420,.106)),
 		match_pigment(pigment,vec3(.745,.344,.062)));
 	float steel = forge ? max(match_pigment(pigment,vec3(.176,.243,.298)),
@@ -93,6 +96,7 @@ void fragment() {
 	vec2 fabric_uv = uv * .72;
 	vec2 mat_uv = mix(grain_uv, fabric_uv, finish.b);
 	vec3 detail = texture(fibers,mat_uv).rgb;
+	vec3 cloth = texture(swatches,vec3(UV,round(UV2.x))).rgb;
 	float timber = detail.r-.5;
 	float mineral = detail.g-.5;
 	float stitch = detail.b-.42;
@@ -105,10 +109,10 @@ void fragment() {
 		float motif = abs(dot(pattern,vec2(1.))-.384);
 		relief += .052*(1. - smoothstep(.006,.045,motif));
 	}
-	vec3 base = pow(max(pigment,vec3(.0013)),vec3(.612));
+	vec3 base = pow(max(pigment,vec3(.0013)),vec3(.779));
 	float luma = dot(base,vec3(.28,.62,.1));
-	base = mix(base,vec3(luma), .12 + .09*wood);
-	base *= 1. + relief;
+	base = mix(base,vec3(luma), .059 + .058*wood);
+	base *= (1. + relief*.59)*mix(vec3(1.),cloth*(1.16+.091*floorboard),.87);
 	// A pale lip and a narrow dark bevel on each plank catch glancing light.
 	float seam = abs(fract(local.z/.38+.5)-.5)*.38;
 	float aa = clamp(fwidth(local.z),.001,.048);
@@ -125,7 +129,7 @@ void fragment() {
 	skylight = mix(skylight,vec3(.32,.18,.139),dusk*.66);
 	// Soft blue fill in the corners keeps dark varnish and ceramic silhouettes legible.
 	vec3 bounce = base * skylight * (.68 + .39*exposure);
-	bounce += vec3(.032,.036,.051) * (1.-luma) * (.81+night*.19);
+	bounce += vec3(.013,.017,.034) * (1.-luma) * (.81+night*.19);
 	vec3 warm = mix(vec3(.98,.81,.55),vec3(1.,.56,.31),dusk);
 	bounce += sun * warm * (.164 + base*.81);
 	// The bounce from lamp sleeves is wider and warmer than the flame itself.
@@ -154,9 +158,20 @@ void fragment() {
 		bounce += base * vec3(.045,.086,.12);
 	}
 	ALBEDO = base * open * (1.03-.76*window-.57*lamp);
-	EMISSION = bounce * open + glow_color;
+	EMISSION = bounce * open * .808 + glow_color*vec3(1.133,.908,.81);
 	ROUGHNESS = clamp(.81-.145*wood-.34*metal+.12*finish.b+.09*mineral,.31,.94);
 	SPECULAR = .18+.18*wood+.37*metal;
 	METALLIC = .41*metal;
-	NORMAL = from_height(VERTEX,NORMAL,relief*(.004+.005*wood)+.0017*edge*floorboard);
+	NORMAL = from_height(VERTEX,NORMAL,relief*(.003+.003*wood)+.0014*edge*floorboard);
+	if(clay){
+		ALBEDO=vec3(.441,.472,.527);
+		EMISSION=vec3(0.);
+		ROUGHNESS=.97;
+		METALLIC=0.;
+		SPECULAR=0.;
+	}else if(flat_pass){
+		ALBEDO=vec3(0.);
+		EMISSION=pigment*cloth;
+		SPECULAR=0.;
+	}
 }

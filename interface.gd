@@ -25,7 +25,8 @@ var hover = null
 var locked = null
 var hover_at = Vector2.ZERO
 var board = Rect2(40,95,1200,530)
-var thumb = Rect2(1050,31,198,119)
+const Hud=preload("res://yunxiu/hud.gd")
+var thumb=Hud.mini(false,false)
 var prompt = Rect2()
 var age = 0.0
 const GOLD = Color("e4bc79")
@@ -78,11 +79,7 @@ func _ready():
 # The story portrait and map sprite use the same identity.
 func portrait(person: Dictionary) -> Texture2D:
 	sitter=person.name
-	var tile:=AtlasTexture.new()
-	tile.atlas=Figure.Ink.PORTRAITS
-	tile.region=Figure.Ink.region(int(Figure.Ink.cast[sitter])-1,Vector2(128,128))
-	tile.filter_clip=true
-	return tile
+	return Figure.Ink.portrait(sitter)
 
 func prepare_minimaps():
 	# Decode the four walking maps together during scene setup. Crossing a
@@ -169,8 +166,8 @@ func _draw():
 			text_at("按数字键选择　　Esc 离开",410,513,17,GOLD,460)
 		if mode=="pause":
 			box(Rect2(410,117,460,451))
-			text_at("青 溪 初 晓",410,180,32,GOLD,460)
-			button(QUALITY_ENTRY,"画质设置　F5")
+			text_at("青 溪 初 晓　·　云 岫",410,180,29,GOLD,460)
+			button(QUALITY_ENTRY,"画质与光影　F5")
 			text_at("行走时预览　F6 时刻　F7 四季　F8 天气　F9 复原",300,606,18,GOLD,680)
 			var leave="返回主菜单（不存档）" if game.trail_demo else "结束预览（不存档）" if game.farewell_preview or game.bridge_preview else "保存并返回主菜单"
 			for index in 5:
@@ -241,9 +238,6 @@ func draw_hud():
 	var position_world = game.hero.here()
 	var outside = game.outside
 	var stage = game.profile.stage
-	box(Rect2(34,35,29,56),Color("922d18"))
-	text_at("一",39,57,19)
-	text_at("章",39,81,19)
 	var title = ("望 山 亭" if position_world.x>68 else "青 溪 外 道") if outside else "青 溪 村"
 	var area = "秋收路" if outside else "溪畔人家"
 	if game.in_town or game.on_ridge:
@@ -264,24 +258,12 @@ func draw_hud():
 			area="清河镇 · "+(game.shop.SHOPS[game.shop.room].area if game.shop.room in game.shop.SHOPS else {"Inn":"西市","Suite":"长风驿","Tea":"南市"}[game.shop.room])
 	var near=game.trails.here(game)
 	if near>=0:area=game.trails.SITES[near].title+" · E 观景"
-	thumb = Rect2(1050,31,198,198 if game.on_ridge else 148.5 if game.in_town else 119)
-
-	text_at(title,77,60,33)
-	text_at(area,79,88,16,GOLD)
-	draw_time()
-	if game.world_time.preview<0 and not game.farewell and not game.dialogue.speaker:
-		button(Rect2(32,172,114,32),"L  生活簿")
-		button(Rect2(150,172,62,32),"种田")
-		button(Rect2(216,172,64,32),"卖菜")
-		var festival=game.profile.life.event
-		if festival or game.life_speed!=1:
-			text_at(festival+("　×%d"%game.life_speed if game.life_speed!=1 else ""),37,227,18,GOLD)
+	thumb=Hud.mini(game.on_ridge,game.in_town)
+	Hud.locale(self,title,area)
 	var mini = "luoxia_mini" if game.on_ridge else "qinghe" if game.in_town else "lane" if outside else "mini"
-	draw_texture_rect(pic(mini),thumb,false,Color(.79,.78,.73))
-	draw_rect(thumb,GOLD,false,2)
+	Hud.compass(self,pic(mini))
 	Guide.routes(self,true)
 	if not game.farewell:
-		button(Guide.tab(self),"Tab　山水行记　%d/5"%game.trails.count(game))
 		Guide.beacon(self)
 	for actor in game.actors:
 		if game.on_ridge or not actor.sprite.visible or actor.get("town",false)!=game.in_town: continue
@@ -311,43 +293,25 @@ func draw_hud():
 		arrow.append(player_spot+point.rotated(-game.yaw))
 	draw_polyline(arrow,INK,3,true)
 	draw_colored_polygon(arrow,Color("59f9e3"))
-	for index in 3:
-		button(Rect2(1050+index*68,thumb.end.y+7,62,30),["有声" if game.muted else "静音","全屏","暂停"][index])
-	text_at("WASD 行走　 Shift 跑步　 E 互动　 M 舆图　 B 行囊　 Esc 操作",36,687,16)
-	text_at(objective,917,688,21,GOLD,320)
+	Hud.track(self,objective)
 	prompt = Rect2()
 	if action:
 		var spot = game.camera.unproject_position(game.hero.position+Vector3.UP*2.13)
 		if game.ridge.looking: spot=Vector2(640,487)
 		prompt = Rect2(clamp(spot.x-107,20,1035),clamp(spot.y-30,110,458),214,38)
-		button(prompt,"E　"+action,true)
+		Hud.action(self,prompt,action)
 	if game.clock<game.until:
 		box(Rect2(173,561,934,78),Color("23180dec"),Color("9f784c"))
 		text_at(game.info,173,608,21,CREAM,934)
 	if game.clock<game.hide_at:
 		text_at(game.toast,300,124,21,GOLD,680)
 
-func draw_time():
-	var almanac=game.world_time
-	var center=Vector2(56,135)
-	draw_rect(Rect2(32,103,248,64),Color("140f17aa"))
-	draw_line(Vector2(32,103),Vector2(280,103),Color("d8bc8377"))
-	draw_arc(center,17,0,TAU,48,GOLD,1.2,true)
-	var angle=TAU*almanac.hour/24.+PI*.5
-	draw_circle(center+Vector2.from_angle(angle)*17,2.75,GOLD)
-	draw_circle(center,8,Color("ffcd69") if almanac.darkness<.5 else Color("bcdef7"))
-	if almanac.darkness>.5: draw_circle(center+Vector2(3,-2),6,Color("29243c"))
-	text_at(almanac.date_text(),84,127,16,GOLD)
-	text_at(almanac.MONTHS[almanac.month]+"  "+almanac.time_text()+"  "+almanac.WEATHER[almanac.weather],84,152,16,CREAM)
-	if almanac.preview>=0:
-		box(Rect2(327,18,626,38))
-		text_at("预览   F6 时刻    F7 季节    F8 天气    F9 返回",327,44,17,GOLD,626)
-
 func click(point):
 	if clean: return false
-	if game.world_time.preview<0 and Rect2(32,172,248,32).has_point(point):
-		if point.x<148:game.community.open_book()
-		elif point.x<214:game.community.visit("garden")
+	var tab:=Hud.hit(self,point)
+	if tab!=-1:
+		if tab==0:game.community.open_book()
+		elif tab==1:game.community.visit("garden")
 		else:game.community.open_book(1)
 		return true
 	if game.trails.viewing:
@@ -357,9 +321,9 @@ func click(point):
 	if Guide.tab(self).has_point(point):show_panel("trails")
 	elif thumb.has_point(point): show_panel("atlas")
 	elif prompt.has_point(point): game.interact()
-	elif Rect2(1050,thumb.end.y+7,62,30).has_point(point): game.mute()
-	elif Rect2(1118,thumb.end.y+7,62,30).has_point(point): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
-	elif Rect2(1186,thumb.end.y+7,62,30).has_point(point): show_panel("pause")
+	elif Hud.control(self,0).has_point(point): game.mute()
+	elif Hud.control(self,1).has_point(point): DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif Hud.control(self,2).has_point(point): show_panel("pause")
 	elif game.clock<game.until and Rect2(173,561,934,78).has_point(point): game.until = 0
 	else: return false
 	return true

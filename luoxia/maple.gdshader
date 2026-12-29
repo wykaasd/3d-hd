@@ -3,7 +3,7 @@ render_mode cull_disabled, unshaded, world_vertex_coords;
 #include "res://sight.gdshaderinc"
 #include "res://luoxia/clearance.gdshaderinc"
 
-uniform sampler2D crown : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D crown : source_color, filter_nearest_mipmap, repeat_disable;
 uniform int species;
 uniform vec4 climate;
 uniform vec3 eye;
@@ -12,6 +12,7 @@ uniform bool overview;
 uniform float wind_time;
 varying float ripeness;
 varying float brightness;
+varying flat float veil;
 
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
@@ -39,6 +40,25 @@ void vertex() {
 	ripeness = seed.x + width*.072 + (.53-UV.y)*.096;
 	brightness = (.86+.19*seed.z)*(.84+.18*branch);
 
+	veil=0.;
+	if(!overview && !IN_SHADOW_PASS){
+		// Test the trunk and crown against the camera line as a whole.
+		// Keep the shadow map intact and dissolve the complete foreground
+		// tree before a branch crosses the actor or the path immediately ahead.
+		vec2 ray=eye.xz-focus.xz;
+		float length_m=max(.1,length(ray));
+		vec2 dir=ray/length_m;
+		vec2 offset=root.xz-focus.xz;
+		float front=dot(offset,dir);
+		float side=abs(dot(offset,vec2(-dir.y,dir.x)));
+		float line_y=focus.y+(eye.y-focus.y)*front/length_m-root.y;
+		float above=1.-smoothstep(h*.919+.48,h*.964+1.927,line_y);
+		float across=1.-smoothstep(w*.39+.876,w*.485+2.107,side);
+		float stem=1.-smoothstep(w*.146+.639,w*.21+1.157,side);
+		float width_cut=mix(stem,across,smoothstep(.076,.318,line_y/h));
+		veil=width_cut*above*smoothstep(-1.21,-.36,line_y)*smoothstep(-.126,1.144,front);
+		if(veil>.999)VERTEX=root;
+	}
 	if (!overview && distance(eye,root)>69.) VERTEX = root;
 }
 
@@ -50,11 +70,11 @@ void fragment() {
 	vec4 texel = texture(crown,UV,.18+.25*distant);
 	if (texel.a < .43+.051*distant) discard;
 	if (!overview && !IN_SHADOW_PASS) {
-		float mask=ridge_mask(VERTEX,(VIEW_MATRIX*vec4(focus,1.)).xyz,0.);
+		float mask=max(veil,ridge_mask(VERTEX,(VIEW_MATRIX*vec4(focus,1.)).xyz,.24));
 		if(sight_noise(FRAGCOORD.xy)<mask) discard;
 	}
 	vec3 rgb = texel.rgb;
-	if (!OUTPUT_IS_SRGB) rgb = pow(rgb,vec3(1./2.2));
+	if (!OUTPUT_IS_SRGB) rgb = pow(max(rgb,vec3(0.)),vec3(1./2.2));
 	if (species == 0) {
 		// Key the red pigment, keeping the original bark and the fine twigs.
 		// At each altitude the sunlit side still turns earlier than the shade.
@@ -78,10 +98,19 @@ void fragment() {
 		rgb = mix(rgb,vec3(1.11*rgb.g,.72*rgb.g,.4*rgb.b),tint*.85*(1.-max(climate.x,climate.y)));
 	}
 	float frost=smoothstep(.08,.53,max(rgb.r,rgb.g))*(1.-smoothstep(.59,.85,UV.y));
-	rgb=mix(rgb,vec3(.81,.86,.92),climate.z*frost);
+	// The cold underside remains visible beneath snow on the sun-facing
+	// tufts. The silhouette stays legible from the overhead pass.
+	float luma=dot(rgb,vec3(.40,.45,.15));
+	float crown_light=smoothstep(.192,.681,luma+.076*(.5-UV.x));
+	float vein=smoothstep(.3,.69,1.-UV.y);
+	vec3 blue=mix(vec3(.271,.348,.462),vec3(.908,.94,.986),crown_light);
+	blue*=.816+.19*vein+.054*clamp(ripeness,.0,1.);
+	float shade=frost*smoothstep(.164,.805,climate.z);
+	rgb=mix(rgb,blue,shade);
+	rgb*=mix(1.,.861+.101*vein,smoothstep(0.,.85,climate.z));
 	rgb *= brightness*mix(vec3(1.),vec3(.42,.49,.67),climate.w);
 	// Keep colour variation in the backlit crowns, even in full autumn.
 	vec3 peak=max(rgb-.72,vec3(0.));
 	rgb=rgb-peak+peak/(1.+2.55*peak);
-	ALBEDO = OUTPUT_IS_SRGB ? rgb : pow(rgb,vec3(2.2));
+	ALBEDO = OUTPUT_IS_SRGB ? rgb : pow(max(rgb,vec3(0.)),vec3(2.2));
 }

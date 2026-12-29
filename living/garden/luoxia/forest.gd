@@ -4,9 +4,9 @@ extends Node3D
 # whole stands of maples without tracking individual trees in _process.
 enum Kind { MAPLE, CAMPHOR, BAMBOO, GRASS, LITTER, DRIFT }
 const TREES = [
-	preload("res://art/maple.webp"),
-	preload("res://art/camphor.webp"),
-	preload("res://art/bamboo.webp"),
+	preload("res://yunxiu/grove/maple.png"),
+	preload("res://yunxiu/grove/camphor.png"),
+	preload("res://yunxiu/grove/bamboo.png"),
 ]
 const CELL = 36.0
 const TREE_SHADER = preload("res://living/garden/luoxia/maple.gdshader")

@@ -24,12 +24,12 @@
 | 23 至 27 | 唐门院落 | 18 | tm_guard、tm_smith、tm_bow 与同组的编号角色 |
 | 28 | 唐门四人 | 4 | tang、tan、gu、bo |
 
-图录中的 109 人分别映射到不同的像素造型。黄牛、母鸡、公鸡与雏鸡另由 [animal.gd](animal.gd) 绘制。
+主地图共 109 个身份，对应 102 套八向人物。青溪与沿途 15 位、镇上 72 位、唐门 22 位，各区内部造型互不重复。两位铁匠、持枪守卫等 7 组在清河镇与唐门之间共用底图。黄牛、母鸡、公鸡与雏鸡另由 [animal.gd](animal.gd) 绘制。《归潮篇》保留 `xianxia/` 的原有剧情人物。
 
-- [roster.json](roster.json) 记录人物代号、身高和职业。[cast.json](ink/cast.json) 关联图集编号。共用图集和高度表见 [xianxia](../xianxia/)。
-- 阿禾每格 80 × 112 像素，脚底位于 (40, 106)。每个方向对应一行，待机 4 帧、走路 8 帧、跑步 8 帧。`hero_basket.png` 负责背篓。[figure.gd](figure.gd) 根据镜头与行走方向之差选择朝向。
-- 居民使用正面、背面图和水平翻转。[sheets.gd](ink/sheets.gd) 从原图生成步行、劳作和交谈帧，按编号和朝向缓存。主角、行囊和生活簿的显示共用 [pixel.gdshader](ink/pixel.gdshader)。
-- `tools/cast_source/` 保留制作图集用的原始像素画。更新图集后，用 Godot 重新导入再运行下方检查。
+- [roster.json](roster.json) 记录角色身高与职业。[cast.gd](../tangmen/cast.gd) 另行登记唐门四位常驻角色。[roles.json](../yunxiu/cast/roles.json) 以姓名记录通用像素角色的优先次序。20 张有专用剧情代号的图按代号与身高优先匹配。
+- [index.json](../yunxiu/cast/index.json) 收录 120 套通过检验的原稿及其 SHA-256。图集 512 × 512，每格 64 × 64，脚锚点 (32, 58)。从上到下为南、东南、东、东北、北、西北、西、西南。每向 8 帧，停步用第 3 列。游戏中阿禾保留原名与身高，形象取自 XX001 林渊。
+- [figure.gd](figure.gd) 用人物方向和相机角度计算图集行。站立呼吸、迈步、跑动、说话、入座依照剧情与人物状态切换。背篓、蓝布、兵器等见 [hero.gdshader](../yunxiu/cast/hero.gdshader)。角色是带透明裁切的 Sprite3D，纹理按最近像素读取。
+- 素材在工程里随包分发，游玩无需联网或连接美术工作目录。需要接入同级 `仙侠百人_八向行走/godot_export` 的新批次时，在工程根目录运行 `python -B tools/yunxiu/sync_cast.py` 后执行 `godot --headless --path . --import`。外部补充素材在下一次启动时核对清单、图幅、帧数和摘要。设置环境变量 `QX_EMBEDDED_CAST=1` 可强制只读包内素材。
 
 ## 回归检查
 
@@ -38,5 +38,5 @@
 ```text
 godot --headless --path . --script res://people/check_gallery.gd
 godot --headless --path . --script res://people/check_actions.gd
-godot --headless --path . --script res://tools/check_cast.gd
+godot --headless --path . --script res://tools/yunxiu/check_cast.gd
 ```

@@ -12,8 +12,8 @@ if not exist "%engine%" (
 )
 set "needs_import="
 if not exist ".godot\imported\pharmacy.png-*.ctex" set "needs_import=1"
-for %%M in (models\trails.glb models\estate.glb) do if not exist ".godot\imported\%%~nxM-*.scn" set "needs_import=1"
-for %%T in (xianxia\*.png trails\plates\*.png pixel\*.png) do if not exist ".godot\imported\%%~nxT-*.ctex" set "needs_import=1"
+for %%M in (models\yunxiu_*.glb) do if not exist ".godot\imported\%%~nxM-*.scn" set "needs_import=1"
+for %%T in (yunxiu\seal.png xianxia\*.png yunxiu\cast\*.png yunxiu\swatch\*.png yunxiu\grove\*.png trails\plates\*.png pixel\*.png) do if not exist ".godot\imported\%%~nxT-*.ctex" set "needs_import=1"
 if defined needs_import (
   start "" /wait "%engine%" --headless --path . --import
   if errorlevel 1 exit /b 1

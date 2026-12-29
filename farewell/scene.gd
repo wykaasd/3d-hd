@@ -143,6 +143,7 @@ func camera_rig():
 	distance=lerpf(offset.length(),distance,weight)
 	cam.position=center+Vector3(sin(bearing)*cos(elevation),sin(elevation),cos(bearing)*cos(elevation))*distance
 	cam.look_at(center)
+	game.film.focus(game,0.,0.,0.,[game.hero.global_position,game.porch.mother.global_position])
 	game.reflect_creek(center)
 	game.focus_effect.set_shader_parameter("dialogue",.6*bars)
 

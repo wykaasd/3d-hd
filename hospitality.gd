@@ -57,15 +57,14 @@ func _ready():
 	font.font_names=PackedStringArray(["KaiTi","STKaiti","Microsoft YaHei"])
 	for key in TITLES:
 		paints[key]=Interior.room_finish(key)
-	for scene in [preload("res://models/hospitality.glb"),preload("res://models/trades.glb")]:
-		var shell=scene.instantiate()
-		add_child(shell)
-		for mesh in shell.find_children("*","MeshInstance3D",true,false):
-			for key in paints:
-				if str(mesh.name).begins_with(key):
-					mesh.material_override=paints[key]
-					break
-			walls[str(mesh.name)]=mesh
+	var shell=Interior.room_geometry(false)
+	add_child(shell)
+	for mesh in shell.find_children("*","MeshInstance3D",true,false):
+		for key in paints:
+			if str(mesh.name).begins_with(key):
+				mesh.material_override=paints[key]
+				break
+		walls[str(mesh.name)]=mesh
 	sign_text(walls.ForgeNorth,TITLES.Forge,Vector3(.36,4.214,-3.409),.0096)
 	sign_text(walls.SilkNorth,TITLES.Silk,Vector3(0,3.62,-2.939),.0096)
 	sign_text(walls.FeastNorth,TITLES.Feast,Vector3(0,4.24,-2.659),.0096)
@@ -184,6 +183,7 @@ func place_staff(actors):
 		sprite.setup(actor.kind,actor.name,actor.height)
 		walls[role[0]+"Floor"].add_child(shadow)
 		var seated=actor.name in ["孟行舟","吴七","青衫客","顾行商","柳书生"]
+		sprite.on_stool=seated
 		var person={"room":role[0],"point":role[1],"heading":role[2],"floor_y":role[3],
 			"height":actor.height,"seated":seated,"sprite":sprite,"shadow":shadow}
 		staff.append(person)
@@ -280,7 +280,7 @@ func step(game,delta):
 func look(game,delta,snap):
 	var angle=game.yaw
 	if room=="Inn":
-		waiter.label.visible=not game.dialogue.speaker and (not game.ui or game.ui.clean or action(game.hero.here())!="对话 · 何玉麒")
+		waiter.label.visible=not game.dialogue.speaker and (not game.ui or (not game.ui.clean and action(game.hero.here())!="对话 · 何玉麒"))
 	sight.cutaway(walls[room+"North"],cos(angle)>-.31,delta,snap)
 	sight.cutaway(walls[room+"South"],cos(angle)<.18,delta,snap)
 	sight.cutaway(walls[room+"West"],sin(angle)>-.33,delta,snap)

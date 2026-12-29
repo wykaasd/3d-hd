@@ -7,7 +7,7 @@ const VIEWS := [
 	["bend",62.,3.,-.5],["pavilion",73.,3.,.48],["approach",83.,3.,-.8],
 	["ford",94.,3.,-.7],["gate",104.,3.,-1.1],["market",123.,4.,-.32],
 	["pharmacy",138.,4.,0.],["tower",178.,6.,-.48],["tea",181.,26.,2.9],
-	["dock",182.,57.,-.48],["waterfront",167.,40.,.6],["eastbank",216.,41.,.6],
+	["dock",182.,57.,-.48],["waterfront",168.2,38.,.6],["eastbank",217.2,34.4,.6],
 	["town",182.,4.,0.,true],["north",182.,-67.,0.],["ridge",182.,-76.,0.],
 	["lake",174.,-99.,.13],["falls",134.,-133.,-.41],["school",164.,-154.,.38],
 	["mountain",165.,-139.,.16,true],
@@ -29,6 +29,7 @@ func _run() -> void:
 	root.add_child(game)
 	while game.preparing:
 		await process_frame
+	if game.film.original_camera:game.camera.set_meta("qx_original_rig",true)
 	game.music.stop()
 	game.muted=true
 	game.set_process(false)
@@ -54,9 +55,12 @@ func _run() -> void:
 		var point := Vector2(shot[1],shot[2])
 		game.trails.cancel(true)
 		game.hero.warp(point)
-		game.hero.heading=Vector2.RIGHT
-		game.overview=shot.size()>4 and shot[4]
 		game.orbit=shot[3]
+		var front:=OS.get_environment("QX_FACING")
+		game.hero.heading=Vector2.DOWN.rotated(-game.camera_angle()) if front=="viewer" else Vector2.DOWN if front=="south" else Vector2.RIGHT
+		if shot.size()>12 and shot[12]!=null:game.hero.heading=Vector2.DOWN.rotated(-float(shot[12])*PI/4.)
+		if shot.size()>13:game.film.set_choice(int(shot[13]))
+		game.overview=shot.size()>4 and shot[4]
 		game.zoom=1.
 		game.world_time.preview=182*1440+(shot[5] if shot.size()>5 else 460)
 		game.world_time.manual=shot[6] if shot.size()>6 else 0
@@ -69,7 +73,7 @@ func _run() -> void:
 		game.ui.clean=not (shot.size()>8 and shot[8])
 		game.ui.visible=not game.ui.clean
 		if game.ui.mode:game.ui.show_panel("")
-		if shot.size()>9:
+		if shot.size()>9 and shot[9]:
 			var panel:String=shot[9]
 			if panel=="story" or panel=="read":
 				game.world_time.preview=-1
@@ -107,7 +111,7 @@ func _run() -> void:
 	var f := FileAccess.open(directory.path_join("views.json"),FileAccess.WRITE)
 	f.store_string(JSON.stringify(report,"  "))
 	f.close()
+	for player in game.find_children("*","AudioStreamPlayer",true,false):player.stop()
 	game.queue_free()
-	await process_frame
-	await process_frame
+	for i in 6:await process_frame
 	quit(0)

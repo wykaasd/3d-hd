@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, unshaded, world_vertex_coords;
 
-uniform sampler2D crown : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D crown : source_color, filter_nearest_mipmap, repeat_disable;
 uniform int species;
 uniform vec4 climate;
 uniform vec3 eye;
@@ -70,7 +70,7 @@ void fragment() {
 		if (noise >= cover) discard;
 	}
 	vec3 rgb = texel.rgb;
-	if (!OUTPUT_IS_SRGB) rgb = pow(rgb,vec3(1./2.2));
+	if (!OUTPUT_IS_SRGB) rgb = pow(max(rgb,vec3(0.)),vec3(1./2.2));
 	if (species == 0) {
 		// Key the red pigment, keeping the original bark and the fine twigs.
 		// At each altitude the sunlit side still turns earlier than the shade.
@@ -96,5 +96,5 @@ void fragment() {
 	float frost=smoothstep(.08,.53,max(rgb.r,rgb.g))*(1.-smoothstep(.59,.85,UV.y));
 	rgb=mix(rgb,vec3(.81,.86,.92),climate.z*frost);
 	rgb *= brightness*mix(vec3(1.),vec3(.42,.49,.67),climate.w);
-	ALBEDO = OUTPUT_IS_SRGB ? rgb : pow(rgb,vec3(2.2));
+	ALBEDO = OUTPUT_IS_SRGB ? rgb : pow(max(rgb,vec3(0.)),vec3(2.2));
 }

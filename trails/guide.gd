@@ -30,7 +30,7 @@ static func row(i:int) -> Rect2:
 	return Rect2(137,193+i*75,273,70)
 
 static func tab(ui) -> Rect2:
-	return Rect2(1050,ui.thumb.end.y+43,198,32)
+	return preload("res://yunxiu/hud.gd").journal(ui)
 
 static func select(ui,i:int) -> void:
 	ui.game.trails.selected=posmod(i,5)

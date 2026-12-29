@@ -13,6 +13,8 @@ func run():
 	var g=load("res://main.tscn").instantiate()
 	g.farewell_preview=true
 	root.add_child(g)
+	# Forward+ warms the scene before assigning the day and night crews.
+	while g.preparing:await process_frame
 	g.set_process(false)
 	g.music.stop()
 	var p=g.people
@@ -103,4 +105,7 @@ func run():
 			for a in p.scheduled:check(g.hero.floor_at(a.point)>=0.,"dynamic routing "+a.name+" "+str(a.point))
 	print("avg update_people ms ",(Time.get_ticks_usec()-start)*.001/2100.)
 	print("PEOPLE checks=",count," failures=",failures)
+	g.queue_free()
+	await process_frame
+	await create_timer(.18).timeout
 	quit(1 if failures else 0)

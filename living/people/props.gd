@@ -114,10 +114,10 @@ func _piece(parent:Node, mesh:Mesh, point:Vector3)->MeshInstance3D:
 func setup(game,actors:Dictionary):
 	_residents=actors
 	var town=game.town
-	var material=town.assets.Stand0.surface_get_material(0)
+	var material=town.hand_paints[0]
 	var canopies=[]
 	for tint in SILKS:canopies.append(_canopy(material,tint))
-	var lamp=_lantern(town.assets.Lamp.surface_get_material(0))
+	var lamp=_lantern(town.hand_paints[1])
 	for a in actors.values():
 		if a.name in WATCH:
 			var light=_piece(a.sprite,lamp,Vector3.ZERO)
@@ -148,7 +148,7 @@ func setup(game,actors:Dictionary):
 		pennants.hide()
 		_bunting.append(pennants)
 	# Hang festival lanterns from the existing gate beams at the southern quay.
-	var hanging=_lantern(town.assets.Lamp.surface_get_material(0),true)
+	var hanging=_lantern(town.hand_paints[1],true)
 	for anchor in [Vector2(182,38),Vector2(182,65)]:
 		for i in range(-4,5):
 			var pivot=Vector3(anchor.x+.93*i,town.ground(anchor)+2.34+.033*i*i,anchor.y+.29)

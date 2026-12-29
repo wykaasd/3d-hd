@@ -10,12 +10,6 @@ const SHEETS = {
 	"map_17.png": SOIL, "map_29.png": SOIL, "wood.webp": TIMBER,
 	"plaster.webp": LIME, "stone.webp": STONE, "thatch.webp": STRAW
 }
-const PAVILION = {
-	"WarmWood": PAINT, "DarkWood": PAINT, "VermilionPillar": PAINT,
-	"StoneBase": STONE, "FloorStone": STONE, "RoofTile": TILE,
-	"RoofRib": TILE, "Lantern": LAMP
-}
-
 var _finishes := {}
 var _maps := {}
 var _seasonal := {}
@@ -38,13 +32,6 @@ func bind_land(game) -> void:
 					continue
 				kind = SHEETS[file]
 			batch.material_override = _material(source, kind, section.name == &"Home")
-	var pavilion = game.get_node_or_null("Pavilion")
-	if pavilion:
-		for piece in pavilion.find_children("*", "MeshInstance3D", true, false):
-			for i in piece.mesh.get_surface_count():
-				var source = piece.get_active_material(i)
-				if source is StandardMaterial3D and PAVILION.has(source.resource_name):
-					piece.set_surface_override_material(i, _material(source, PAVILION[source.resource_name], false))
 	step(game)
 
 

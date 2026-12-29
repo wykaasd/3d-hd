@@ -39,7 +39,12 @@ void fragment() {
 		// dithers, so the entire facade never turns into flickering dots.
 		float wave=1.-smoothstep(threshold_cut*15.-1.45,threshold_cut*15.,
 			abs((INV_VIEW_MATRIX*vec4(VERTEX,1.)).x-court_origin.x));
-		float amount = max(mask,wave);
+		// Cut the full obstruction when a low camera sits in the structure.
+		// A ray through a real opening still leaves all the joinery in place.
+		vec3 ref=(VIEW_MATRIX*vec4(sight_focus,1.)).xyz;
+		float front=1.-smoothstep(.31,.57,-VERTEX.z/max(.01,-ref.z));
+		float clipped=front*float(sight_enabled);
+		float amount=max(max(mask,wave),max(clipped,sight_amount));
 		if (sight_noise(FRAGCOORD.xy)<amount) discard;
 	}
 	float pixel = max(length(dFdx(point)),length(dFdy(point)));

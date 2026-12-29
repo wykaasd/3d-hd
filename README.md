@@ -1,12 +1,14 @@
-# 青溪初晓 · 山水行记
+# 青溪初晓 · 云岫
 
-在 Godot 4.8 导入 [project.godot](project.godot) 按 F5，或在 Windows 双击 [run.cmd](run.cmd)。启用兼容渲染器。场景保留真实高差、环境光和水面倒影，人物与动物用像素图集。主菜单从 [dawn/title.tscn](dawn/title.tscn) 进入。
+Windows 双击 [run.cmd](run.cmd)，或用 Godot 4.8 打开 [project.godot](project.godot) 按 F5。此版本使用 Forward+。主菜单选「开始游戏」从青溪村出发，想先看地图可直接选「山水试玩」。
+
+云岫从 main 的 `88df74f` 独立分出，保留地图、路线、任务、出入口和五处观景点。村镇与山路采用立体布景，人物使用八向像素图。存档和画质配置写入本版本的 `user://`，不会自动读取或覆盖旧版进度。
 
 | 菜单 | 内容 | 存档 |
 | --- | --- | --- |
-| 开始游戏 / 继续游戏 | 默认进入重构的青溪村、秋收路、清河镇和落霞岭。延续吃粥、取篓、送别、过桥的主线 | 三个位置，兼容原版主线存档 |
+| 开始游戏 / 继续游戏 | 默认进入重构的青溪村、秋收路、清河镇和落霞岭。延续吃粥、取篓、送别、过桥的主线 | 独立的三个主线位置 |
 | 山水试玩 | 从牛车旁起步。也可双击 [trails.cmd](trails.cmd) | 临时游览，离开即结束 |
-| 归潮篇 | 进入独立的八章剧情。暂停返回篇章标题后，选「返回青溪初晓」回主菜单 | 单独三个位置，兼容本篇旧像素存档 |
+| 归潮篇 | 进入独立的八章剧情。暂停返回篇章标题后，选「返回青溪初晓」回主菜单 | 本篇单独三个位置 |
 
 ## 山水行记
 
@@ -22,7 +24,7 @@
 
 舆图默认打开本地页。点菱形或绿色景名牌可查看行记。金色表示尚未游览，青色表示已收录。
 
-主线位置、行囊、生活进度和已访风物存放于 Godot 的 `user://qingxi_v1.json`、`qingxi_slot2.json`、`qingxi_slot3.json`。归潮篇使用 `qingxi_river_1.json` 至 `qingxi_river_3.json`。某个位置没有归潮篇存档时，才读取对应的 `qingxi_pixels_*.json`，下次保存写入新文件。两篇共享人物图集，各自记录故事选择。
+主线位置、行囊、生活进度和已访风物存放于 Godot 的 `user://qingxi_v1.json`、`qingxi_slot2.json`、`qingxi_slot3.json`。归潮篇使用 `qingxi_river_1.json` 至 `qingxi_river_3.json`。某个位置没有归潮篇存档时，才读取对应的 `qingxi_pixels_*.json`，下次保存写入新文件。《归潮篇》保留本篇的剧情角色图集、分镜与选择记录。
 
 ## 归潮篇
 
@@ -32,7 +34,7 @@
 
 ## 像素人物
 
-[people.cmd](people.cmd) 可看 109 人图录，分 28 页。按 F 看面容，Tab 打开目录。阿禾有八方向待机、步行和奔跑帧。居民、店员、御剑人、唐门弟子与四位门人均使用像素图。图集和校验方法见[人物说明](people/README.md)。
+[people.cmd](people.cmd) 可看 109 人图录，分 28 页。按 F 看面容，Tab 打开目录。青溪和沿路 15 人、清河镇 72 人、唐门 22 人。每个区域内的造型均不同。主角阿禾使用 XX001，跑步沿用八向步态并调整步频和前倾。图集和校验方法见[人物说明](people/README.md)。
 
 ## 烟火清河 · 种田与卖菜
 
@@ -48,11 +50,11 @@
 
 ## 光影与材质
 
-以清河镇为参照，村庄、溪桥、秋收路、望山亭、落霞岭和唐门沿用同一套时辰、天空光和天气变化。检查木料、瓦、墙灰和石岸时可在清晨、雨后与夜间各看一次。七间室内使用单独的局部光照与贴地阴影。
+在主地图上按 **Ctrl + 1 至 8**，依次比较中性日照、雪暮、林下、水岸、阴雨、灯市、暗室与高地。**Ctrl + 0** 回到随时辰和地貌变化的光照。**Ctrl + F** 开关景深。F6 至 F9 仍可单独预览时间、季节和天气。光照预设只改变光线，地上积雪和降雨随天气变化。
 
-- [画质设置与调用方式](quality/README.md)涵盖三档预设、渲染比例、抗锯齿、材质、阴影及倒影。轻量档关闭实时倒影，均衡档使用 384 × 216，精致档使用 768 × 432。
-- `almanac.gd` 调节天光与季节色。`village_surfaces.gd`、`tangmen/school.gd` 和 `luoxia/mineral.gdshader` 处理不同建筑与地貌的材质。`flow_noise.gdshaderinc` 提供水流噪声。
-- `shop_lighting/` 已包含室内所需的光照贴图。改动家具布局后，可在工程根目录用 `python shop_lighting/source/bake.py` 重新生成，再让 Godot 导入图片。仅此步骤需要 NumPy、SciPy 和 Pillow。
+- [画质设置](quality/README.md)包含三档预设、渲染比例、抗锯齿、阴影及倒影。性能紧张时先试轻量档。
+- [hd2d-world-builder](https://github.com/Return7-T/hd2d-world-builder/tree/main) 的 Godot 模板和许可位于 [yunxiu/kit](yunxiu/kit/)。[film.gd](yunxiu/film.gd) 对接城镇、山岭、时辰、天气和灯光。角色、对话对象与观景主体共同决定景深的清晰范围。
+- [stage.gd](yunxiu/stage.gd) 组织各区域布景。场景使用 `models/yunxiu_*.glb`、`yunxiu/swatch/` 的颜色贴图与 `yunxiu/grove/` 的植物图。七间室内沿用相同的门、柜台、座位与烘焙遮蔽坐标。镜头、建模和实机检查见 [HANDOFF.md](HANDOFF.md)。
 
 ## 首次加载和寻路
 
@@ -118,21 +120,20 @@ godot --headless --path . --script res://tools/navigation.gd
 
 ### 清河镇的材质与光照
 
-- `qinghe_facades.gd` 给原有房屋添加第二个网格表面，64 栋房屋共用 8 套组合。构件和主体共用材质与遮挡过渡。替换房屋模型时请保留 `blender/qinghe.py` 的局部原点、顶点颜色与楼层高度。
-- `tools/materials.cjs` 生成三张可平铺的数据贴图。木纹、灰泥和雨痕分别存入 `qinghe_fibres.png` 的红、绿、蓝通道，瓦片与石板的三通道存储高度、接缝明暗和色差。贴图已提交，安装与 chart.cjs 相同的依赖后可用 `node tools/materials.cjs` 重新生成。导入时保留多级纹理，材质按非颜色数据读取。
-- `qinghe_gardens.gd` 在开局生成接触阴影、树冠和灯笼的覆盖图。街道与人物共用它。水面使用渲染层 2，倒影相机只看层 1，避免水面自反射。俯瞰时关闭镜面视口，保留桥船、岸石的接触阴影和低频水纹。
+- `layout.json` 保留 64 栋店屋的基址。`blender/yunxiu/streets.py` 与 `counters.py` 构造 22 种店面及铺内陈设。`yunxiu/arcade.gd` 在旧基址安放构件，`yunxiu/city_fabric.gd` 合批材质，切开前景房屋时保留柜台和墙脚。
+- `yunxiu/bank_contacts.json` 记录水与岸的交线。清河镇、溪桥和落霞岭各用对应的水面与岸边材质。远景和俯瞰会减少倒影开销。
 - 默认均衡档使用 120% 的 3D 渲染比例和 4× MSAA。行走时按 F5 可调至 60% 至 150%，界面与舆图单独绘制。
 
 ### 场景与路网
 
-- 清河镇场景在 main.tscn 中的 Qinghe 节点。layout.json 定义路网、河岸、房屋、树木和街坊。建筑朝向的单位是四分之一圈，可以取小数。qinghe.gd 组装街区、地形、遮挡和碰撞。qinghe_banks.gd 构建驳岸与桥梁，qinghe_landmarks.gd、qinghe_gardens.gd、qinghe_fishing.gd 分别生成地标、植被与滨水陈设。blender/qinghe.py 构建房屋等模块并导出 blender/quarters.blend 和 models/quarters.glb。
+- 清河镇场景在 main.tscn 中的 Qinghe 节点。layout.json 定义路网、河岸、房屋、树木和街坊。建筑朝向的单位是四分之一圈，可以取小数。qinghe.gd 组装街区、地形、遮挡和碰撞。qinghe_banks.gd 构建驳岸与桥梁，qinghe_landmarks.gd、qinghe_gardens.gd、qinghe_fishing.gd 分别生成地标、植被与滨水陈设。当前房屋使用 `models/yunxiu_streets.glb`。
 - 路面和舆图已生成。若修改路网，先在工程外安装 Node.js 依赖 `@napi-rs/canvas@1.2.1` 并把依赖目录 node_modules 加入 NODE_PATH，在工程根目录运行 `node tools/chart.cjs` 重新生成 art/ways.png 和 art/qinghe.png，再用 Godot 导入。检查 qinghe_atlas.gd 里的街坊落点，运行图形模式 `godot --path . -- --check` 检查 15 个街坊和 6 个店铺的引路。
-- townsfolk.json 保存镇民路线与对白。node tools/townsfolk.cjs --new 只重绘新增的 36 位镇民，并保留现有路线和对白。省略 --new 则重绘全部镇民。使用 Godot 重新导入生成的 PNG 和 GLB 后运行检查。
+- `townsfolk.json` 保存原有路线与对白。人物分配和更新见 [像素人物](people/README.md)。
 - 使用图形模式运行 `godot --path . --script res://tools/check_qinghe.gd`，可复查镇民路线、避雨点、店铺出入、桥面、码头与各地标间的寻路。报告写入 `user://qinghe_routes.json`，发现问题时进程返回非零退出码。
-- main.tscn 挂载村庄、外道和望山亭。models/geometry.scn 是按材质合批的原生场景，Mill 是水车，Roof 是进屋隐藏的屋顶和外墙。角色、动效、光照与互动在运行时生成。
+- `main.tscn` 包含村庄地面、清河镇与落霞岭。旧地形中的水车、屋顶和房屋等由云岫对应构件接替，保留门口、道路和河床的原始坐标。
 - main.gd 管理场景、任务、对话、进度、NPC、镜头和音频。hero.gd 管理碰撞、寻路和朝向，people/figure.gd 按镜头方向和装备选择像素帧。interface.gd 绘制 HUD、行囊和舆图。journey.json 记录原始坐标、路点、物品和区域。
 - `blender/` 仅用于场景制作。新路线的布局、建模、导出、视线和净空检查见 [HANDOFF.md](HANDOFF.md)。
 - `trails/paths.gd` 负责通行，`trails/scenery.gd` 加载栈道、风车、灯火和荷塘。`trails/journey.gd` 管理机位和收藏，`trails/guide.gd` 绘制行记及地图标识。
 - 运行 `godot --headless --path . --script res://tools/hd2d/check_trails.gd` 校验绕行、寻路、观景和防穿越。设置 RESULTS 为可写目录时，还会写入隔离的测试存档并读回。
 - 图形模式运行 `godot --path . res://main.tscn -- --check` 检查主线。运行 `godot --headless --path . --script res://tools/check_river.gd` 检查归潮篇的两条互补路线、托付和藏物。
-- 安装 Godot 4.8 的 Windows 导出模板后，在工程外的空目录导出 `godot --headless --path . --export-release "Windows Desktop" "../发行/青溪初晓.exe"`。同名 PCK 放在 EXE 旁，发行时保留 Godot 许可说明。资源包同时包含两个场景和共用图集。
+- 安装 Godot 4.8 的 Windows 导出模板后，在工程外的空目录导出 `godot --headless --path . --export-release "Windows Desktop" "../发行/青溪初晓·云岫.exe"`。同名 PCK 放在 EXE 旁，发行时附 Godot 许可说明和 [模板的 MIT 许可](yunxiu/kit/LICENSE)。PCK 内含两篇剧情各自的场景和图集。

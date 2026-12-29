@@ -2,9 +2,7 @@ extends Node3D
 
 # The original mountain gate is local to the forecourt. The other
 # buildings sit at their surveyed positions in ridge space.
-const ESTATE := preload("res://models/estate.glb")
 var panorama := false
-const COMPLEX := preload("res://models/tang_school.glb")
 const FRONT := ["MountainGate","EastWall","WestWall","EastBelfry","WestBelfry","EastStandard","WestStandard"]
 const OCCLUDERS := [
 	"Kitchen", "KitchenRoof", "Infirmary",
@@ -15,6 +13,50 @@ var parts := {}
 var behind_gate := false
 var outside_eye := false
 var screen_cut := 0.
+var fireboxes:Array[OmniLight3D]=[]
+
+func foundry(ridge)->void:
+	if not OS.get_environment("QX_MATERIALS").is_empty():return
+	var ember:=BoxMesh.new()
+	ember.size=Vector3(.031,.057,.031)
+	var paint:=ShaderMaterial.new()
+	paint.shader=preload("res://yunxiu/sparks.gdshader")
+	ember.material=paint
+	var rng:=RandomNumberGenerator.new()
+	rng.seed=7318
+	for side in [-1.,1.]:
+		var center:=Vector3(118.4+side*3.75,28.63,-155.29)
+		var light:=OmniLight3D.new()
+		light.position=center+Vector3(0.,.51,.44)
+		light.light_color=Color("ff792a")
+		light.omni_range=4.38
+		light.omni_attenuation=.81
+		light.visible=false
+		fireboxes.append(light)
+		ridge.add_child(light)
+		var sparks:=MultiMesh.new()
+		sparks.mesh=ember
+		sparks.transform_format=MultiMesh.TRANSFORM_3D
+		sparks.use_custom_data=true
+		sparks.instance_count=23
+		for i in sparks.instance_count:
+			sparks.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),rng.randf(),rng.randf()))
+			sparks.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(rng.randf_range(-.64,.64),0.,rng.randf_range(-.139,.178))))
+		var node:=MultiMeshInstance3D.new()
+		node.name="FoundrySparks"
+		node.position=center
+		node.multimesh=sparks
+		node.custom_aabb=AABB(Vector3(-1.16,-.32,-.48),Vector3(2.32,3.07,1.71))
+		node.visibility_range_end=43.
+		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ridge.add_child(node)
+
+func firelight(feet:Vector3,wide:bool,time:float)->void:
+	for light in fireboxes:
+		var weight:=1.-smoothstep(11.,23.,feet.distance_to(light.position))
+		light.visible=not wide and weight>.001
+		var t:=time+light.position.x*2.74
+		light.light_energy=weight*(1.694+.123*sin(13.2*t)+.19*cos(9.1*t))
 
 # Preserve orbit and wheel zoom. When looking up the processional axis,
 # draw back gradually so the crest and the hero share the frame.
@@ -38,9 +80,14 @@ func frame(camera:Camera3D,feet:Vector3,eye:Vector3) -> Vector3:
 	var inner:=1.-smoothstep(7.4,14.,Vector2(p.x,p.z).length())
 	var zoom:=clampf(lerpf(22.25,14.3,inner)/distance,.68,1.55)
 	var grand:=minf(1.,peak+tower)
-	var pitch:=lerpf(asin(clampf(back.y,-1.,1.)),.12+.18*forge+.09*court,weight)
-	var radius:=lerpf(distance,(23.+grand*20.+court*3.+forge*3.+peak*5.5*(1.-smoothstep(16.,25.,-p.z)))/zoom,weight)
-	aim.y=lerpf(aim.y,feet.y+radius*(.172+.054*grand-.024*forge),weight)
+	var pitch:=lerpf(asin(clampf(back.y,-1.,1.)),.283+.047*forge+.053*court,weight)
+	var radius:=lerpf(distance,(22.17+grand*3.22+court*1.85+forge*1.144+peak*3.412*(1.-smoothstep(16.,25.,-p.z)))/zoom,weight)
+	aim.y=lerpf(aim.y,feet.y+radius*(.122+.031*grand-.017*forge),weight)
+	# Reproduce the main-branch boom for fixed-view comparisons only.
+	if camera.has_meta("qx_original_rig"):
+		pitch=lerpf(asin(clampf(back.y,-1.,1.)),.12+.18*forge+.09*court,weight)
+		radius=lerpf(distance,(23.+grand*20.+court*3.+forge*3.+peak*5.5*(1.-smoothstep(16.,25.,-p.z)))/zoom,weight)
+		aim.y=lerpf(eye.y-back.y*distance,feet.y+radius*(.172+.054*grand-.024*forge),weight)
 	var next:=aim+(Vector3.UP*sin(pitch)+along*cos(pitch))*radius
 	camera.global_position=next
 	camera.look_at(aim)
@@ -84,13 +131,10 @@ func build(ridge):
 	name="TangSchool"
 	var plot: Dictionary=ridge.data.school
 	position=Vector3(plot.center[0],plot.height,plot.center[1])
-	var assembly := COMPLEX.instantiate()
+	var assembly:Node3D = ridge.arcade.placed(ridge,"tang")
 	add_child(assembly)
 	for obj in assembly.find_children("*","MeshInstance3D",true,false):
 		var id := String(obj.name)
-		if id in ["AncestralHall","AncestralRoof"]:
-			obj.visible=false
-			continue
 		if id in ["Kitchen","KitchenRoof","Infirmary","InfirmaryRoof"]:
 			obj.position=Vector3(signf(obj.position.x)*12.,4.25,-8.25)
 			obj.rotation.y=0.
@@ -101,18 +145,16 @@ func build(ridge):
 			obj.rotation.y=PI+.49
 			obj.scale=Vector3.ONE*.84
 			obj.position.y*=.84
-		obj.mesh.surface_set_material(0,ridge.paint)
 		if id in OCCLUDERS or id in FRONT:
 			var bounds: AABB=(obj.global_transform*obj.get_aabb()).grow(.2)
 			ridge.scenery.append([obj,bounds])
-	var estate:=ESTATE.instantiate()
+	var estate:Node3D = ridge.arcade.placed(ridge,"highcourt")
 	ridge.add_child(estate)
 	for obj in estate.find_children("*","MeshInstance3D",true,false):
 		var id:=String(obj.name)
 		parts[id]=obj
-		obj.mesh.surface_set_material(0,ridge.paint)
-		if id.ends_with("Paving") or id.ends_with("Rail") or id.ends_with("Bridge"):continue
-		if id in ["EastCourt","Ascension","UpperStair"] or id.begins_with("WingBase"):continue
+		if id.ends_with("Paving"):continue
+		if id=="EastCourt" or id.begins_with("WingBase"):continue
 		var bounds:AABB=(obj.global_transform*obj.get_aabb()).grow(.15)
 		ridge.scenery.append([obj,bounds])
 	var crowd=preload("res://tangmen/disciples.gd").new()
@@ -129,7 +171,7 @@ func build(ridge):
 			ridge.lamp(Vector3(164.+side*step[0],step[1],step[2]),5.8)
 		ridge.lamp(Vector3(203.+side*3.,47.1,-190.7),7.3)
 		ridge.lamp(Vector3(164.+side*4.82,46.09,-191.24),8.)
-		ridge.lamp(Vector3(118.4+side*3.75,29.15,-155.55),6.)
+	foundry(ridge)
 	_sign(ridge,"Kitchen","伙 房",Vector3(0,2.596,2.054),.00545,gold)
 	_sign(ridge,"Infirmary","养 伤 廊",Vector3(0,2.596,2.054),.00485,gold)
 	_sign(ridge,"RegisterBoard","出 山 牌",Vector3(0,.321,.103),.0036,gold)

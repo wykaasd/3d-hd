@@ -1,7 +1,7 @@
 extends Node3D
 
 # A self-contained asset viewer. The same Luoxia scene is used in the town.
-const AUTUMN={"spring":0.,"summer":0.,"snow":0.,"wet":0.,"darkness":0.}
+var autumn:Dictionary={"spring":0.,"summer":0.,"snow":0.,"wet":0.,"darkness":0.}
 # Map index, bearing, elevation, distance.
 const STOPS=[
 	[9,0.,.30,14.1], [10,-.6,.52,18.], [0,-.18,.4,13.],
@@ -21,21 +21,18 @@ var index:=0
 var wide:=false
 var close:=false
 var clean:=false
-var landscape:=Environment.new()
+var landscape:Environment
+var stage=preload("res://yunxiu/stage.gd").new()
+var film=preload("res://yunxiu/film.gd").new()
 var reflected:=SubViewport.new()
 var mirror:=Camera3D.new()
 
 func _ready():
-	landscape.background_mode=Environment.BG_COLOR
-	landscape.background_color=Color("eadac2")
-	landscape.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	landscape.ambient_light_color=Color("dbd0c7")
-	landscape.ambient_light_energy=.52
-	landscape.fog_enabled=true
-	landscape.fog_mode=Environment.FOG_MODE_DEPTH
-	landscape.fog_light_color=Color("e9d7c1")
-	landscape.fog_density=.81
-	camera.environment=landscape
+	landscape=film.attach(camera,$Sun)
+	$Fill.light_energy=0.
+	add_child(stage)
+	stage.bind_ridge_preview()
+	_light()
 	reflected.size=Vector2i(512,288)
 	reflected.handle_input_locally=false
 	reflected.render_target_update_mode=SubViewport.UPDATE_DISABLED
@@ -56,6 +53,14 @@ func _ready():
 	panel.content_margin_left=20
 	caption.add_theme_stylebox_override("normal",panel)
 	visit(0)
+
+func _light()->void:
+	var key:String=film.KEYS[film.manual] if film.manual else "forest"
+	film.kit.set_look(key)
+	autumn.snow=1. if key=="snow" else 0.
+	autumn.wet=1. if key=="overcast" else 0.
+	autumn.darkness=.94 if key in ["lantern","cavern"] else .4 if key=="snow" else 0.
+	for lamp in ridge.lights:lamp.light_color=Color(film.kit.LOOKS[key][5])
 
 func visit(place:int):
 	index=posmod(place,STOPS.size())
@@ -102,17 +107,24 @@ func overview():
 
 func _show(title:String):
 	$Sun.directional_shadow_max_distance=280 if wide else 60
-	caption.text="落霞岭  /  "+title+"　　  ← → 换景　 0 全山　 1 唐门　 2–5 人物　 拖动旋转　 滚轮缩放　 H 隐藏"
+	caption.text="落霞岭  /  "+title+"　　  ← → 换景　 0 全山　 1 唐门　 2–5 人物　 Ctrl+1–8 光照　 Ctrl+F 景深　 H 隐藏"
 	_frame(0.)
 
 func _frame(delta:float):
-	landscape.fog_depth_begin=radius+1.5 if not wide else radius-18.
-	landscape.fog_depth_end=radius+43. if not wide else radius+130.
 	camera.position=center+Vector3(sin(bearing)*cos(tilt),sin(tilt),cos(bearing)*cos(tilt))*radius
 	if not wide:
-		camera.position.y+=ridge.camera_lift(center,camera.position)
+		camera.position=ridge.clear_eye(center,camera.position)
 	camera.look_at(center)
-	ridge.step(camera.position,feet,wide,delta,AUTUMN,clean or close)
+	film.kit.depth_enabled=film.bokeh and film.inspector.is_empty()
+	film.kit.margin=.64 if close else 2.35
+	var group:=[feet]
+	if not close and not wide and index==0:
+		for actor in ridge.residents.members.values():group.append(actor.root.position)
+	film.kit.focus(group,1.8,wide,delta,0. if close else film.approach(feet))
+	if wide:$Sun.directional_shadow_max_distance=295.
+	var season:=Vector4(autumn.snow,autumn.wet,autumn.darkness,0.)
+	stage.shade(season,feet,film.kit.LOOKS[film.kit.look][6])
+	ridge.step(camera.position,feet,wide,delta,autumn,clean or close)
 	reflected.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	ridge.reflection(reflected,mirror,camera.position,center,not wide and Vector2(feet.x,feet.z).distance_to(Vector2(166,-99))<28.)
 
@@ -121,6 +133,9 @@ func _process(delta):
 
 func _unhandled_input(event):
 	if event is InputEventKey and event.pressed and not event.echo:
+		if film.action(event):
+			_light()
+			return
 		match event.keycode:
 			KEY_LEFT: visit(index-1)
 			KEY_RIGHT: visit(index+1)

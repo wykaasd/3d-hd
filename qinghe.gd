@@ -7,6 +7,8 @@ static var layout = JSON.parse_string(FileAccess.get_file_as_string("res://layou
 static var blocked = {}
 var districts = layout.districts
 var assets = {}
+var hand_paints:Array[ShaderMaterial]=[]
+var arcade=preload("res://yunxiu/arcade.gd").new()
 var obstacles = []
 var _sight_cells := {}
 var _sight_window := Rect2i()
@@ -18,6 +20,7 @@ var night=0.0
 var _painted_night = -1.
 var paints=[]
 var pavement=ShaderMaterial.new()
+var footings:=ShaderMaterial.new()
 var river_surface=ShaderMaterial.new()
 var lamps = []
 var light_field:Image
@@ -155,28 +158,16 @@ func join_road(land):
 	typeface.font_names = PackedStringArray(["KaiTi","STKaiti","Microsoft YaHei"])
 	typeface.generate_mipmaps=true
 	blocked.clear()
-	var prefabs = preload("res://models/quarters.glb").instantiate()
-	for node in prefabs.find_children("*","MeshInstance3D",true,false):
-		assets[str(node.name)] = node.mesh
-		var surface=ShaderMaterial.new()
-		surface.shader=preload("res://painted.gdshader")
-		node.mesh.surface_set_material(0,surface)
-		var kind=str(node.name)
-		surface.set_shader_parameter("lit_windows",kind.begins_with("House") or kind=="SevenStoreys")
-		surface.set_shader_parameter("lit_lamps",kind.begins_with("House") or kind.begins_with("Awning") or kind in ["Lamp","Festival","Bridge","Barge","WestGate"])
-		if kind.begins_with("House"):
-			var style=int(kind.right(1))
-			var tones=[Vector3(.92,1.04,1.02),Vector3(.94,.97,1.),Vector3(1.04,1.02,.96),Vector3(1.1,1.04,.98)]
-			surface.set_shader_parameter("tile_glaze",tones[style])
-			surface.set_shader_parameter("house_width",layout.widths[style])
-		if kind.begins_with("House") or kind in ["SevenStoreys","WestGate","Wall","Barge","Festival","Lamp"] or kind.begins_with("Awning"):
-			surface.set_shader_parameter("built",true)
-		surface.set_shader_parameter("can_clear",true)
-		surface.set_shader_parameter("lighting_offset",posmod(hash(kind),31)*.01)
-		paints.append(surface)
-	prefabs.free()
+	# All fixed models now belong to the Yunxiu library. Umbrellas and
+	# festival hand props are unwrapped vertex-colour meshes assembled at runtime.
+	for is_lit in [false,true]:
+		var ink:=ShaderMaterial.new()
+		ink.shader=preload("res://painted.gdshader")
+		ink.set_shader_parameter("lit_lamps",is_lit)
+		paints.append(ink)
+		hand_paints.append(ink)
+	arcade.bind(self)
 	build_streets()
-	preload("res://qinghe_facades.gd").new().build(self)
 	build_ground()
 	preload("res://qinghe_landmarks.gd").new().build(self)
 	build_waterfront()
@@ -192,14 +183,23 @@ func join_road(land):
 		surface.set_shader_parameter("fibres",preload("res://art/qinghe_fibres.png"))
 		surface.set_shader_parameter("tiles",preload("res://art/qinghe_tiles.png"))
 
+var western_grade:MeshInstance3D
+
 func build_ground():
 	pavement.shader=preload("res://street.gdshader")
 	pavement.set_shader_parameter("coverage",preload("res://art/ways.png"))
-	pavement.set_shader_parameter("flags",preload("res://art/qinghe_stone.png"))
+	pavement.set_shader_parameter("paving",preload("res://yunxiu/swatch/Ashlar.png"))
+	pavement.set_shader_parameter("meadow_map",preload("res://yunxiu/swatch/Grass.png"))
+	pavement.set_shader_parameter("slab",preload("res://yunxiu/swatch/Slab.png"))
+	pavement.set_shader_parameter("clay",arcade.clay)
+	pavement.set_shader_parameter("flat_pass",arcade.flat)
 	pavement.set_shader_parameter("weathering",preload("res://art/qinghe_fibres.png"))
-	river_surface.shader=preload("res://river.gdshader")
+	preload("res://yunxiu/waterways.gd").dress(river_surface,2)
 	var backing=ShaderMaterial.new()
 	backing.shader=preload("res://foothills.gdshader")
+	backing.set_shader_parameter("cliffs",preload("res://yunxiu/swatch/Fieldstone.png"))
+	backing.set_shader_parameter("turf",preload("res://yunxiu/swatch/Grass.png"))
+	paints.append(backing)
 	var hills=terrain(Vector3(178,-.73,0),Vector2(640,580),backing)
 	hills.mesh.subdivide_width=310
 	hills.mesh.subdivide_depth=278
@@ -208,6 +208,7 @@ func build_ground():
 	grade.set_shader_parameter("soil",load("res://art/map_29.png"))
 	var ramp=terrain(Vector3(84.5,.007,1.2),Vector2(9,17),grade)
 	ramp.mesh.subdivide_width=28
+	western_grade=ramp
 	preload("res://qinghe_banks.gd").new().build_banks(self)
 
 func piece(id,spot,turns,base,fade=true):
@@ -243,27 +244,37 @@ func sign_on(parent,words,anchor,flip=false):
 func build_streets():
 	var tower=piece("SevenStoreys",Vector2(182,-10),0,1.84)
 	sign_on(tower,"问 仙 塔",Vector3(0,3.36,6.15))
-	for house in layout.houses:
+	for lot in layout.houses.size():
+		var house=layout.houses[lot]
 		var center=Vector2(house[0],house[1])
 		var turns=house[2]
 		var kind=int(house[3])
 		var radius=Vector2(layout.widths[kind]*.5+.39,3.05)
 		var base=ground(center)
-		var building=piece("House"+str(kind),center,turns,base)
+		var model:String=arcade.house(lot,house)
+		var building=piece(model,center,turns,base)
+		var bay:=MeshInstance3D.new()
+		bay.name="InnerBay"
+		bay.mesh=assets["Inside_"+model]
+		bay.visible=false
+		bay.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		building.add_child(bay)
 		block(center,radius,turns)
 		sign_on(building,house[4],Vector3(0,2.62,4.04))
 		foundation(center,radius-Vector2(.13,.25),base,turns)
-	for gate in layout.gates:
+	var faces=["WestGate","WestGateRidge","WestGateEast","WestGateSouth"]
+	for i in layout.gates.size():
+		var gate=layout.gates[i]
 		var center=Vector2(gate[0],gate[1])
-		var portal=piece("WestGate",center,gate[2],ground(center))
+		var portal=piece(faces[i],center,gate[2],ground(center))
 		sign_on(portal,gate[3],Vector3(0,4.31,.68))
-		sign_on(portal,gate[3],Vector3(0,4.31,-.23),true)
+		sign_on(portal,gate[3],Vector3(0,4.31,-.793),true)
 		for distance in [-4.19,-2.15,2.15,4.19]:
 			block(center+Vector2(distance,0).rotated(-gate[2]*PI*.5),Vector2(.56,.56))
 	for i in layout.stalls.size():
 		var stand=layout.stalls[i]
 		var center=Vector2(stand[0],stand[1])
-		piece("Stand"+str(i%4),center,stand[2],ground(center))
+		piece(arcade.parcels.stalls[i].model,center,stand[2],ground(center))
 		block(center,Vector2(2.04,1),stand[2])
 	for pos in [[174,-4],[191,-3],[175,9],[190,10]]:
 		var spot=Vector2(pos[0],pos[1])
@@ -286,22 +297,26 @@ func wall_path(path):
 
 func foundation(spot,radius,base,turn):
 	var slab=MeshInstance3D.new()
-	var stone=StandardMaterial3D.new()
-	stone.albedo_texture=preload("res://art/stone.webp")
-	stone.uv1_triplanar=true
-	stone.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	stone.albedo_color=Color("918676")
-	stone.uv1_scale=Vector3.ONE*.39
+	if footings.shader==null:
+		footings.shader=preload("res://yunxiu/threshold.gdshader")
+		footings.set_shader_parameter("ashlar",preload("res://yunxiu/swatch/Ashlar.png"))
+		footings.set_shader_parameter("plank",preload("res://yunxiu/swatch/Teak.png"))
+		footings.set_shader_parameter("clay",arcade.clay)
+		footings.set_shader_parameter("flat_pass",arcade.flat)
+		paints.append(footings)
 	slab.mesh=BoxMesh.new()
 	slab.mesh.size=Vector3(radius.x*2,4,radius.y*2)
 	slab.position=Vector3(spot.x,base-1.87,spot.y)
 	slab.rotation.y=turn*PI*.5
-	slab.material_override=stone
+	slab.material_override=footings
 	add_child(slab)
+	slab.set_instance_shader_parameter("half_span",radius)
 
 func build_waterfront():
-	for row in layout.boats:
-		var boat=piece("Barge",Vector2(row[0],row[1]),row[2],-.325,false)
+	var craft=["Barge","BargePassenger","BargeSalt","BargePassenger","Barge","BargeSalt","BargeSalt","BargePassenger"]
+	for i in layout.boats.size():
+		var row=layout.boats[i]
+		var boat=piece(craft[i%craft.size()],Vector2(row[0],row[1]),row[2],-.325,false)
 		boats.append([boat,boat.position])
 
 func decorate():
@@ -372,8 +387,10 @@ func grow_trees():
 		var height=entry[3]*(1.21 if local else 1.12)
 		# Keep the southern hedge on the far side of the lotus reach.
 		# Relocate after generating the grove so the town keeps its seed.
-		if not local and point.x>160 and point.x<203 and point.y>91. and point.y<105.:
-			point.y=105.+(point.y-91.)*.41
+		# Only the distant background grove is dressed onto the new ledges.
+		if not local and point.x>101. and point.x<281. and point.y>86.:
+			var edge:=95.9+1.92*cos(point.x*.157)+2.86*sin(point.x*.114)+1.08*sin(point.x*.562)
+			point.y=maxf(point.y,edge+3.49+sin(point.x*3.17))
 		if not local and point.x<73. and point.y>7. and point.y<25.:
 			var clearing:=smoothstep(44.,49.,point.x)*(1.-smoothstep(68.,73.,point.x))
 			point.y=lerpf(point.y,24.+(point.y-8.)*.68,clearing)
@@ -382,6 +399,7 @@ func grow_trees():
 		var base=ground(point)
 		if not local and (point.x>272 or point.x<town_limit(point.y) or point.y>74):
 			base=outside_height(point)-1.5
+			if point.x>101 and point.x<281 and point.y>87.:base=maxf(base,1.329)
 		var key=Vector3i(int(entry[2]),floori(point.x/36.),floori(point.y/36.))
 		if not clusters.has(key):clusters[key]=[]
 		var basis=Basis.from_scale(Vector3(height*(-1 if mirror else 1),height,1.))
@@ -405,12 +423,27 @@ func grow_trees():
 		tree_groups[stand]=textures[key.x]
 		add_child(stand)
 
-func outside_height(p):
-	var edge=maxf(maxf(75.-p.x,p.x-270.),maxf(-p.y-74.,p.y-92.))
-	var swell=1.2+.39*sin(p.x*.13+cos(p.y*.11))+.41*cos(p.y*.14+sin(p.x*.1))+.17*sin(p.x*.54+p.y*.21)*cos(p.y*.41)
-	var h=16.*smoothstep(0.,44.,edge)*swell*smoothstep(14.,37.,absf(p.y))
-	h*=lerpf(smoothstep(24.,40.,absf(p.y)),1.,smoothstep(62.,86.,p.x))
-	return -.73+h+7.*smoothstep(31.,46.,-p.y)*smoothstep(99.,128.,p.x)
+# Keep outlying trees on the same rolling ground rendered by foothills.gdshader.
+# The local, traversable map uses ground() and the existing bridge heights.
+func outside_ridges(p:Vector2)->float:
+	var waves:=1.2+.39*sin(p.x*.13+cos(p.y*.11))+.41*cos(p.y*.14+sin(p.x*.1))
+	return waves+.14*sin(p.x*.304+p.y*.21)*cos(p.y*.278)
+
+func outside_height(p:Vector2)->float:
+	var edge:=maxf(maxf(75.-p.x,p.x-270.),maxf(-p.y-74.,p.y-92.))
+	var valley:=smoothstep(14.,37.,absf(p.y))*lerpf(smoothstep(24.,40.,absf(p.y)),1.,smoothstep(62.,86.,p.x))
+	var river:=1.-smoothstep(3.,6.,absf(p.x-94.+sin(p.y*.12)*1.3))
+	var outflow:=1.-smoothstep(3.,7.,absf(p.y-46.+sin(p.x*.13)))
+	var estuary:=1.-smoothstep(6.,14.,absf(p.y-41.))
+	var cut:=maxf(river,maxf(outflow,estuary)*smoothstep(264.,273.,p.x))
+	var h:=7.*smoothstep(31.,46.,-p.y)*smoothstep(99.,128.,p.x)
+	h+=16.*smoothstep(0.,44.,edge)*outside_ridges(p)*valley*(1.-cut)
+	h-=(smoothstep(94.,101.,p.x)*(1.-smoothstep(270.,273.,p.x)))*2.8*smoothstep(22.,31.,-p.y)*(1.-smoothstep(43.,50.,-p.y))
+	var north:=smoothstep(73.,78.,-p.y)*(1.-smoothstep(209.,220.,-p.y))
+	h=lerpf(h,-5.,north*smoothstep(96.,105.,p.x)*(1.-smoothstep(243.,252.,p.x)))
+	h+=smoothstep(108.,136.,p.y)*smoothstep(97.,109.,p.x)*(13.+outside_ridges(p*.721)*10.)
+	h+=smoothstep(312.,343.,p.x)*smoothstep(16.,39.,p.y)*(12.+8.*outside_ridges(p))
+	return h-.73
 
 func town_limit(z):
 	var r=profile_at(layout.westRiver,z)
@@ -482,11 +515,24 @@ func autumn():
 	var random=RandomNumberGenerator.new()
 	random.seed=31359
 	var leaf_mesh=QuadMesh.new()
-	leaf_mesh.size=Vector2(.146,.082)
+	leaf_mesh.size=Vector2(.161,.132)
 	var amber=StandardMaterial3D.new()
 	amber.albedo_color=Color("e88a32")
 	amber.cull_mode=BaseMaterial3D.CULL_DISABLED
+	# A curled leaf and its stem read clearly in close-up under the gate.
+	var cutout:=Image.create(12,10,false,Image.FORMAT_RGBA8)
+	var shape:=["000000010000","000011120000","001112220000","000123332211","011233322110",
+		"000122321000","002012221000","010010011000","100000001000","000000000000"]
+	var tones:=[Color.TRANSPARENT,Color("a88a69"),Color("e6cb95"),Color("fff1ce")]
+	for y in 10:
+		for x in 12:cutout.set_pixel(x,y,tones[int(shape[y][x])])
+	cutout.generate_mipmaps()
+	amber.albedo_texture=ImageTexture.create_from_image(cutout)
+	amber.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	amber.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	amber.alpha_scissor_threshold=.4
 	amber.emission_enabled=true
+	amber.emission_energy_multiplier=.184
 	amber.emission=Color("a2470c")
 	leaf_mesh.material=amber
 	var spots=[]
@@ -517,6 +563,7 @@ func autumn():
 			var point=spot+Vector2.RIGHT.rotated(random.randf()*TAU)*random.randf_range(.4,4.4)
 			var floor_height=ground(point)
 			var rot=Basis(Vector3.UP,random.randf()*PI)*Basis(Vector3.RIGHT,-PI*.5)
+			rot=rot.scaled(Vector3.ONE*(.78+.447*absf(sin(index*1.314))))
 			batch.set_instance_transform(index,Transform3D(rot,Vector3(point.x,floor_height+.026,point.y)))
 			index+=1
 			if sample>=5: continue
@@ -637,8 +684,9 @@ func check_sight(eye,feet,overview,delta,snap):
 		for surface in paints: surface.set_shader_parameter("night",night)
 		_painted_night=night
 	for lantern in lamps:
-		lantern.visible=not overview and lantern.position.distance_squared_to(feet)<370
-		if lantern.visible: lantern.light_energy=.12+night*(2.45+.26*sin(lantern.position.x*3.)+.07*sin(town_clock*3.+lantern.position.x))
+		lantern.visible=(night>.09 if overview else lantern.position.distance_squared_to(feet)<370)
+		if lantern.visible:
+			lantern.light_energy=(.12+night*(2.45+.26*sin(lantern.position.x*3.)+.07*sin(town_clock*3.+lantern.position.x)))*(2.61 if overview else 1.)
 	var focus=feet+Vector3.UP*.93
 	_select_sight(eye,focus,overview)
 	for node in _sight_candidates:
@@ -653,9 +701,25 @@ func check_sight(eye,feet,overview,delta,snap):
 		elif covered and bounds.size.y<6.:
 			covered=node.get_aabb().grow(.17).intersects_segment(node.to_local(eye),node.to_local(focus))!=null
 		if covered and node.name.begins_with("WestGate"):
-			var local= node.to_local(focus)
-			if abs(local.x)<1.5 and abs(local.z)<2.4: covered=false
+			# Looking straight down a bay leaves the eaves intact. Looking
+			# sideways through a post or lintel must still reveal the figure.
+			covered=_blocked_bay(node,eye,feet)
 		sight.building(node,bounds,eye,focus,covered,delta,snap)
+
+func _blocked_bay(portal:MeshInstance3D,eye:Vector3,feet:Vector3)->bool:
+	var camera:=portal.to_local(eye)
+	var sole:=portal.to_local(feet)
+	var skull:=sole+Vector3.UP*1.73
+	# Test the upper bound of each post and the entire curved lower fascia
+	# conservatively, allowing enough time for the short dissolve on approach.
+	for x in [-4.19,-2.15,2.15,4.19]:
+		var column:=AABB(Vector3(x-.658,-.18,-.666),Vector3(1.316,4.65,1.332))
+		if column.intersects_segment(camera,sole)!=null or column.intersects_segment(camera,skull)!=null:return true
+	for x in [-3.46,3.46]:
+		var low:=AABB(Vector3(x-1.61,2.372,-1.552),Vector3(3.22,2.998,3.104))
+		if low.intersects_segment(camera,skull)!=null:return true
+	var high:=AABB(Vector3(-2.961,3.54,-1.962),Vector3(5.922,3.42,3.924))
+	return high.intersects_segment(camera,skull)!=null
 
 func step(delta,left):
 	# main.update_view owns visibility, including when a shop is open.

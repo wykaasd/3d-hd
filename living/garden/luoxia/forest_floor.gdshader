@@ -46,5 +46,5 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = OUTPUT_IS_SRGB ? color : pow(color,vec3(2.2));
+	ALBEDO = OUTPUT_IS_SRGB ? color : pow(max(color,vec3(0.)),vec3(2.2));
 }

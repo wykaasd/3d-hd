@@ -4,7 +4,11 @@ shader_type spatial;
 uniform int material_quality = 1;
 uniform sampler2D coverage : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D shelter : filter_linear_mipmap, repeat_disable;
-uniform sampler2D flags : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D paving : source_color, filter_nearest_mipmap, repeat_enable;
+uniform sampler2D meadow_map : source_color, filter_nearest_mipmap, repeat_enable;
+uniform sampler2D slab : source_color, filter_nearest_mipmap, repeat_enable;
+uniform bool flat_pass=false;
+uniform bool clay=false;
 uniform sampler2D weathering : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float wet;
 uniform float snow;
@@ -12,6 +16,11 @@ uniform float green;
 uniform float night;
 uniform vec3 canopy_cast;
 varying vec2 place;
+float brick_hash(vec2 p){
+	vec3 v=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
+	v+=dot(v,v.yxz+23.89);
+	return fract((v.x+v.y)*v.z);
+}
 void vertex(){
 	place=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;
 }
@@ -27,30 +36,42 @@ void fragment(){
 		dust=texture(weathering,place*.411).rgb;
 		broad=texture(weathering,place*.041+.3).rgb;
 	}
-	// A single broad warp bends long rows of flags without rippling their edges.
-	vec2 lane=place+vec2(.055,.0325);
-	if(material_quality>0) lane+=vec2(.22,.14)*(broad.bg-.5);
-	vec3 rock=texture(flags,lane/vec2(9.35,9.93)).rgb;
-	float cracks=1.-smoothstep(.37,.71,rock.g);
-	float moss=clamp(3.1*(earth.r-.54),-1.,1.);
-	if(material_quality>0) moss=sin(place.x*.87+sin(place.y*.92))*sin(place.y*.7+sin(place.x*1.53));
+	// Laid in alternating half courses. The cut at each verge must follow
+	// the boundary of individual flags, even where the road forks.
+	vec2 p=floor(place*32.+.5)/32.;
+	vec2 lane=p+.092*(broad.gb-.5);
+	vec2 unit=vec2(.6875,.34375);
+	vec2 cell=lane/unit;
+	float offset=mod(floor(cell.y),2.)*.5;
+	vec2 brick=floor(cell+vec2(offset,0.));
+	float tone=brick_hash(brick+.054);
+	float wear=brick_hash(brick+87.);
+	vec2 center=(brick+vec2(.5-offset,.5))*unit;
+	float course=textureLod(coverage,(center-vec2(75.,-74.))/vec2(200.,150.),0.).r;
 	float chips=.73*dust.g+.27*dust.r;
-	float waterline=smoothstep(.39,.77,earth.g+.17*(chips-.46));
-	float track=smoothstep(.29,.91,amount+moss*.042+(chips-.5)*.19);
-	float verge=smoothstep(.0,.35,amount)*(1.-smoothstep(.34,.94,amount));
-	vec3 stone=mix(vec3(.319,.347,.37),vec3(.638,.586,.489),rock.b*.72+earth.g*.28);
-	stone*=.491+.71*rock.g+.10*chips;
-	stone=mix(stone,vec3(.237,.276,.148),.62*waterline*cracks);
-	stone*=.89+.11*smoothstep(.74,.98,amount);
+	float grain=brick_hash(p*32.);
+	float track=smoothstep(.37,.57,amount*.43+course*.57+(wear-.5)*.41+(chips-.5)*.17);
+	track=mix(track,smoothstep(.36,.77,amount),smoothstep(.05,.19,fwidth(place.x)+fwidth(place.y)));
+	float verge=smoothstep(.0,.35,amount)*(1.-smoothstep(.34,.91,amount));
+	vec3 rock=texture(paving,lane/(unit*vec2(4.,8.))).rgb;
+	float cracks=1.-smoothstep(.22,.67,rock.g);
+	float moss=smoothstep(.43,.7,earth.r-.14*tone+.16*chips);
+	vec3 chalk=texture(slab,p*.46).rgb;
+	vec3 granite=rock*mix(vec3(.189,.229,.277),vec3(.378,.331,.257),smoothstep(.18,.77,earth.g*.67+.33*tone));
+	granite*=.55+.384*tone+.214*chips+.176*chalk.g;
+	vec3 stone=mix(granite,vec3(.059,.105,.039),.61*moss*cracks);
+	stone*=.84+.16*smoothstep(.63,.97,amount);
 	float ring=length(place-vec2(182.,-10.));
 	float width=min(.3,fwidth(ring));
-	stone*=1.-.19*(1.-smoothstep(.032,.119+width,abs(ring-8.35)));
-	stone+=.05*(1.-smoothstep(.058,.157+width,abs(ring-8.11)));
-	vec3 meadow=mix(vec3(.184,.254,.145),vec3(.473,.466,.22),.18+.53*earth.g+.15*moss+.24*chips);
-	meadow*=.66+.44*earth.g+.19*chips;
-	meadow*=mix(vec3(1.),vec3(.66,1.15,.92),green);
-	meadow=mix(meadow,vec3(.4,.322,.234)+.16*chips,.56*verge);
+	stone*=1.-.39*(1.-smoothstep(.032,.119+width,abs(ring-8.35)));
+	stone+=.08*(1.-smoothstep(.058,.157+width,abs(ring-8.11)));
+	vec2 patch_uv=p*.24+.187*(earth.bg-.5);
+	vec3 meadow=texture(meadow_map,patch_uv).rgb;
+	meadow*=mix(vec3(.409,.752,.706),vec3(.719,.834,.663),smoothstep(.223,.727,earth.g*.49+chips*.51));
+	meadow*=mix(vec3(1.),vec3(.64,1.11,1.04),green);
+	meadow=mix(meadow,vec3(.29,.215,.139)*chalk+.049*chips,.716*verge);
 	stone=mix(meadow,stone,track);
+	stone*=.949+.101*grain;
 	// Soft contact light and broad, moving cloud cover rather than noisy speckling.
 	float dapples;
 	if(material_quality>0) dapples=texture(weathering,place*.047+vec2(TIME*.0019,.0)).g;
@@ -69,13 +90,16 @@ void fragment(){
 	stone*=1.-smoothstep(.05,.86,canopy)*(.33+.67*dappling)*canopy_cast.z*vec3(.405,.349,.251);
 	float pool=wet*smoothstep(.52,.73,earth.g*.68+chips*.2+sunlight*.12)*track;
 	stone*=1.-.27*wet;
-	stone=mix(stone,vec3(.35,.477,.533)+.19*chips,pool*.77);
-	float cover=snow*clamp(.82+(earth.g-.3)*1.4+chips*.19-.38*track,.12,1.);
+	stone=mix(stone,vec3(.097,.151,.201)+.092*chips,pool*.69);
+	float snow_track=track*smoothstep(.35,.85,amount);
+	float cover=smoothstep(.025,.637,snow-.778*snow_track+snow*(.36*(earth.g-.46)+.41*(chips-.51)+.09*(grain-.5)+.277*(wear-.45)));
 	ALBEDO=mix(soften_pigment(stone,.052),vec3(.74,.79,.90)+chips*.05,cover);
 	EMISSION=ALBEDO*night*light_map.b*vec3(.73,.367,.13)*(1.+wet*.48);
-	float bump=mix(.009*chips,.022*rock.r,track)*(1.-.8*cover)*(1.-pool);
+	float bump=mix(.008*chips,.012*rock.r,track)*(1.-.8*cover)*(1.-pool);
 	NORMAL=surface_relief(VERTEX,NORMAL,bump,material_quality);
 	ROUGHNESS=.95-.595*pool;
 	SPECULAR=.075+.303*pool;
 	gate_path(place,max(length(dFdx(place)),length(dFdy(place))),wet,snow,ALBEDO,ROUGHNESS,SPECULAR);
+	if(clay){ALBEDO=vec3(.441,.472,.527);EMISSION=vec3(0.);NORMAL=normalize(NORMAL);}
+	if(flat_pass){EMISSION=ALBEDO;ALBEDO=vec3(0.);}
 }

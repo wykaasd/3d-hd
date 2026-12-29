@@ -41,7 +41,8 @@ func run():
 				hero.dress({"衣装":suit,"兵器":weapon,"背饰":pack})
 				body.set_fold(true)
 				check(body.packed==(pack=="pack") and body.folded==body.packed,"basket and fold")
-				check(body.figure.texture==(Figure.Ink.PACK if pack else Figure.Ink.HERO),"matching hero sheet")
+				check(body.costume_id=="XX001" and body.figure.texture==Figure.Ink.fetch("XX001"),"matching actor sheet")
+				check(body.ink.get_shader_parameter("basket")==body.packed,"basket follows equipment")
 				check(body.ink.get_shader_parameter("weapon")==["","wood","sword"].find(weapon),"weapon palette")
 				check(body.ink.get_shader_parameter("outfit")==["","jade","ember"].find(suit),"change costume")
 	check(game.profile.gear==gear and hero.here()==start,"equipment changes leave state alone")
@@ -56,8 +57,9 @@ func run():
 			check(Vector2(forward.x,forward.z).dot(heading)>.999,"turn in world space")
 			var row:=posmod(roundi((body.rotation.y-game.camera.rotation.y)*4./PI),8)
 			check(body.figure.frame_coords.y==row,"screen-relative facing")
-			var first:=12 if mode==Figure.RUN else 4 if mode==Figure.WALK else 0
-			check(body.figure.frame_coords.x>=first and body.figure.frame_coords.x<first+(4 if first==0 else 8),"clip bounds")
+			var step:=floori(body._phase*8.)%8 if mode in [Figure.WALK,Figure.RUN] else Figure.Ink.IDLE
+			check(body.figure.frame_coords.x==step,"ISO8 step or still pose")
+			check(body.figure.offset.y==26. and body.figure.texture.get_size()==Vector2(512,512),"sole and cell")
 	hero.warp(Vector2(-3.48,2.66))
 	hero.heading=Vector2.DOWN
 	game.update_view(0.,true)

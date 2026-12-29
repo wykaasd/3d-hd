@@ -255,7 +255,7 @@ func run() -> void:
 	book=game.trails
 	hero=game.hero
 	check(hero.navigation_cached,"cached grid")
-	check(hero.sprite.figure is Sprite3D and hero.sprite.figure.hframes==20 and hero.sprite.figure.vframes==8,"8-way player")
+	check(hero.sprite.figure is Sprite3D and hero.sprite.figure.hframes==8 and hero.sprite.figure.vframes==8 and hero.sprite.figure.texture.get_size()==Vector2(512,512),"8-way player")
 	for person in game.actors:
 		if not person.sprite is Figure:continue
 		check(person.sprite.figure is Sprite3D and person.sprite.find_children("*","Skeleton3D",true,false).is_empty(),"flat "+person.name)

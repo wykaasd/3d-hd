@@ -33,9 +33,21 @@ const CONTACT={
 	"Feast":preload("res://shop_lighting/feast.png")
 }
 
+static func room_geometry(apothecary:bool)->Node3D:
+	var archive=preload("res://yunxiu/arcade.gd").new()
+	var shell:Node3D=archive.library("chambers")
+	for part:MeshInstance3D in shell.find_children("*","MeshInstance3D",true,false):
+		var store:=str(part.name) in ["Room","Counter","Fixtures","Front","West","East","North","South"]
+		if apothecary!=store:part.free()
+	return shell
+
 static func room_finish(room_name:String) -> ShaderMaterial:
 	var surface=ShaderMaterial.new()
 	surface.shader=preload("res://pharmacy.gdshader")
+	surface.set_shader_parameter("clay",OS.get_environment("QX_MATERIALS")=="clay")
+	surface.set_shader_parameter("flat_pass",OS.get_environment("QX_MATERIALS")=="flat")
+	if DisplayServer.get_name()!="headless":
+		surface.set_shader_parameter("swatches",preload("res://yunxiu/city_fabric.gd").pigments())
 	surface.set_shader_parameter("contact",CONTACT[room_name])
 	surface.set_shader_parameter("fibers",preload("res://shop_lighting/fibers.png"))
 	surface.set_shader_parameter("forge",room_name=="Forge")
@@ -111,7 +123,7 @@ static func at_door(point):
 
 func _ready():
 	position=Vector3(CENTER.x,0,CENTER.y)
-	var shell=preload("res://models/pharmacy.glb").instantiate()
+	var shell=room_geometry(true)
 	add_child(shell)
 	for mesh in shell.find_children("*","MeshInstance3D",true,false):
 		mesh.material_override=paint
@@ -166,7 +178,7 @@ func place_staff(actors):
 		add_child(staff)
 		staff.setup(actor.kind,actor.name,actor.height)
 		add_child(staff_shadow)
-		staff.position=Vector3(-.26,.012,-2.46)
+		staff.position=Vector3(-.26,.341,-2.46)
 		staff_shadow.position=staff.position
 		return
 

@@ -156,6 +156,7 @@ func step(delta):
 func look(eye,aim,angle):
 	game.camera.position=eye
 	game.camera.look_at(aim)
+	game.film.focus(game,0.,0.,0.,[game.hero.global_position,boy.sprite.global_position])
 	game.hero.orient(angle)
 	game.reflect_creek(aim)
 	game.focus_effect.set_shader_parameter("panorama",.42*bars)
@@ -171,6 +172,7 @@ func summit(seconds):
 	var eye=SKY_BASE+Vector3(-1.9+2.55*push,2.38+.62*push,16.6-3.3*push)
 	game.camera.position=eye
 	game.camera.look_at(SKY_BASE+Vector3(.62-.53*push,2.16,0))
+	game.film.focus(game,0.,0.,0.,[SKY_BASE])
 	gate.animate(seconds,game.sky.modulate)
 	peaks.size=Vector2(1280,720)*(1.045+.044*push)
 	peaks.position=Vector2(640,360)-peaks.size*.5+Vector2(-12.+30.*push,-3.)

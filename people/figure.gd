@@ -1,9 +1,11 @@
 extends Node3D
 ## Main keeps its original measure in metres. Facing, gear and gait choose
 ## pixels from flat sheets. No Skeleton3D, skinned mesh or 3D impostor LOD.
-const Ink := preload("res://people/ink/sheets.gd")
-const Stride := preload("res://people/stride.gd")
-const FINISH := preload("res://people/ink/pixel.gdshader")
+const Ink := preload("res://yunxiu/cast/iso8.gd")
+var costume_id := ""
+var sheet: Texture2D
+static var identities: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://people/ink/cast.json"))
+const FINISH := preload("res://yunxiu/cast/hero.gdshader")
 const IDLE := 0
 const WALK := 1
 const WORK := 2
@@ -32,15 +34,19 @@ var _training_role := ""
 var _lean := 0.
 var _reach := 0.
 var _sit := 0.
+var on_stool:=false
 var _nodding := 0.
 var _night := -1.
 var _angle := INF
+var _current_lean := 0.
 var _force := true
 var _camera: Camera3D
 
 func setup(kind: String, person: String, stature: float) -> void:
 	code = roster[person].code if roster.has(person) else kind
-	number = int(Ink.cast[person])
+	number = int(identities[person])
+	costume_id = Ink.choose(person)
+	sheet = Ink.fetch(costume_id)
 	height = stature
 	if code.begins_with("tm_"):
 		_training_role = code.get_slice("_",1)
@@ -49,10 +55,11 @@ func setup(kind: String, person: String, stature: float) -> void:
 	figure.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	figure.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
 	figure.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
-	figure.offset.y=50. # 106 px sole, cell centre at 56 px
-	figure.pixel_size=height/Ink.height(number)
+	figure.offset.y=Ink.SOLE-Ink.CELL*.5
+	figure.pixel_size=height/57.
 	figure.extra_cull_margin=.32
 	ink.shader=FINISH
+	ink.set_shader_parameter("is_ahe",code=="hero" and costume_id=="XX001")
 	if code=="hero":
 		var line:=ShaderMaterial.new()
 		line.shader=preload("res://people/ink/behind.gdshader")
@@ -69,6 +76,7 @@ func dress(gear: Dictionary) -> void:
 	costume=gear.get("衣装","")
 	weapon=gear.get("兵器","")
 	packed=gear.get("背饰","")=="pack"
+	ink.set_shader_parameter("basket",packed)
 	ink.set_shader_parameter("outfit",2. if costume=="ember" else 1. if costume=="jade" else 0.)
 	ink.set_shader_parameter("weapon",2. if weapon=="sword" else 1. if weapon=="wood" else 0.)
 	_force=true
@@ -104,7 +112,7 @@ func animate(delta: float, heading: Vector2, mode: int, travel := -1.) -> void:
 		_force=true
 	_age+=delta
 	if mode==WALK or mode==RUN:
-		var stride := Stride.RUN_CYCLE if mode==RUN else Stride.WALK_CYCLE
+		var stride := (3.15 if mode==RUN else 2.72) if code=='hero' else maxf(1.43,height*.96)
 		var distance := travel if travel>=0. else delta*(1.72 if code!="hero" else 5.35 if mode==RUN else 3.2)
 		var next := _phase+distance/stride
 		footfall=distance>0. and floori(next*2.)!=floori(_phase*2.)
@@ -123,6 +131,17 @@ func _process(_delta: float) -> void:
 	var lens := get_viewport().get_camera_3d()
 	if not lens:return
 	if code!="hero" and global_position.distance_squared_to(lens.global_position)>48.*48.:return
+	# Keep the heel origin on the floor. The seated card may lean into the
+	# actual wall if its head follows the full inclination of the porch lens.
+	var tilt:=.31 if code=="mother" else .725
+	if on_stool:
+		# The table and its stools are solid. Place the front of the robe
+		# at the near rim of the cushion, keeping the head over the seat.
+		var near:=lens.global_basis.z
+		near.y=0.
+		figure.position=global_basis.inverse()*(near.normalized()*.427+Vector3.UP*.061)
+		tilt=.253
+	figure.rotation.x=clampf(lens.global_rotation.x,-1.12,.15)*tilt
 	if lens!=_camera or _angle!=global_rotation.y-lens.global_rotation.y or _force:
 		_update_card()
 	var dark:float=lens.get_meta("ink_night",0.)
@@ -142,28 +161,18 @@ func _update_card() -> void:
 		ink.set_shader_parameter("direction",facing)
 		ink.set_shader_parameter("sun_side",cos(yaw))
 	_force=false
-	var mirror := false
-	var walk := _mode==WALK or _mode==RUN
-	if code=="hero":
-		var clip:=floori(_age*4.)%4
-		if walk:clip=(12 if _mode==RUN else 4)+floori(_phase*8.)%8
-		_frame(Ink.PACK if packed else Ink.HERO,20,8,facing*20+clip)
-	else:
-		var away:=facing>=3 and facing<=5
-		mirror=facing>=5
-		if walk:
-			_frame(Ink.walking(number,away),8,1,floori(_phase*8.)%8)
-		elif _mode in [TALK,WORK] and not away:
-			_frame(Ink.gesture(number),8,1,floori(_age*6.)%8)
-		else:
-			_frame(Ink.REAR if away else Ink.STANDING,20,10,number-1)
-	if figure.flip_h!=mirror:
-		figure.flip_h=mirror
-		ink.set_shader_parameter("mirror",-1. if mirror else 1.)
-	var breath:=0. if walk or code=="hero" else floorf(sin(_age*2.35)+.25)/Ink.height(number)
+	var walk:=_mode==WALK or _mode==RUN
+	var clip:=floori(_phase*8.)%8 if walk else Ink.IDLE
+	_frame(sheet,8,8,facing*8+clip)
+	var talk:=sin(_age*7.) if _mode in [TALK,WORK] else 0.
+	var breath:=0. if walk else (sin(_age*2.35)+talk*.9)*.006
 	figure.scale.y=1.+breath-.21*_sit-.045*_nodding-.025*absf(_lean)
-	ink.set_shader_parameter("lean",_lean*sin(angle))
-	if ink.next_pass:ink.next_pass.set_shader_parameter("lean",_lean*sin(angle))
+	var rush:=.068 if _mode==RUN else 0.
+	_current_lean=(_lean+rush+talk*.013)*sin(angle)
+	ink.set_shader_parameter("lean",_current_lean)
+	if on_stool:ink.set_shader_parameter("seated",true)
+	ink.set_shader_parameter("swing",floorf(sin(_phase*TAU*2.)) if walk else 0.)
+	if ink.next_pass:ink.next_pass.set_shader_parameter("lean",_current_lean)
 
 func _frame(tex:Texture2D,columns:int,rows:int,index:int) -> void:
 	if figure.texture!=tex:

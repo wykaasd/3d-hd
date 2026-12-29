@@ -25,11 +25,11 @@ void gate_path(vec2 xz, float pixel, float wetness, float frost,
 	cell.x+=gate_hash(vec2(floor(cell.y)-129.,.5))*1.87;
 	vec2 edge=.5-abs(fract(cell)-.5);
 	float mortar=smoothstep(.003,.026+.38*pixel,min(edge.x,edge.y*.55));
-	vec3 rock=mix(vec3(.516,.505,.462),vec3(.679,.635,.558),gate_hash(floor(cell)));
+	vec3 rock=mix(vec3(.113,.138,.172),vec3(.296,.274,.242),gate_hash(floor(cell)));
 	rock*=mix(.71,1.,mortar);
-	vec3 moss=mix(vec3(.318,.381,.166),vec3(.419,.382,.237),.45+.32*mottling);
+	vec3 moss=mix(vec3(.082,.167,.062),vec3(.209,.154,.069),.45+.32*mottling);
 	vec3 color=mix(moss,rock,road)*(.93+.055*mottling+.12*(grain-.5));
-	color=mix(color*(1.-.19*wetness),vec3(.81,.86,.92),frost*(.89-.4*road));
+	color=mix(color*(1.-.19*wetness),vec3(.76,.817,.94),frost*(.95-.63*road));
 	paint=mix(paint,color,mix_in);
 	rough=mix(rough,.92-.28*wetness,mix_in);
 	shine=mix(shine,.13+.14*wetness,mix_in);

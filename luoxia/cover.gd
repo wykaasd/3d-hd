@@ -20,7 +20,7 @@ func blocks(node:MeshInstance3D, eye:Vector3, focus:Vector3) -> bool:
 	var surface:TriangleMesh = triangles[node.mesh]
 	var local := node.global_transform.affine_inverse()
 	var a := local*eye
-	for offset in [0.,.49,-.44]:
+	for offset in [0.,.49,-.44,.693,-.748]:
 		var b:Vector3 = local*(focus+Vector3.UP*offset)
 		if not surface.intersect_segment(a,b).is_empty(): return true
 	return false
@@ -62,7 +62,7 @@ func update(row, eye:Vector3, focus:Vector3, dt:float, wide:bool, cut:float):
 	for key in ["night","snow","wet"]:
 		material.set_shader_parameter(key,paint.get_shader_parameter(key))
 	material.set_shader_parameter("sight_focus",focus)
-	material.set_shader_parameter("sight_enabled",near or amount>0.)
+	material.set_shader_parameter("sight_enabled",hit or amount>0. or cut>0.)
 	material.set_shader_parameter("sight_amount",amount)
 	material.set_shader_parameter("threshold_cut",cut)
 	labels(node,maxf(amount,cut))

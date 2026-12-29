@@ -1,0 +1,973 @@
+{
+ "houses": [
+  {
+   "n": 0,
+   "title": "长风驿",
+   "point": [
+    113,
+    -6
+   ],
+   "turns": 0,
+   "style": 0,
+   "model": "House0Post"
+  },
+  {
+   "n": 1,
+   "title": "醉月楼",
+   "point": [
+    123,
+    -5
+   ],
+   "turns": 0,
+   "style": 1,
+   "model": "House1Wine"
+  },
+  {
+   "n": 2,
+   "title": "回春堂",
+   "point": [
+    136,
+    -3
+   ],
+   "turns": 0,
+   "style": 2,
+   "model": "House2Herbs"
+  },
+  {
+   "n": 3,
+   "title": "竹器铺",
+   "point": [
+    146,
+    -5
+   ],
+   "turns": 0.245,
+   "style": 0,
+   "model": "House0Reed"
+  },
+  {
+   "n": 4,
+   "title": "墨香斋",
+   "point": [
+    156,
+    -9
+   ],
+   "turns": 0.155,
+   "style": 1,
+   "model": "House1Scroll"
+  },
+  {
+   "n": 5,
+   "title": "百炼坊",
+   "point": [
+    207,
+    -8
+   ],
+   "turns": 0,
+   "style": 1,
+   "model": "House1Forge"
+  },
+  {
+   "n": 6,
+   "title": "聚珍阁",
+   "point": [
+    218,
+    -7
+   ],
+   "turns": -0.1,
+   "style": 3,
+   "model": "House3Jewels"
+  },
+  {
+   "n": 7,
+   "title": "听雨阁",
+   "point": [
+    229,
+    -7
+   ],
+   "turns": 0.16,
+   "style": 0,
+   "model": "House0Garden"
+  },
+  {
+   "n": 8,
+   "title": "万春茶庄",
+   "point": [
+    241,
+    -12
+   ],
+   "turns": 0.14,
+   "style": 2,
+   "model": "House2Overlook"
+  },
+  {
+   "n": 9,
+   "title": "东来栈",
+   "point": [
+    252,
+    -10
+   ],
+   "turns": -0.34,
+   "style": 0,
+   "model": "House0Post"
+  },
+  {
+   "n": 10,
+   "title": "锦线庄",
+   "point": [
+    114,
+    13
+   ],
+   "turns": 1.85,
+   "style": 3,
+   "model": "House3Jewels"
+  },
+  {
+   "n": 11,
+   "title": "绣锦坊",
+   "point": [
+    125,
+    12.2
+   ],
+   "turns": 2.13,
+   "style": 2,
+   "model": "House2Silk"
+  },
+  {
+   "n": 12,
+   "title": "云裳坊",
+   "point": [
+    135,
+    15
+   ],
+   "turns": 2,
+   "style": 0,
+   "model": "House0Loom"
+  },
+  {
+   "n": 13,
+   "title": "桂香斋",
+   "point": [
+    149,
+    12
+   ],
+   "turns": 2.22,
+   "style": 1,
+   "model": "House1Wine"
+  },
+  {
+   "n": 14,
+   "title": "玉记布行",
+   "point": [
+    159,
+    9.4
+   ],
+   "turns": 2.09,
+   "style": 2,
+   "model": "House2Silk"
+  },
+  {
+   "n": 15,
+   "title": "四海商会",
+   "point": [
+    201.9,
+    9
+   ],
+   "turns": 2.19,
+   "style": 2,
+   "model": "House2Guild"
+  },
+  {
+   "n": 16,
+   "title": "永泰行",
+   "point": [
+    218,
+    11.2
+   ],
+   "turns": 1.87,
+   "style": 0,
+   "model": "House0Post"
+  },
+  {
+   "n": 17,
+   "title": "陆家瓷坊",
+   "point": [
+    232.6,
+    8.6
+   ],
+   "turns": 2.29,
+   "style": 1,
+   "model": "House1Pottery"
+  },
+  {
+   "n": 18,
+   "title": "恒丰号",
+   "point": [
+    244,
+    5.2
+   ],
+   "turns": 2.04,
+   "style": 3,
+   "model": "House3Jewels"
+  },
+  {
+   "n": 19,
+   "title": "漕运馆",
+   "point": [
+    252.5,
+    9.4
+   ],
+   "turns": 1.66,
+   "style": 2,
+   "model": "House2Guild"
+  },
+  {
+   "n": 20,
+   "title": "余宅",
+   "point": [
+    106,
+    -17
+   ],
+   "turns": 0.44,
+   "style": 3,
+   "model": "House3Home"
+  },
+  {
+   "n": 21,
+   "title": "竹影居",
+   "point": [
+    123.3,
+    -22.7
+   ],
+   "turns": -0.22,
+   "style": 0,
+   "model": "House0Reed"
+  },
+  {
+   "n": 22,
+   "title": "陶宅",
+   "point": [
+    141,
+    -20.4
+   ],
+   "turns": 0.19,
+   "style": 2,
+   "model": "House2Court"
+  },
+  {
+   "n": 23,
+   "title": "顾宅",
+   "point": [
+    150.7,
+    -23.2
+   ],
+   "turns": 0.25,
+   "style": 3,
+   "model": "House3Home"
+  },
+  {
+   "n": 24,
+   "title": "南柯居",
+   "point": [
+    209,
+    -23.6
+   ],
+   "turns": -0.2,
+   "style": 0,
+   "model": "House0Garden"
+  },
+  {
+   "n": 25,
+   "title": "雨巷居",
+   "point": [
+    221,
+    -20.9
+   ],
+   "turns": -0.13,
+   "style": 3,
+   "model": "House3Home"
+  },
+  {
+   "n": 26,
+   "title": "徐宅",
+   "point": [
+    241.8,
+    -26
+   ],
+   "turns": -0.23,
+   "style": 0,
+   "model": "House0Garden"
+  },
+  {
+   "n": 27,
+   "title": "琴舍",
+   "point": [
+    252.7,
+    -23
+   ],
+   "turns": -0.35,
+   "style": 1,
+   "model": "House1Scroll"
+  },
+  {
+   "n": 28,
+   "title": "井边居",
+   "point": [
+    113,
+    -40.6
+   ],
+   "turns": 0.25,
+   "style": 0,
+   "model": "House0Garden"
+  },
+  {
+   "n": 29,
+   "title": "茶园",
+   "point": [
+    124,
+    -43
+   ],
+   "turns": -0.16,
+   "style": 2,
+   "model": "House2Overlook"
+  },
+  {
+   "n": 30,
+   "title": "清河书院",
+   "point": [
+    146,
+    -48.8
+   ],
+   "turns": 0.04,
+   "style": 1,
+   "model": "House1Academy"
+  },
+  {
+   "n": 31,
+   "title": "砚池斋",
+   "point": [
+    158.4,
+    -60
+   ],
+   "turns": 0,
+   "style": 2,
+   "model": "House2Books"
+  },
+  {
+   "n": 32,
+   "title": "松风别院",
+   "point": [
+    205,
+    -51
+   ],
+   "turns": -0.12,
+   "style": 2,
+   "model": "House2Court"
+  },
+  {
+   "n": 33,
+   "title": "丹霞居",
+   "point": [
+    216.8,
+    -49.2
+   ],
+   "turns": -0.23,
+   "style": 1,
+   "model": "House1Scroll"
+  },
+  {
+   "n": 34,
+   "title": "青石居",
+   "point": [
+    240.5,
+    -46
+   ],
+   "turns": -0.12,
+   "style": 2,
+   "model": "House2Court"
+  },
+  {
+   "n": 35,
+   "title": "清音堂",
+   "point": [
+    258,
+    -46.7
+   ],
+   "turns": -0.34,
+   "style": 0,
+   "model": "House0Garden"
+  },
+  {
+   "n": 36,
+   "title": "青松居",
+   "point": [
+    117,
+    -56
+   ],
+   "turns": 1.64,
+   "style": 0,
+   "model": "House0Garden"
+  },
+  {
+   "n": 37,
+   "title": "书舍",
+   "point": [
+    139,
+    -60
+   ],
+   "turns": -0.1,
+   "style": 2,
+   "model": "House2Books"
+  },
+  {
+   "n": 38,
+   "title": "听竹轩",
+   "point": [
+    149,
+    -64
+   ],
+   "turns": -0.1,
+   "style": 0,
+   "model": "House0Reed"
+  },
+  {
+   "n": 39,
+   "title": "云庐",
+   "point": [
+    195.2,
+    -62
+   ],
+   "turns": -0.18,
+   "style": 2,
+   "model": "House2Court"
+  },
+  {
+   "n": 40,
+   "title": "林宅",
+   "point": [
+    215.5,
+    -64
+   ],
+   "turns": 0.05,
+   "style": 0,
+   "model": "House0Garden"
+  },
+  {
+   "n": 41,
+   "title": "鹤鸣居",
+   "point": [
+    232.4,
+    -62.6
+   ],
+   "turns": 0.13,
+   "style": 1,
+   "model": "House1Academy"
+  },
+  {
+   "n": 42,
+   "title": "渔舍",
+   "point": [
+    115.8,
+    31
+   ],
+   "turns": -0.2,
+   "style": 0,
+   "model": "House0River"
+  },
+  {
+   "n": 43,
+   "title": "彩云染坊",
+   "point": [
+    126.2,
+    30.3
+   ],
+   "turns": 0.11,
+   "style": 2,
+   "model": "House2Silk"
+  },
+  {
+   "n": 44,
+   "title": "临江楼",
+   "point": [
+    146.5,
+    27
+   ],
+   "turns": 0.18,
+   "style": 1,
+   "model": "House1Tea"
+  },
+  {
+   "n": 45,
+   "title": "江上居",
+   "point": [
+    157.7,
+    26.1
+   ],
+   "turns": -0.19,
+   "style": 0,
+   "model": "House0River"
+  },
+  {
+   "n": 46,
+   "title": "南风台",
+   "point": [
+    207.2,
+    26.1
+   ],
+   "turns": 0.11,
+   "style": 2,
+   "model": "House2Overlook"
+  },
+  {
+   "n": 47,
+   "title": "曲坊",
+   "point": [
+    218.6,
+    26.2
+   ],
+   "turns": -0.06,
+   "style": 3,
+   "model": "House3Brew"
+  },
+  {
+   "n": 48,
+   "title": "绫罗坊",
+   "point": [
+    244.3,
+    28.4
+   ],
+   "turns": -0.14,
+   "style": 0,
+   "model": "House0Loom"
+  },
+  {
+   "n": 49,
+   "title": "临水居",
+   "point": [
+    255.5,
+    32.3
+   ],
+   "turns": 0.26,
+   "style": 2,
+   "model": "House2Overlook"
+  },
+  {
+   "n": 50,
+   "title": "柳宅",
+   "point": [
+    119.8,
+    63.6
+   ],
+   "turns": 2.1,
+   "style": 0,
+   "model": "House0Garden"
+  },
+  {
+   "n": 51,
+   "title": "新丰行",
+   "point": [
+    129.6,
+    63.7
+   ],
+   "turns": 2.02,
+   "style": 3,
+   "model": "House3Warehouse"
+  },
+  {
+   "n": 52,
+   "title": "鱼行",
+   "point": [
+    149.3,
+    61.6
+   ],
+   "turns": 2.24,
+   "style": 2,
+   "model": "House2Overlook"
+  },
+  {
+   "n": 53,
+   "title": "河鲜铺",
+   "point": [
+    162.5,
+    60.5
+   ],
+   "turns": 1.89,
+   "style": 0,
+   "model": "House0River"
+  },
+  {
+   "n": 54,
+   "title": "江记货栈",
+   "point": [
+    209.5,
+    59
+   ],
+   "turns": 1.89,
+   "style": 3,
+   "model": "House3Warehouse"
+  },
+  {
+   "n": 55,
+   "title": "裕丰号",
+   "point": [
+    220.4,
+    61.6
+   ],
+   "turns": 1.9,
+   "style": 0,
+   "model": "House0River"
+  },
+  {
+   "n": 56,
+   "title": "东平码头",
+   "point": [
+    240.2,
+    63
+   ],
+   "turns": 1.79,
+   "style": 3,
+   "model": "House3Warehouse"
+  },
+  {
+   "n": 57,
+   "title": "顺风行",
+   "point": [
+    256.3,
+    65.7
+   ],
+   "turns": 2.21,
+   "style": 0,
+   "model": "House0River"
+  },
+  {
+   "n": 58,
+   "title": "藏书楼",
+   "point": [
+    170,
+    -26.4
+   ],
+   "turns": 1.22,
+   "style": 2,
+   "model": "House2Books"
+  },
+  {
+   "n": 59,
+   "title": "丹房",
+   "point": [
+    193,
+    -25.2
+   ],
+   "turns": 3.13,
+   "style": 0,
+   "model": "House0Garden"
+  },
+  {
+   "n": 60,
+   "title": "文阁",
+   "point": [
+    170.5,
+    -51
+   ],
+   "turns": 0.73,
+   "style": 2,
+   "model": "House2Books"
+  },
+  {
+   "n": 61,
+   "title": "药庐",
+   "point": [
+    192,
+    -51
+   ],
+   "turns": 2.84,
+   "style": 2,
+   "model": "House2Herbs"
+  },
+  {
+   "n": 62,
+   "title": "戏园",
+   "point": [
+    166,
+    24
+   ],
+   "turns": 0.78,
+   "style": 0,
+   "model": "House0Theatre"
+  },
+  {
+   "n": 63,
+   "title": "春江茶肆",
+   "point": [
+    197,
+    26
+   ],
+   "turns": 3,
+   "style": 1,
+   "model": "House1Tea"
+  }
+ ],
+ "stalls": [
+  {
+   "n": 0,
+   "point": [
+    85.55,
+    -0.79
+   ],
+   "turns": 0,
+   "model": "StandTea"
+  },
+  {
+   "n": 1,
+   "point": [
+    111.9,
+    -0.46
+   ],
+   "turns": 0,
+   "model": "StandProduce"
+  },
+  {
+   "n": 2,
+   "point": [
+    117,
+    8.3
+   ],
+   "turns": 1.88,
+   "model": "StandCloth"
+  },
+  {
+   "n": 3,
+   "point": [
+    130,
+    1.35
+   ],
+   "turns": 0,
+   "model": "StandLantern"
+  },
+  {
+   "n": 4,
+   "point": [
+    139.4,
+    9.7
+   ],
+   "turns": 2.1,
+   "model": "StandKites"
+  },
+  {
+   "n": 5,
+   "point": [
+    145,
+    0.2
+   ],
+   "turns": 0.2,
+   "model": "StandBamboo"
+  },
+  {
+   "n": 6,
+   "point": [
+    155,
+    5.9
+   ],
+   "turns": 2.18,
+   "model": "StandPaper"
+  },
+  {
+   "n": 7,
+   "point": [
+    162.3,
+    -3.4
+   ],
+   "turns": -0.08,
+   "model": "StandCakes"
+  },
+  {
+   "n": 8,
+   "point": [
+    202,
+    -3.9
+   ],
+   "turns": 0.1,
+   "model": "StandIron"
+  },
+  {
+   "n": 9,
+   "point": [
+    215,
+    5.55
+   ],
+   "turns": 1.85,
+   "model": "StandSpices"
+  },
+  {
+   "n": 10,
+   "point": [
+    226,
+    -3
+   ],
+   "turns": -0.04,
+   "model": "StandTea"
+  },
+  {
+   "n": 11,
+   "point": [
+    240,
+    1.24
+   ],
+   "turns": 2.17,
+   "model": "StandPaper"
+  },
+  {
+   "n": 12,
+   "point": [
+    253.6,
+    -5
+   ],
+   "turns": -0.28,
+   "model": "StandCakes"
+  },
+  {
+   "n": 13,
+   "point": [
+    174,
+    20
+   ],
+   "turns": 0.74,
+   "model": "StandProduce"
+  },
+  {
+   "n": 14,
+   "point": [
+    189.5,
+    28.7
+   ],
+   "turns": 3,
+   "model": "StandLantern"
+  },
+  {
+   "n": 15,
+   "point": [
+    190,
+    -34
+   ],
+   "turns": 2.85,
+   "model": "StandKites"
+  },
+  {
+   "n": 16,
+   "point": [
+    129,
+    54
+   ],
+   "turns": 0,
+   "model": "StandFish"
+  },
+  {
+   "n": 17,
+   "point": [
+    142,
+    53.5
+   ],
+   "turns": 0.2,
+   "model": "StandSpices"
+  },
+  {
+   "n": 18,
+   "point": [
+    213,
+    54.7
+   ],
+   "turns": 2.02,
+   "model": "StandFish"
+  },
+  {
+   "n": 19,
+   "point": [
+    244,
+    58
+   ],
+   "turns": 1.86,
+   "model": "StandBamboo"
+  }
+ ],
+ "gates": [
+  [
+   105,
+   3,
+   1,
+   "清河镇"
+  ],
+  [
+   182,
+   -67,
+   0,
+   "落霞岭"
+  ],
+  [
+   260,
+   3,
+   3,
+   "东城门"
+  ],
+  [
+   182,
+   60,
+   2,
+   "清河埠"
+  ]
+ ],
+ "tower": [
+  182,
+  -10
+ ],
+ "widths": [
+  7.8,
+  9.25,
+  8.56,
+  6.48
+ ],
+ "bridges": [
+  135,
+  182,
+  235
+ ],
+ "boats": [
+  [
+   92,
+   -5,
+   1
+  ],
+  [
+   119,
+   47,
+   -0.08
+  ],
+  [
+   158,
+   44,
+   -0.21
+  ],
+  [
+   193,
+   47,
+   0.29
+  ],
+  [
+   213,
+   39,
+   0.06
+  ],
+  [
+   252,
+   51,
+   0.22
+  ],
+  [
+   175.8,
+   81.23,
+   0
+  ],
+  [
+   188.2,
+   81.23,
+   0.1
+  ]
+ ]
+}

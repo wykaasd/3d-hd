@@ -30,6 +30,7 @@ const GOLD = Color("f5d18b")
 const HINT = Color("b5c9bd")
 const LINE = Color("ab915d9a")
 const ACCENT = Color("285553e3")
+var lens:=preload("res://yunxiu/lens_panel.gd").new()
 var cursor := 0
 var origin := ""
 var warning := ""
@@ -44,6 +45,7 @@ static func next_preset(level: int, step: int) -> int:
 	return posmod(level+step,PRESETS.size())
 
 func open(previous: String):
+	lens.hot=-1
 	origin = "pause" if previous == "pause" else ""
 	cursor = 0
 	hover_preset = -1
@@ -108,6 +110,7 @@ func mouse(ui, event):
 		return
 	var point: Vector2 = event.position
 	hover_preset = -1
+	if lens.mouse(ui,event):return
 	for i in BACK+1:
 		if not row(i).has_point(point):
 			continue
@@ -155,6 +158,7 @@ func heading(ui):
 	text(ui,"画 质 设 置",52,78,29,GOLD)
 
 func draw(ui):
+	lens.draw(ui,self)
 	var settings: Dictionary = ui.game.graphics.settings
 	var level: int = settings.preset
 	var frame := Rect2(24,25,386,670)

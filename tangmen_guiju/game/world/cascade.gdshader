@@ -1,9 +1,11 @@
 shader_type spatial;
 render_mode cull_disabled, unshaded;
+#include "res://world/texels.gdshaderinc"
 
 uniform float clock = 0.;
 uniform bool night = false;
 uniform bool gorge = false;
+varying vec3 resting;
 
 float hash(vec2 p){
     vec3 v=fract(p.xyx*vec3(.1091,.1513,.0973));
@@ -17,12 +19,12 @@ float noise2(vec2 p){
                mix(hash(q+vec2(0.,1.)),hash(q+1.),f.x),f.y);
 }
 void vertex(){
+    resting=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     VERTEX.z+=.028*sin(16.*UV.y+27.*UV.x-clock*7.);
     if(gorge) VERTEX.x+=.083*UV.y*sin(UV.y*17.+UV.x*28.-clock*5.);
 }
 void fragment(){
-    vec2 resolution=gorge?vec2(88.,245.):vec2(12.+42.*COLOR.g,58.);
-    vec2 uv=floor(UV*resolution)/resolution;
+    vec2 uv=texel_flow(resting,UV);
     float seed=COLOR.r*23.;
     float t=clock*(gorge?.49:(.94+COLOR.r*.23));
     float stream=uv.x+.016*sin(uv.y*11.-t*2.+seed);

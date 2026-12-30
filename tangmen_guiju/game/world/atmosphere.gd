@@ -26,6 +26,7 @@ func build(n: int,cam: Camera3D,lamps: Array) -> void:
     var quad:=QuadMesh.new()
     quad.size=Vector2(2.,2.)
     lens.shader=Lens
+    lens.set_shader_parameter("map_id",number)
     lens.render_priority=-118
     layer.layers=2
     layer.mesh=quad
@@ -139,7 +140,7 @@ func _set_ambience(fx: String,night: bool,soul: bool) -> void:
 func tick(p: Vector3,wide: bool,night: bool,t: float,fx: String,flash: float) -> void:
     var soul:=number==6 and p.z<17.
     _set_ambience(fx,night,soul)
-    layer.visible=not wide
+    lens.set_shader_parameter("overview",wide)
     dust.visible=not wide
     haze.visible=not wide
     mist.visible=not wide
@@ -155,10 +156,12 @@ func tick(p: Vector3,wide: bool,night: bool,t: float,fx: String,flash: float) ->
         var core:=jewels[i]
         var near:=p.distance_squared_to(spot.position)<620. and not wide
         if number==6 and (spot.position.z<17.)!=soul:near=false
-        if number<=2 and not night and fx!="暮": near=false
+        if number==5 and preload("res://world/grounds.gd").upstairs_light(p,spot.position):
+            near=false
         spot.visible=near
         core.visible=near
         if not near:continue
         var flicker:=.78+.068*sin(t*6.41+1.1*i)+.033*sin(t*11.2+1.7*i)
+        if not night and fx!="暮": flicker*=.39
         spot.modulate=Color(light_tint,flicker*.57)
         core.modulate=Color(light_tint.lightened(.39),flicker*.99)

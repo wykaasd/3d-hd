@@ -4,11 +4,13 @@ Godot 4.8，GL Compatibility。将源码解压后把 project.godot 导入 Godot�
 
 ## 试玩与场景预览
 
-完整游戏用仓库根目录的 [tangmen_guiju.cmd](../../tangmen_guiju.cmd) 启动。只看建模可双击 [查看场景.cmd](../查看场景.cmd)，按数字 1～5 到山门、崖顶、谷口、药院或瀑布。WASD 移动，Shift 跑步，T 切换时辰，H 隐藏提示，Esc 退出。预览共用正式地图、灯光和地形，不会加载或改写剧情档位。
+完整游戏用仓库根目录的 [tangmen_guiju.cmd](../../tangmen_guiju.cmd) 启动。只看建模可双击 [查看场景.cmd](../查看场景.cmd)，按数字 1～5 到山门、崖顶、谷口、药院或瀑布，6～9 和 0 依次到毒窑、武堂、药庐、血室和识海。按 B 切换全景，M 显隐地标。WASD 移动，Shift 跑步，T 切换室外时辰，H 隐藏提示，Esc 退出。预览共用正式地图、灯光和地形，不会加载或改写剧情档位。
 
 - 序章从雨后清晨开始，穿过石坊中间一跨可向东上阶。抵达百毒谷时尚有夕照，铁门落锁后入夜。[山门实机](../实机/02·青石山道.png) · [暮色入谷](../实机/07·暮入百毒谷.png) · [日间药院](../实机/09·药院晒架.png)
-- B 打开俯览，点地图或右侧列表中的可用目标。G 前往当前选项的地点。抵达后再确认行动。F5 覆盖存档一之前需要确认，F9 读取存档一。损坏的记录可从有效备份恢复。
+- B 打开[卷轴](../实机/12·百机坪卷轴.png)，M 切换[实景俯看](../实机/13·百机坪俯看.png)，点击图上或右侧列表中的高亮地标寻路。G 前往当前选项的地点。抵达后再确认行动。F5 覆盖存档一之前需要确认，F9 读取存档一。损坏的记录可从有效备份恢复。
 - 暂停后选「回到节点」可回到已记录的清晨或战斗阶段。旧档缺少的历史节点无法追补。第三幕可继续外堡铜筹支线，片尾可以翻阅本轮试药、同门与行囊记录。
+
+[主角面部对比](../实机/14·主角面部对比.png) 和 [十处日景](../实机/15·十处日景.png) 可直接查看。十处日景按行分别是山门与报名桌、听竹亭与崖顶、谷口与药庐月门、瀑布与问诊桌、药院与武堂。
 
 ## 开发入口
 
@@ -16,12 +18,12 @@ Godot 4.8，GL Compatibility。将源码解压后把 project.godot 导入 Godot�
 |---|---|
 | main.gd / main.tscn | 题屏、行走、操作、选项分页、暂停、设置、读写档和退回节点 |
 | core/run.gd | 三段剧情共用状态、怀疑满百的中断、章节交接、手动与自动存档 |
-| world/ | 六张地图、84 个地标、383 组原有模型实例及程序生成的石坊和药院、坡道与寻路、角色站位及环境光 |
-| art/actors.gd / art/cast8/ | 15 组普通角色与三种特殊单位。人物素材包的映射见《行走图来源.md》 |
+| world/ | 六张地图、84 个地标、399 组原有模型实例及程序生成的石坊和药院、坡道与寻路、角色站位及环境光 |
+| art/actors.gd / art/hero_face.gd / art/cast8/ | 15 组普通角色与三种特殊单位。人物素材包的映射见《行走图来源.md》 |
 | opening/ | 序章与第一幕，机关竹林、七日试药、外堡与顾嘉诚破冰 |
 | middle/ | 第二幕与第三幕，密格、证物、联手与隐瞒、每日行动、修炼和营救 |
 | finale/ | 第四幕与第五幕，血室三阶段、搜证、离谷与两种结局 |
-| ui/ | ink.gd 绘制菜单、对白、药簿，board.gd 将局部战场与机关的格子绑定到当步指令 |
+| ui/ | scroll_map.gd 以实际道路和高差绘制六张卷轴，ink.gd 绘制地标、菜单、对白、药簿，board.gd 将局部战场与机关的格子绑定到当步指令 |
 | sound/ / score/ | 32 个合成声音片段及三首原创配乐，切换与淡入淡出 |
 | tests/ | 新档回放、窗口输入与四线通关回归 |
 
@@ -40,7 +42,7 @@ godot --headless --path . --export-release "Windows Desktop" "../唐门诡局.ex
 
 ## 复测
 
-先导入，再执行下列命令。最后两项需要有显卡的窗口环境。测试读写使用 review、integration 等独立测试目录。可将环境变量 TANG_TEST_DIR 指向单独的空目录来保存截图和回放记录，避免同时运行两份通关回放。
+先导入，再执行下列命令。图形测试需要有显卡的窗口环境。Windows 可先运行 `./tests/verify_world.ps1 -Graphics`，一次检查像素密度、路径、物理、角色、取景和地图输入，日志与截图保存在独立临时目录。可用 `-Engine` 指定 Godot 控制台程序。测试读写使用 review、integration 等独立测试目录。可将环境变量 TANG_TEST_DIR 指向单独的空目录来保存截图和回放记录，避免同时运行两份通关回放。
 
 ```powershell
 godot --headless --path . -- --verify --campaign
@@ -48,10 +50,12 @@ godot --headless --path . --script res://tests/checkpoints.gd
 godot --headless --path . --script res://world/test.gd
 godot --headless --path . --script res://world/test_physics.gd
 godot --headless --path . --script res://art/test_actors.gd
+godot --headless --path . --script res://world/texel_audit.gd
 godot --path . --script res://world/test_actor_views.gd
+godot --path . --script res://world/test_views.gd
 godot --path . -- --verify --buttons
 ```
 
-第一项逐步提交正常行动，在关键节点将存档写入磁盘再读回，检查两个退回节点和结局。成功时输出 FULL true。窗口输入检查成功时输出 INPUT 32 errors []。使用图形方式运行 --verify --campaign --line=A 可截取联手线实机画面。测试模式只有显式传入 --verify 才启用。
+第一项逐步提交正常行动，在关键节点将存档写入磁盘再读回，检查两个退回节点和结局。成功时输出 FULL true。窗口输入检查成功时输出 INPUT 37 errors []。使用图形方式运行 --verify --campaign --line=A 可截取联手线实机画面。测试模式只有显式传入 --verify 才启用。
 
 地图已包含编译前的 GLB 和寻路数据，普通运行与重新导出均无需重建。world/kit/SOURCES.md 记录原有建筑来源，art/图像来源.md 记录新绘的题屏与四人立绘。旧工程、人物原包和完整总案是制作参考，不随游戏启动。更多分组测试见各子目录 README.md 和 world/TEST_RESULTS.md。

@@ -66,6 +66,7 @@ func _init() -> void:
 	verify(Actors.iso("三师弟",Vector2.ZERO,false,false,5)==Actors.frame("玩家",0,0),"静止零向量")
 	verify(Actors.SHEETS[1]=="XX011" and Actors.SHEETS[2]=="XX007" and Actors.SHEETS[3]=="XX041","名册错误")
 	print("演员 ",ROLES.size()," 原图帧 ",frames," 站姿 ",idle," 特殊敌人 ",special," 四向兼容 ",legacy," 脚底行 ",foot," 脸部 ",face_count," 问题 ",failed," 耗时 ",(Time.get_ticks_usec()-start)/1000," ms")
+	print("ACTORS faces=",face_count," FAIL=",failed)
 	if "--sheet" in OS.get_cmdline_user_args():
 		checks.resize(checks.get_width()*2,checks.get_height()*2,Image.INTERPOLATE_NEAREST)
 		checks.save_png("res://sheet8.png")

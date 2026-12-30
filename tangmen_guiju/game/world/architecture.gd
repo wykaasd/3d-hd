@@ -3,6 +3,7 @@ extends Node3D
 # Recompose the original modelling kit by named mesh. Its city transforms,
 # collision and scripts are intentionally absent from the runtime scene.
 const Terrain = preload("res://world/terrain.gd")
+const Texels = preload("res://world/texel_layout.gd")
 const Mineral = preload("res://world/mineral.gdshader")
 const Relief = preload("res://world/surface.gdshader")
 var coast: Texture2D
@@ -29,13 +30,14 @@ class Batch:
     var style := PackedVector2Array()
     var indices := PackedInt32Array()
 
-    func accept(part: MeshInstance3D, pigment: Color, finish: float) -> void:
+    func accept(part: MeshInstance3D, pigment: Color, finish: float, top:float) -> void:
         var transform := part.global_transform
         var arrays := part.mesh.surface_get_arrays(0)
         var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
         var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
         var seen := points.size()
-        var tag := Vector2(finish,1.)
+        var tag := Vector2(finish,2. if String(part.name).begins_with("Treads_") else 1.)
+        if finish == 14.: tag.y = top
         for i in vertices.size():
             points.append(transform*vertices[i])
             normals.append((transform.basis*norms[i]).normalized())
@@ -54,6 +56,7 @@ class Batch:
         arrays[Mesh.ARRAY_NORMAL] = normals
         arrays[Mesh.ARRAY_COLOR] = tint
         arrays[Mesh.ARRAY_TEX_UV] = style
+        arrays[Mesh.ARRAY_TEX_UV2] = Texels.panel_edges(points,style)
         arrays[Mesh.ARRAY_INDEX] = indices
         model.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
         return model
@@ -68,7 +71,10 @@ func build(soil: Terrain,white: Node3D,world: Dictionary) -> void:
     pine.set_shader_parameter("pine",true)
     soul.set_shader_parameter("spectral",true)
     palette.assign([base,wood,pine,soul,rustic])
-    for skin in palette: skin.set_shader_parameter("chamber",land.number==6)
+    var chart := Texels.pigments(land.number)
+    for skin in palette:
+        skin.set_shader_parameter("pigments",chart)
+        skin.set_shader_parameter("chamber",land.number==6)
     var plans: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/sets.json"))
     var plan: Dictionary = plans[str(land.number)]
     var archive := "res://world/kit/valley.glb"
@@ -106,6 +112,10 @@ func _install(archive: String,parts: Array) -> void:
         var rotation_y := deg_to_rad(float(row[5]))
         var matrix := Basis(Vector3.UP,rotation_y)*Basis.from_scale(size)
         var at := Vector3(row[1],row[3],row[2])
+        at.y += land.rise(at.x,at.z)
+        # Keep the floating gate's inscription clear of the twin soul fires
+        # even at the bottom of its bobbing motion.
+        if key=="MountainGate" and row[7]=="float": at.y += 1.14
         piece.transform = Transform3D(matrix,at-matrix*foot)
         add_child(piece)
         installed.append(piece)
@@ -129,6 +139,14 @@ func _terrain(white: Node3D,data: Dictionary,skip: Dictionary,imported: bool) ->
             part.visible = false
             continue
         var spec: Dictionary = data.floors[idx] if floor_piece else data.solids[idx]
+        if not floor_piece and preload("res://world/grounds.gd").retired(land.number,idx,spec):
+            part.visible=false
+            continue
+        if not floor_piece and tag != "Water":
+            part.position.y += land.rise((spec.x+spec.X)*.5,(spec.z+spec.Z)*.5)
+            if land.number==6 and spec.get("name","") in ["落下的闸扇","闸骨"]:
+                # 闸扇已落入门槽，留下高于可跨步幅的门槛与铜钉。
+                part.position.y-=1.48
         if land.number==2 and tag=="Floor" and spec.x>=stream.x and spec.z>=stream.z and spec.X<=stream.X and spec.Z<=stream.Z:
             part.visible=false # The eastern lip of the court now ends at the stream.
             continue
@@ -148,7 +166,7 @@ func _terrain(white: Node3D,data: Dictionary,skip: Dictionary,imported: bool) ->
         var location := bounds.get_center()
         var key := Vector2i(floori(location.x/13.),floori(location.z/13.))
         if not buckets.has(key): buckets[key]=Batch.new()
-        buckets[key].accept(part,pigment,finish)
+        buckets[key].accept(part,pigment,finish,bounds.end.y)
         part.visible=false
     for cell in buckets:
         var mesh := MeshInstance3D.new()
@@ -181,9 +199,10 @@ func _finish(tag: String,spec: Dictionary,c: Color,idx: int) -> float:
     return 9.
 
 # Four texels per metre. R is the distance band at the shoreline, G the
-# contact shade below props. Neither changes with camera angle or draw order.
+# contact shade below props, B wear along travelled paths. This is a control
+# map only. Surface colours and noise still resolve on the single metric grid.
 func _shadow_map() -> void:
-    var mask := Image.create(512,384,false,Image.FORMAT_RG8)
+    var mask := Image.create_empty(512,384,false,Image.FORMAT_RGB8)
     mask.fill(Color.BLACK)
     for r in range(5,-1,-1):
         for pos in land.positions.values():
@@ -201,14 +220,57 @@ func _shadow_map() -> void:
             var top_left := (Vector2(middle.x,middle.z)+Vector2(16.,16.)-extent)*4.
             var rect := Rect2i(Vector2i(top_left),Vector2i((extent*8.).ceil())).grow(r)
             mask.fill_rect(rect,Color(1.,1.-r*.212,0.))
+    if land.number <= 2: _wear_paths(mask)
     coast = ImageTexture.create_from_image(mask)
     base.set_shader_parameter("coast",coast)
+
+# Foot traffic shares the same graph as the route guide. Stamp each unique
+# segment once and keep the strongest wear where two paths meet.
+func _wear_paths(mask: Image) -> void:
+    var seen := {}
+    for id in land.anchors.values():
+        var path := land.graph.get_id_path(land.anchors.A,id)
+        for i in range(1,path.size()):
+            var key := Vector2i(mini(path[i-1],path[i]),maxi(path[i-1],path[i]))
+            if seen.has(key): continue
+            seen[key] = true
+            var from: Vector3 = land.positions[key.x]
+            var to: Vector3 = land.positions[key.y]
+            var a := Vector2(from.x+16.,from.z+16.)*4.
+            var b := Vector2(to.x+16.,to.z+16.)*4.
+            var area := Rect2i(Vector2i(a.min(b)),Vector2i((a-b).abs())+Vector2i.ONE).grow(8)
+            area = area.intersection(Rect2i(Vector2i.ZERO,mask.get_size()))
+            for y in range(area.position.y,area.end.y):
+                for x in range(area.position.x,area.end.x):
+                    var p := Vector2(x+.5,y+.5)
+                    var closest := Geometry2D.get_closest_point_to_segment(p,a,b)
+                    var weight := 1.-smoothstep(1.8,8.,p.distance_to(closest))
+                    if weight <= 0.: continue
+                    var ink := mask.get_pixel(x,y)
+                    ink.b = maxf(ink.b,weight)
+                    mask.set_pixel(x,y,ink)
+
+# Story actors keep fixed world positions until the next stage change.
+# Set these once when the cast changes instead of uploading on every tick.
+func cast_positions(party: Array[Node3D]) -> void:
+    var cast_spots := PackedVector4Array()
+    for member in party:
+        var p := member.global_position
+        var lift := .48 if member.get_meta("who","")=="残魂" else 0.
+        cast_spots.append(Vector4(p.x,p.y,p.z,lift))
+        if cast_spots.size()==3: break
+    var speakers := cast_spots.size()
+    cast_spots.resize(3)
+    for mat in palette:
+        mat.set_shader_parameter("speaker_count",speakers)
+        mat.set_shader_parameter("speakers",cast_spots)
 
 func tick(p: Vector3,wide: bool,night: bool,wet: bool,t: float) -> void:
     for mat in palette:
         mat.set_shader_parameter("hero_at",p)
         mat.set_shader_parameter("atlas",wide)
         mat.set_shader_parameter("spirit",land.number==6 and p.z<17.)
+        if land.number==5: mat.set_shader_parameter("cellar",p.y<1.18)
         mat.set_shader_parameter("dark",night)
         mat.set_shader_parameter("rain",1. if wet else 0.)
     var plane:=2 if wide else (1 if p.z<17. else 0)

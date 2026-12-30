@@ -94,6 +94,29 @@ func _north_wall() -> void:
     for x in [13.7,16.,19.4,21.55,23.47,25.,26.6,27.46,32.66,33.68]:
         _shrub(Vector3(x,_rng.randf_range(2.44,2.73),9.67),_rng.randf_range(.46,.88))
     _ledge()
+    _shoulders()
+
+# 瀑唇两侧的岩肩。横向错开断口，水线中间的 4.8 米留空。
+func _shoulders() -> void:
+    for row in [
+        [12.4,14.8,4.2,2.73,2.2], [16.1,17.9,4.4,1.87,2.6],
+        [18.9,19.7,5.1,2.,1.6], [21.7,18.4,6.1,1.62,1.6],
+        [24.7,20.3,5.4,2.21,2.63], [26.39,17.61,7.22,1.35,1.32],
+        [27.26,11.1,7.52,1.03,1.45], [33.93,18.17,5.98,1.47,2.12],
+        [33.69,15.7,6.9,.92,1.3], [35.69,16.9,-.9,2.97,3.04],
+        [38.65,12.87,-2.66,2.63,2.72], [41.57,13.07,-4.77,2.8,3.62],
+        [42.6,11.1,-4.15,2.4,2.81]]:
+        var top:=Vector3(row[0],row[1],row[2])
+        _crag(top,row[3],row[4])
+        var size:float=row[3]*.71
+        _shrub(top,size)
+        var lip:=top+Vector3(-.26,-.29,.54*row[4])
+        _shrub(lip,size*.67)
+        _vine(lip,_rng.randf_range(1.6,3.55))
+    for x in [22.9,24.7,26.3,33.72,35.69]:
+        var root:=Vector3(x,20.3+.69*sin(x*3.4),5.22)
+        if x>30.:root.z=.56
+        _shrub(root,1.56)
 
 # Trace the three south-facing edges of the solid shelf in walk-data.
 # Its 0.32 m clearance keeps the player clear of the fractured outward faces.

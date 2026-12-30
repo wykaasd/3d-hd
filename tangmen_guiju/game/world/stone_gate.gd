@@ -140,6 +140,10 @@ static func _slope(p, wing: int, face: int, count: int) -> void:
         var a := _point(wing,face,u,0.)
         var b := _point(wing,face,next,0.)
         p.panel(a,b,b+fascia,a+fascia,SLATE.darkened(.24),TILE,outward)
+        # Keep a dark edge below the row of rounded drip tiles.
+        var lip := fascia+outward*.007
+        var rim := lip+Vector3.DOWN*.043
+        p.panel(a+lip,b+lip,b+rim,a+rim,Color("232832"),TILE,outward)
         var shelf := fascia-outward*.15
         p.panel(a+shelf,b+shelf,b+shelf*1.84,a+shelf*1.84,BEAM,WOOD,outward)
         for j in 3:

@@ -53,6 +53,7 @@ class Patch:
         arrays[Mesh.ARRAY_NORMAL] = normals
         arrays[Mesh.ARRAY_COLOR] = colors
         arrays[Mesh.ARRAY_TEX_UV] = uv
+        arrays[Mesh.ARRAY_TEX_UV2] = preload("res://world/texel_layout.gd").panel_edges(vertices, uv)
         structure.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
         return structure
 
@@ -110,6 +111,8 @@ func build(surface: Terrain,material: ShaderMaterial,data: Dictionary,dressing: 
                 dock.beam(Vector3(x,.64,z),Vector3(.35,3.45,.35),Color("654536"))
         for row in [[12.,28.,2.4,18.7],[24.,36.,2.4,29.8],[31.,62.,0.,46.8]]:
             _festoon(row[0],row[1],row[2],row[3])
+    preload("res://world/landscaping.gd").new().build(self,data)
+    preload("res://world/dressing.gd").new().build(self)
     for key in buckets:
         if buckets[key].vertices.is_empty(): continue
         var chunk:=MeshInstance3D.new()
@@ -225,7 +228,9 @@ func _supports(dressing: Array) -> void:
         for i in 4:
             var a:Vector3=corners[i]
             var b:Vector3=corners[(i+1)%4]
-            var low:=Vector3.UP*(a.y-floor_y+.31)
+            # 药庐秤房的后墙架在经架上方，避免实心承台伸入下层通道。
+            var stacked:=land.number==5 and key=="North" and center.y>4.
+            var low:=Vector3.UP*(a.y-2.94 if stacked else a.y-floor_y+.31)
             var normal:Vector3=Vector3.UP.cross(b-a).normalized()
             patch.panel(a,b,b-low,a-low,foundation,9,normal)
             var face:=normal*.04

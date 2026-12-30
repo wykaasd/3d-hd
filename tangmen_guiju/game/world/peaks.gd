@@ -74,6 +74,6 @@ func _fir(patch: Bank.Patch,root: Vector3,h: float) -> void:
         patch.triangle(base-z,base+z,top,color,3,Vector3.UP)
 
 func set_sky(wide: bool,night: bool,evening: bool) -> void:
-    visible=not wide
+    visible=true
     shader.set_shader_parameter("night",night)
     shader.set_shader_parameter("evening",evening)

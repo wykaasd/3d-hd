@@ -11,22 +11,28 @@ var anchors := {}
 var positions := {}
 var info: Dictionary
 var number: int
+# 露台的尺寸与可通行的踏步共享定义，格网连通性仍取原始楼层。
+var terraces: Array = []
 var portal_a := -1
 var portal_b := -1
+
+static func outline(shape: Dictionary) -> PackedVector2Array:
+    var polygon := PackedVector2Array()
+    for p in shape.outline: polygon.append(Vector2(p[0],p[1]))
+    return polygon
 
 func build(n: int, spec: Dictionary, world: Dictionary) -> void:
     number = n
     info = spec
     for b in world.solids:
         if not b.has("outline"): continue
-        var polygon := PackedVector2Array()
-        for pos in b.outline: polygon.append(Vector2(pos[0],pos[1]))
-        b.polygon = polygon
+        b.polygon = outline(b)
     index_shapes(world.floors,ground_bins)
     if n==1: index_shapes([preload("res://world/grounds.gd").PASSAGE],ground_bins)
-    var walls: Array=world.solids
-    if n==1:
-        walls=walls.filter(func(w): return w.get("name","") not in ["入山幡杆","引路幡","木梆纹"])
+    var walls: Array=[]
+    for i in world.solids.size():
+        if not preload("res://world/grounds.gd").retired(n,i,world.solids[i]):
+            walls.append(world.solids[i])
     index_shapes(walls,solid_bins)
     index_shapes(preload("res://world/grounds.gd").footprints(n),solid_bins)
     body_height = world.player.height
@@ -55,8 +61,22 @@ func build(n: int, spec: Dictionary, world: Dictionary) -> void:
             portal_a = a
             portal_b = b
         graph.connect_points(a,b)
+    terraces = preload("res://world/grounds.gd").TERRACES.get(number,[])
+    for key in positions:
+        var node: Vector3 = positions[key]
+        node.y += rise(node.x,node.z)
+        positions[key] = node
+        graph.set_point_position(key,node)
     for k in spec.points:
         anchors[k] = cell_id(spec.points[k].cell)
+
+func rise(x: float,z: float) -> float:
+    for t in terraces:
+        var rect: Rect2 = t[0]
+        var inset := minf(minf(x-rect.position.x,rect.end.x-x),minf(z-rect.position.y,rect.end.y-z))
+        if inset >= 0.:
+            return mini(int(inset/float(t[2]))+1,int(t[3]))*float(t[4])
+    return 0.
 
 func cell_id(cell: Array) -> int:
     return 32*(int(cell[1])-1)+int(cell[0])-1
@@ -93,12 +113,13 @@ func index_shapes(shapes: Array, bins: Dictionary):
 func ground(x: float,z: float,h: float) -> float:
     var bin_id := Vector2i(floori(x/3.0),floori(z/3.0))
     var nearby: Array = ground_bins.get(bin_id,[])
+    var lift := rise(x,z)
     var best := max_step+.00001
     var y := INF
     for f in nearby:
         if not inside(f,x,z): continue
         var value := level(f,x,z)
-        var diff := absf(value-h)
+        var diff := absf(value+lift-h)
         if diff<best or (f.axis!="" and diff<=max_step):
             best = diff
             y = value
@@ -111,7 +132,7 @@ func ground(x: float,z: float,h: float) -> float:
         if inside(f,x,z):
             var cap := level(f,x,z)
             if cap>y+max_step and cap-f.thickness<y+body_height-.00001: return INF
-    return y
+    return y+lift
 
 
 # Eight footprint samples plus the centre, including when crossing ramps.

@@ -13,6 +13,7 @@ func plant(land: Terrain, pieces: Array) -> void:
     region = land.number
     rng.seed = 87061+region*17
     material.shader = preload("res://world/foliage.gdshader")
+    material.set_shader_parameter("pigments",preload("res://world/texel_layout.gd").pigments(region))
     for tree in pieces:
         if not tree.name.ends_with("_OldPine"): continue
         if seed_points.is_empty():
@@ -57,6 +58,8 @@ func _thicket(row: Array) -> void:
             position_in_tree.y=rng.randf_range(.54,1.08)*h/size if high else rng.randf_range(.01,.38)
             var d:=rng.randf_range(.66,1.26) if high else rng.randf_range(.28,.74)
             var tint:=green.lightened(.12) if j%7==0 else green.darkened(rng.randf()*.38)
+            if not high: tint=tint.lerp(Color("244c43"),.24)
+            elif position_in_tree.y*size > .88*h: tint=tint.lerp(Color("c4c852"),.15)
             _clump(p+position_in_tree*size,size*d,rng.randf_range(.63,1.),tint)
 
 func _crown(tree: MeshInstance3D) -> void:
@@ -79,7 +82,9 @@ func _crown(tree: MeshInstance3D) -> void:
         var local := seed_points[rng.randi_range(0,seed_points.size()-1)]
         var p := tree.global_transform * local
         var size := scale_y*rng.randf_range(.82,1.98)
-        var tint := base.lerp(Color("fdd664"),.12*smoothstep(2.,6.,local.y))
+        var tint := base
+        if local.y < 3.3: tint = base.lerp(Color("204649"),.22)
+        elif local.y > 4.7: tint = base.lerp(Color("fdd664"),.16)
         _clump(p,size,.59,tint.darkened(rng.randf_range(.02,.34)))
     for i in 10:
         var pos := at+Vector3(rng.randf_range(-1.2,1.2),rng.randf_range(-.15,.27),rng.randf_range(-1.,1.))
@@ -112,6 +117,8 @@ func _clump(p: Vector3,width: float,ratio: float,tint: Color) -> void:
 
 func _upload() -> void:
     var leaf := QuadMesh.new()
+    # Each basis column is the full width/height in metres for the shader.
+    leaf.size = Vector2.ONE
     leaf.material = material
     for key in batches:
         var group := MultiMesh.new()

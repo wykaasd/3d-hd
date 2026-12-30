@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
+#include "res://world/texels.gdshaderinc"
 varying vec3 spot;
 varying float up;
 uniform bool gorge = false;
@@ -20,23 +21,28 @@ void vertex(){
     up=NORMAL.y;
 }
 void fragment(){
-    vec2 p=floor((spot.xz+spot.y*vec2(.38,1.23))*20.);
+    vec3 cell=texel_point(spot);
+    vec2 p=floor((cell.xz+cell.y*vec2(.38,1.23))*TEXEL_PER_M);
+    vec2 local=texel_flow(spot,UV);
     float small=grain(p);
     float clump=grain(floor(p*.22));
-    float band=sin(spot.x*1.6+spot.y*13.+.9*clump+small*.45);
-    float moss=step(.91,.59*up+.48*clump+.28*small+.13*sin(spot.x*3.));
-    vec3 rock=COLOR.rgb*(.75+.16*small+.17*clump+.055*band);
+    float band=sin(cell.x*1.6+cell.y*13.+.9*clump+small*.45);
+    float moss=step(.91,.59*up+.48*clump+.28*small+.13*sin(cell.x*3.));
+    float cut=.38*small+.45*clump+.085*band;
+    float relief=step(.35,cut)+step(.60,cut);
+    vec3 rock=COLOR.rgb*(.795+.117*relief+.061*small);
     vec3 green=mix(vec3(.16,.35,.22),vec3(.68,.78,.28),clump*.42+up*.36+small*.22);
     vec3 tint=UV.x>.5?COLOR.rgb:mix(rock,green,moss*.77);
     if(gorge && UV.x>2.){
-        vec2 leaf=floor((UV-vec2(4.,0.))*13.)/13.;
-        float small_leaf=grain(leaf*17.);
+        vec2 leaf=local-vec2(4.,0.);
+        float small_leaf=small;
         float fleck=grain(floor(leaf*7.));
         if(dot(leaf,leaf)+.28*small_leaf+.41*fleck>1.20) discard;
         float tuft=.38*leaf.y+.42*fleck+.35*small_leaf;
-        tint=mix(COLOR.rgb*vec3(.36,.51,.62),COLOR.rgb*vec3(1.37,1.21,.92),clamp(tuft,0.,1.));
+        float light=.5*(step(.37,tuft)+step(.69,tuft));
+        tint=mix(COLOR.rgb*vec3(.36,.51,.62),COLOR.rgb*vec3(1.37,1.21,.92),light);
     }else if(gorge){
-        vec2 q=floor(vec2(spot.x+.33*spot.z,spot.y)*13.)/13.;
+        vec2 q=vec2(cell.x+.33*cell.z,cell.y);
         float drift=haze(q*vec2(.58,.18));
         float grainy=haze(q*vec2(2.2,.73));
         float joints=fract(q.x*.64+drift*.68+q.y*.19+.16*grainy);

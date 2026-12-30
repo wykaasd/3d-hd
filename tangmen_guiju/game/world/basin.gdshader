@@ -1,22 +1,15 @@
 shader_type spatial;
 render_mode cull_disabled,unshaded,fog_disabled;
+#include "res://world/texels.gdshaderinc"
 uniform int map_id=1;
 uniform bool spirit=false;
+uniform bool atlas=false;
 uniform bool night=false;
 varying vec2 pos;
-float noise_hash(vec2 p) {
-    vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));
-    a+=dot(a,a.zyx+31.32);
-    return fract((a.x+a.y)*a.z);
-}
-float cloud(vec2 p) {
-    vec2 i=floor(p),f=fract(p);
-    f=f*f*(3.-2.*f);
-    return mix(mix(noise_hash(i),noise_hash(i+vec2(1.,0.)),f.x),mix(noise_hash(i+vec2(0.,1.)),noise_hash(i+1.),f.x),f.y);
-}
+#include "res://world/cloud_sea.gdshaderinc"
 void vertex(){pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;}
 void fragment(){
-    vec2 p=floor(pos*17.)/17.;
+    vec2 p=texel_uv(pos);
     float t=TIME*.098;
     float cloud_a=cloud(p*.13+vec2(t,0.));
     float cloud_b=cloud(p*vec2(.38,.63)-vec2(t,0.));
@@ -25,17 +18,29 @@ void fragment(){
     float mist=cloud_a*.65+cloud_b*.35;
     vec3 color=mix(vec3(.023,.080,.112),vec3(.120,.27,.293),mist);
     if(map_id==1 && !night){
-        color=mix(vec3(.39,.69,.76),vec3(.99,.998,.969),smoothstep(.19,.86,mist+.1*ripple));
+        color=cloud_sea(p,t);
     }
     if(map_id==5) {
-        vec2 brick=fract(p*vec2(.62,1.3));
-        color=mix(vec3(.018,.028,.045),vec3(.116,.175,.178),mist)*(.75+.25*step(.044,min(brick.x,brick.y)));
+        // 地窖湿砖上留有一层薄水，只反出药廊纸灯的碎光。
+        vec2 course=p*vec2(.62,1.29);
+        course.x+=.5*mod(floor(course.y),2.);
+        vec2 brick=fract(course);
+        float seam=step(.042,min(brick.x,brick.y));
+        float patina=.63*mist+.22*shard+.15*noise_hash(floor(course));
+        color=mix(vec3(.044,.075,.096),vec3(.15,.274,.31),patina)*(.74+.26*seam);
+        float wick=abs(fract(p.x/8.+.06*mist)-.5);
+        float flame=1.-smoothstep(.012,.176,wick+.12*(ripple-.5));
+        float pool=smoothstep(.32,.73,.72*cloud(p*.129)+.28*shard);
+        color+=vec3(.29,.167,.074)*flame*pool*smoothstep(.16,.84,ripple);
+        color+=vec3(.17,.29,.31)*smoothstep(.77,.91,.53*ripple+.47*shard);
     }
     if(map_id==6){
         color=mix(vec3(.053,.018,.034),vec3(.257,.037,.054),mist*.56+ripple*.24+shard*.20);
-        if(spirit){
-            color=mix(vec3(.016,.048,.094),vec3(.073,.29,.29),pow(mist,1.6));
-            color+=vec3(.48,.93,.87)*step(.9977,noise_hash(floor(pos*5.)))*(.46+.41*sin(TIME*1.22+p.x*4.));
+        if(atlas || spirit){
+            vec3 dream=mix(vec3(.016,.048,.094),vec3(.073,.29,.29),pow(mist,1.6));
+            dream+=vec3(.48,.93,.87)*step(.9977,noise_hash(floor(p*5.)))*(.46+.41*sin(TIME*1.22+p.x*4.));
+            float border=1.-smoothstep(10.,24.,p.y+(mist-.5)*8.);
+            color=mix(color,dream,atlas?border:1.);
         }
     }
     ALBEDO=color;

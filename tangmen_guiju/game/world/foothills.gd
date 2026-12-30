@@ -32,7 +32,6 @@ func _pass() -> void:
     var patch=bank._patch(Grounds.GATE)
     patch.beam(Vector3(7.5,-.16,51.),Vector3(opening.X-opening.x,.32,opening.Z-opening.z),Color.WHITE,14)
     # Continue the dirt track around the piers and towards the camera.
-    patch.beam(Vector3(6.,-1.11,61.),Vector3(51.,2.20,29.),Color.WHITE,14)
     for i in 66:
         var side: float = -1. if i%2 else 1.
         var p:=Vector3(7.5+side*rng.randf_range(5.9,10.3),-.08,rng.randf_range(47.,68.))
@@ -147,13 +146,22 @@ func _grove(plot: Array) -> void:
         bank._tufts(root,.69,8)
 
 func _spray(patch,p: Vector3,dir: Vector3,length: float,tint: Color) -> void:
+    # At the lip of the waterfall, keep the bamboo on the rock side.
+    # A twig seen end-on still needs a visible link back to its stalk.
+    if p.z<10. and p.x>25. and p.x<29. and bank.land.number==2:
+        dir=Vector3(-maxf(.52,absf(dir.x)),0.,dir.z).normalized()
+    elif absf(dir.x)<.37:
+        dir=Vector3(.55 if dir.x>0. else -.55,0.,dir.z).normalized()
     var side:=dir.cross(Vector3.UP)
     var end:=p+(dir+Vector3.UP*.46)*length
     var mid:=p.lerp(end,.54)+Vector3.UP*.19
     patch.panel(p-Vector3.UP*.034,mid-Vector3.UP*.02,mid+Vector3.UP*.02,p+Vector3.UP*.034,tint,15,Vector3.UP)
     patch.triangle(mid-Vector3.UP*.025,end,mid+Vector3.UP*.025,tint,15,Vector3.UP)
+    patch.panel(p-side*.034,mid-side*.021,mid+side*.021,p+side*.034,tint,15,Vector3.UP)
+    patch.triangle(mid-side*.021,end,mid+side*.021,tint,15,Vector3.UP)
     for j in 15:
-        var a:=mid.lerp(end,rng.randf_range(-.27,1.))
+        var u:=rng.randf_range(-.27,1.)
+        var a:=mid.lerp(end,u) if u>=0. else mid.lerp(p,-u)
         var roll:=rng.randf_range(-1.38,1.38)
         var shoot:=(dir*cos(roll)+side*sin(roll))*length*rng.randf_range(.26,.62)
         var y:=Vector3.UP*length*rng.randf_range(.08,.36)
@@ -163,6 +171,8 @@ func _spray(patch,p: Vector3,dir: Vector3,length: float,tint: Color) -> void:
         var leaf:=Color("345534").lerp(Color("a2b94d"),rng.randf()*.89)
         var normal:=(Vector3.UP+shoot).normalized()
         patch.triangle(a,rib-across,rib+across,leaf.darkened(.21),7,normal)
+        # Pin the base of the leaf while letting its tip catch the wind.
+        patch.uv[patch.uv.size()-3]=Vector2(7.,-1.)
         patch.triangle(rib+across,tip,rib-across,leaf,7,normal)
 
 # The cliff marker uses a black crossbar, a forked tip and a long pale field.

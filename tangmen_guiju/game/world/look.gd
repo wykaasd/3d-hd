@@ -49,7 +49,7 @@ func build(terrain: Terrain,geo: Node3D,data: Dictionary,cam: Camera3D) -> void:
     add_child(sun)
     sun.rotation_degrees = Vector3(-38.,-47.,0.)
     sun.shadow_enabled = true
-    sun.directional_shadow_max_distance = 56.
+    sun.directional_shadow_max_distance = 68.
     sun.shadow_opacity = .90
     sun.shadow_blur = 1.25
     sun.shadow_bias = .055
@@ -59,7 +59,7 @@ func build(terrain: Terrain,geo: Node3D,data: Dictionary,cam: Camera3D) -> void:
         sources.append({"x":p.x,"y":p.y,"z":p.z})
     for l in sources:
         var light := OmniLight3D.new()
-        light.position = Vector3(l.x,l.y,l.z)
+        light.position = Vector3(l.x,l.y+land.rise(l.x,l.z),l.z)
         light.light_color = Color("ff9a4b")
         light.light_energy = 2.1
         light.omni_range = 7.8
@@ -114,16 +114,17 @@ func _palette(p: Vector3) -> void:
     var swatch: Array = LIGHTS[key]
     env.background_color = Color(swatch[4])
     env.fog_density = .78 if dark else (.57 if land.number==2 else .68)
-    sun.shadow_opacity = .82 if dark else .78
+    sun.shadow_opacity = .82 if dark else .87
     sun.rotation_degrees=Vector3(-23.,-61.,0.) if key=="sunset" else Vector3(-38.,-47.,0.)
     sun.light_color = Color(swatch[0])
-    sun.light_energy = float(swatch[1])
+    sun.light_energy = float(swatch[1]) * (1.0 if dark or key=="rain" else 1.20)
     env.ambient_light_color = Color(swatch[2])
-    env.ambient_light_energy = float(swatch[3])
+    env.ambient_light_energy = float(swatch[3]) if dark or key=="rain" else sun.light_energy*.60
     env.fog_light_color = Color(swatch[4])
     for lamp in lamps: lamp.light_color = Color(swatch[5])
     air.lens.set_shader_parameter("shafts",0. if dark else (.24 if key=="rain" else 1.))
     air.lens.set_shader_parameter("tint",Color(swatch[0]))
+    air.lens.set_shader_parameter("skylight",.45 if key in ["dawn","garden"] else (.14 if key=="sunset" else 0.))
 
 func flash(at: Vector3) -> void:
     flash_left = .64
@@ -131,16 +132,17 @@ func flash(at: Vector3) -> void:
 
 func tick(p: Vector3,wide: bool,t: float,dt: float,zoom: float,reduced: bool) -> void:
     _palette(p)
-    env.fog_depth_begin = zoom+1.8
-    env.fog_depth_end = zoom+(86. if land.number<=2 else (39. if land.number<5 else 22.))
+    env.fog_depth_begin = zoom + (-18. if wide else 1.8)
+    env.fog_depth_end = zoom+(104. if wide else (86. if land.number<=2 else (39. if land.number<5 else 22.)))
     air.lens.set_shader_parameter("focus_depth",zoom)
     if reduced: flash_left=0.
     if land.number<=4:
         foliage.material.set_shader_parameter("clock",t)
     buildings.tick(p,wide,dark,mode=="雨",t)
-    banks.set_spirit(land.number==6 and p.z<17.)
+    if land.number==6:
+        banks.set_spirit(p.z<17.)
+        banks.bed.set_shader_parameter("atlas",wide)
     if land.number==1: banks.bed.set_shader_parameter("night",dark)
-    env.fog_enabled = not wide
     flash_left = maxf(0.,flash_left-dt)
     air.tick(p,wide,dark,t,mode,flash_left)
     if reduced: air.dust.hide()
@@ -151,5 +153,7 @@ func tick(p: Vector3,wide: bool,t: float,dt: float,zoom: float,reduced: bool) ->
     wave.light_energy = 14.*sin(flash_left*PI/.64)
     for i in lamps.size():
         var light := lamps[i]
-        light.visible=dark or mode=="暮" or land.number>2
-        light.light_energy = (1.92 if dark else 1.02)+.12*sin(t*4.3+i*4.7)+.06*sin(t*11.2+i)
+        light.visible=not wide and p.distance_squared_to(light.position)<1024.
+        if land.number==5 and preload("res://world/grounds.gd").upstairs_light(p,light.position):
+            light.visible=false
+        light.light_energy = (1.92 if dark else (1.02 if mode=="暮" else .58))+.12*sin(t*4.3+i*4.7)+.06*sin(t*11.2+i)

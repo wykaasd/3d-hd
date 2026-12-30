@@ -24,6 +24,18 @@ func _run() -> void:
         field.enter_map(n,"A")
         var soil:=field.terrain
         var station:=field.point
+        for terrace in soil.terraces:
+            var rect:Rect2=terrace[0]
+            var base:float=terrace[1]
+            for i in int(terrace[3]):
+                var p:=Vector3(rect.get_center().x,base,rect.end.y-(i+.5)*float(terrace[2]))
+                var height:=float(i+1)*float(terrace[4])
+                _check(is_equal_approx(soil.rise(p.x,p.z),height),"map %d tread %d"%[n,i])
+                _check(soil.restore(p).is_equal_approx(p+Vector3.UP*height),"map %d legacy tread %d"%[n,i])
+        for v in preload("res://world/grounds.gd").BEDS.get(n,[]):
+            var at:Vector3=v+Vector3.UP*soil.rise(v.x,v.z)
+            _check(not soil.place(at).is_finite(),"planter "+str(at))
+            _check(soil.place(soil.restore(at)).is_finite(),"restore planter "+str(at))
         if n==1:
             _check(not soil.place(Vector3(4.5,0.,52.5)).is_finite(),"stone pier")
             var entrance:=soil.route(soil.target("A"),"B")
@@ -33,6 +45,14 @@ func _run() -> void:
                 _check(not soil.place(pos).is_finite(),"house or shore solid")
                 _check(soil.place(soil.restore(pos)).is_finite(),"legacy courtyard save")
             _check(soil.travel(soil.target("A"),soil.target("O")),"courtyard approach")
+            _check(soil.place(Vector3(43.92,3.,28.08)).is_finite(),"retired bench")
+            _check(not soil.place(Vector3(46.5,3.,22.5)).is_finite(),"clinic counter")
+            for at in preload("res://world/grounds.gd").RACKS:
+                _check(not soil.place(at).is_finite(),"herbal rack")
+        if n==3:
+            _check(soil.place(Vector3(67.8,5.49,13.1)).is_finite(),"retired gate")
+            for at in preload("res://world/grounds.gd").KILN_BRAZIERS:
+                _check(not soil.place(at).is_finite(),"brazier")
         field.goto_point("!")
         _check(field.destination=="" and field.point==station,"unknown target")
         for key in soil.positions:

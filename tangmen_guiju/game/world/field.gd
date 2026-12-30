@@ -57,6 +57,7 @@ func enter_map(number: int, spawn: String) -> void:
     _cue = ""
     _crew = []
     if stage:
+        stage.map_layout(false)
         stage.reset(point)
         stage.perform(focus,_crew,_fx,_cue)
         _show(0.)
@@ -182,7 +183,8 @@ func restore_position(pos: Array) -> void:
         stage.reset(point)
         _show(0.)
 
-func overview(enable: bool) -> void:
+func overview(enable: bool, overlay:=false, labels:=true) -> void:
+    if stage: stage.map_layout(enable,overlay,labels)
     wide = enable
     _show(0.)
 

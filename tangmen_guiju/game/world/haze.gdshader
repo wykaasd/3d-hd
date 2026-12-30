@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded,fog_disabled,cull_disabled,depth_draw_never,blend_mix;
+#include "res://world/texels.gdshaderinc"
 uniform vec3 hue : source_color=vec3(.14,.33,.37);
 uniform float density=.51;
 uniform float clock=0.;
@@ -18,7 +19,7 @@ float folds(vec2 p){
 void vertex(){w=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
 void fragment(){
     float t=clock*.07;
-    vec2 p=floor(w.xz*12.)/12.;
+    vec2 p=texel_uv(w.xz);
     float a=folds(p*vec2(.23,.46)+vec2(t,.0));
     float b=folds(p*vec2(.12,.17)-vec2(t*.8,.0));
     float f=folds(p*vec2(.34,.98)+a*1.3+vec2(t,-.3*t));

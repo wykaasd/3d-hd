@@ -7,12 +7,15 @@
 |文件|用途|
 |---|---|
 |index.json、maps/01～06/blockout.glb、walk-data.json|六图联调版格网、地表及实体阻挡。原许可见 WorldBuilder-LICENSE.txt。|
-|kit/valley.glb、sets.json|按总控匹配的青溪初晓 main 版，从 7 份 GLB 提取 66 个具名网格，六图配置 383 组实例。原始节点及哈希在 [SOURCES.md](kit/SOURCES.md)，逐项装配位置在 [ASSEMBLY.md](kit/ASSEMBLY.md)。|
+|kit/valley.glb、sets.json|按总控匹配的青溪初晓 main 版，从 7 份 GLB 提取 66 个具名网格，六图配置 399 组实例。原始节点及哈希在 [SOURCES.md](kit/SOURCES.md)，逐项装配位置在 [ASSEMBLY.md](kit/ASSEMBLY.md)。|
 |extract_kit.py、assembly.py|离线拆件和装配表重建源。资源齐备时无需执行。|
 |terrain.gd、field.gd|多边形、坡面、8 点足圈、寻路、保存和恢复。|
-|stage.gd、people.gd|透视和正交相机、路标、剧情人物、闲人、八向朝向、步态和气泡。|
+|stage.gd、framing.gd、people.gd|跟随与俯看的透视相机、路标、剧情人物、闲人、八向朝向、步态和气泡。|
 |architecture.gd、understory.gd|原地替换、地表分块、木石材质、地基、崖岸、药草和船轮。|
 |grounds.gd、foothills.gd、stone_gate.gd、hermitage.gd|山门、崖顶旗、药院、院落碰撞、岸线和林下草木。|
+|landscaping.gd、dressing.gd|台阶、花台、坡脚、溪岸、药秤、丹炉与血室铁索。|
+|texels.gdshaderinc、paint.gdshaderinc、texel_layout.gd|每米 24 像素，分区主色板、程序材质坐标和亮边。|
+|../ui/scroll_map.gd、../ui/scroll_ground.gdshader|以地形、路网、台阶、院落和地标坐标绘制地图卷轴。|
 |cascade.gd、peaks.gd、foliage.gd、reflection.gd|瀑布与水雾、远山、枝叶实例与水面反射。|
 |look.gd、atmosphere.gd 与着色器|主光、灯位、薄雾、水面、雨、毒、魂火、血室、镜头景深和遮挡。|
 
@@ -38,7 +41,11 @@
 - `drive(dir,dt,run)` 每帧调用。零方向继续自动行走，手动非零方向立即打断，暂停停止传入。额外的 `cancel_walk()` 可由主控主动清路。当前目的地为 `destination`，已停下时为空字符串。
 - `goto_point(letter)` 以当前真实足点接入格网。普通路径逐小步核对阻挡，跨层只沿梯坡。六图共 22 段实体坡梯。MAP_06 的 J、K 间为双向识海切换，悬空间隙不能步行穿越。第四幕远程识海页仅切换表演机位和人物，实际位置、交互点和存档不变。
 - `near(letter)` 要求距离不超过 2.75 米、高差不超过 0.78 米且直线可达。`position_data()`、`restore_position(pos)` 统一使用 Godot 的 [X,Y,Z]。地图源表 xyz 是 [X,Z,Y]，应使用格心公式或调用 terrain.target，不可直接交换两者。
-- `overview(enable)` 为北上俯览，青色菱形标玩家、金环标当前目标。普通行走时角色位于屏高约 42%，在山门和谷口拉低视角。药院略从东侧拍摄，水面相机跟随主镜头的水平转角。
+- `overview(enable, overlay, labels)` 开启北向 40° 透视。主控传入 `overlay=true` 给右侧列表留位，隐藏场景内的重叠标记。独立预览不占右栏，`labels` 控制字母显隐。全景按路点、主要模型包围盒、崖顶和入口边界拟合。
+- 剧情中按 B 打开卷轴，M 切至实景。两种模式都交给 `can_route` 确认开放状态，再调用同一套寻路。青色指针表示当前位置，金线标路线。卷轴底图仅在换区后绘制一次，人物、路径和目标在 UI 层实时更新。
+- 常规机位俯角 32.5°，观景点 22°。为留出完整屋脊和瀑布水头，山门与谷口分别为 8.2° 和 3.5°，药院和瀑布近景为 13°，药院水平转角上限 11.5°。视野角 26.5～28°，按 17.8 米的视野高度反算距离，站姿中心约在屏高 57%。移动期间纵向死区为上下各 1.5 米，停步后归中。
+- `grounds.gd` 定义报名桌、问诊桌、毒窑和外堡药盘所在的石台。可走踏面与渲染共用一级高度，花台、窑火和药架单独登记阻挡。入地窖后，挡在经架前的上层药柜和上层灯光一起退场。
+- `TEXEL_PER_M` 在 project.godot 注册。石木、泥地与瓦面按米制坐标量化，叶片按实际卡片尺寸量化。六个区域各有 28 个基础色样，受光、雾、泛光和源模型色共同形成画面。主角的修正由 `art/hero_face.gd` 在角色贴图首次缓存时应用，原角色图集不变。
 - 导出保留 `*.json`、`*.txt`、所有 GLB 的 Godot 导入结果和本组着色器。以 GL Compatibility 为基准。
 
 ## 复测
@@ -49,12 +56,21 @@
 $godot = 'godot'
 & $godot --headless --path . --script res://world/test.gd
 & $godot --headless --path . --script res://world/test_physics.gd
+& $godot --headless --path . --script res://world/texel_audit.gd
+& $godot --path . --script res://world/texel_audit.gd
+& $godot --path . --script res://world/test_views.gd
 & $godot --rendering-method gl_compatibility --path . --script res://world/test_actor_views.gd
 & $godot --rendering-method gl_compatibility --resolution 1280x720 --path . --script res://world/render_audit.gd
 python -B ./world/check_kit.py --list
 ```
 
 `test.gd` 逐一执行各图所有不同起终点间的导航，逐帧调用 drive，核对 near 与最终格心。物理脚本另测坡道中断、手动接管、真实阻断和走回地标。`check_kit.py` 需 NumPy，以选件三角形和角色沿格心连线扫过的空间做分离轴检测，检查静态装配姿态。它不代替全屏实机复查。
+
+Windows 也可运行 `./tests/verify_world.ps1 -Graphics -Engine $godot`。不加 `-Graphics` 时只检查角色帧、路径、物理和材质坐标。图形检查会在系统临时目录下新建独立文件夹，可通过 `-OutputDirectory` 改路径。脚本同时检查日志中的运行时和着色器错误。
+
+`texel_audit.gd` 对有图像 UV 的网格核算纹素面积与三角面世界面积之比。没有贴图 UV 的程序材质按它真实使用的世界、局部或卡片坐标检查，偏离 24 px/m 超过 10% 时失败。图形模式还读取一米标定板的横纵格数。
+
+`test_views.gd` 在 84 个站点检查身高与构图，在选定的十处白天机位测量亮度大于 0.85 的像素占比。另存无界面全景、仅供核对布局的 90° 顶视图、卷轴、实景地图及归一化坐标。检查点击热区时临时开放所有地标。正常剧情存档和任务锁不受影响。
 
 ## 人工重放
 

@@ -40,6 +40,9 @@ var rain:Array=[]
 var art_left:=0
 var map_rows:Array=[]
 var map_number:=0
+var scroll_view:SubViewport
+const ScrollMap=preload("res://ui/scroll_map.gd")
+var scroll_map:ScrollMap
 var last_tip:=""
 var hint_lines:Array=[]
 
@@ -394,52 +397,137 @@ func draw_mini(v:Dictionary):
 	word(l+169,y+197,"G 寻路" if host.walking=="" else "在途",17,palette.jade,55,null,HORIZONTAL_ALIGNMENT_RIGHT)
 	hit(Rect2(x,y,256,210),"warp")
 
+# 卷轴底图只在换图时烘一次。两种视图共用下方的实时地标、可达性和命令。
+func prepare_overview() -> void:
+	if not scroll_view:
+		scroll_view=SubViewport.new()
+		scroll_view.disable_3d=true
+		scroll_view.size=Vector2i(2400,1350)
+		scroll_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+		add_child(scroll_view)
+		scroll_map=ScrollMap.new()
+		scroll_map.scale=Vector2.ONE*1.5
+		scroll_view.add_child(scroll_map)
+	scroll_map.prepare(host.field.terrain)
+
+func map_position(p:Vector3) -> Vector2:
+	if host.live_map:
+		return host.field.stage.cam.unproject_position(p+Vector3.UP*.76)
+	return scroll_map.project(p)
+
+func _draw_stations(points:Dictionary,target:String):
+	var field=host.field
+	var here:=map_position(field.point)
+	var journey=PackedVector2Array([here])
+	for waypoint in field.way:journey.append(map_position(waypoint))
+	if journey.size()>1:
+		draw_polyline(journey,Color("163732"),7.,true)
+		draw_polyline(journey,BRASS,3.35,true)
+	var near_pin=false
+	for k in points:
+		var pt=map_position(field.terrain.target(k))
+		var cmd="route:"+k
+		var active=host.can_route(k)
+		var mark=k==target
+		var hovered=active and hot==cmd
+		var r=14. if mark or hovered else 11.5
+		var bg=Color("1d7663") if active else Color("5e5037")
+		if host.live_map and not active:bg=Color("303c37")
+		if mark:bg=Color("a63c24")
+		if hovered:bg=Color("107467")
+		if mark or hovered:
+			draw_circle(pt,r+5.,Color("66481aec"),true,-1,true)
+			draw_circle(pt,r+4.,BRASS,true,-1,true)
+		draw_circle(pt+Vector2(0.,1.5),r+1.5,Color("172e3171"),true,-1,true)
+		draw_circle(pt,r,bg,true,-1,true)
+		draw_circle(pt,r,Color("faeac0"),false,1.6,true)
+		word(pt.x-12,pt.y+6.2,k,17,CREAM,24,heavy,HORIZONTAL_ALIGNMENT_CENTER)
+		if active:hit(Rect2(pt-Vector2(16,16),Vector2(32,32)),cmd)
+		if here.distance_to(pt)<22.: near_pin=true
+	# 同一地标上的玩家用青色指针标在正上方，保留原点字母。
+	if near_pin:here.y-=22.
+	var arrow:=PackedVector2Array([here+Vector2(0,6),here+Vector2(-9,-8),here+Vector2(9,-8),here+Vector2(0,6)])
+	draw_polyline(arrow,Color("103f40"),5.,true)
+	draw_colored_polygon(arrow.slice(0,3),Color("66ffe4"))
+	draw_polyline(arrow,Color("fffde1"),1.,true)
+
+func _scroll_rim():
+	for side in [21.,1266.]:
+		box(side-6,14,13,868,Color("5a4131"))
+		box(side-4,14,3,868,Color("b68c4f"))
+		box(side+1,14,3,868,Color("936940"))
+		for h in [15.,871.]:
+			box(side-8,h,17,12,Color("3e3425"))
+			box(side-8,h+3.,17,1.8,Color("dcbe7d"))
+	draw_rect(Rect2(33,29,1221,839),Color("9f7e50"),false,1.3,true)
+	draw_rect(Rect2(37,33,1213,831),Color("b990555e"),false,1.,true)
+	for side in [38.,1249.]:
+		var d=1. if side<100 else -1.
+		for h in [34.,863.]:
+			var dy=1. if h<100 else -1.
+			var a=Vector2(side,h)
+			var u=Vector2(32*d,0.)
+			var v=Vector2(0.,32.*dy)
+			draw_polyline(PackedVector2Array([a+u,a+u+.32*v,a+.32*u+.32*v,a+.32*u+v,a+v]),Color("997342"),2.,true)
+
 func draw_overview(v:Dictionary):
 	var points=host.atlas[v.map-1].points
-	var camera=get_viewport().get_camera_3d()
 	var target=host.walking if host.walking!="" else host.current_target()
-	wash(0,0,1600,115,palette.paper,Color(palette.paper,0.))
-	word(43,58,host.MAPS[v.map-1],37,palette.title,295,serif)
-	word(45,100,str(v.get("goal","")) if v.get("goal","")!="" else str(v.title),24,palette.text,865)
-	badge(1082,35,"bird","B   返回近景",170)
-	panel(1296,25,276,826,palette.paper)
-	word(1320,72,"地  标",27,palette.title,134,serif)
-	word(1464,70,"北 ↑",20,palette.muted,74,null,HORIZONTAL_ALIGNMENT_RIGHT)
-	rule(1318,90,231)
+	if not host.live_map:
+		palette=DAY
+		draw_texture_rect(scroll_view.get_texture(),Rect2(0,0,1600,900),false)
+		_scroll_rim()
+	else:
+		wash(0,0,1600,143,palette.paper,Color(palette.paper,0.),true)
+		box(0,808,1600,92,palette.paper)
+		draw_rect(Rect2(23,25,1250,850),palette.corner,false,1.4,true)
+	var vermilion=Color("9c3824")
+	box(63,54,38,57,vermilion)
+	draw_rect(Rect2(66,57,32,51),Color("f8dbac"),false,1.1,true)
+	word(65,78,"卷",19,CREAM,34,serif,HORIZONTAL_ALIGNMENT_CENTER)
+	word(65,101,["一","二","三","四","五","六"][v.map-1],19,CREAM,34,serif,HORIZONTAL_ALIGNMENT_CENTER)
+	word(120,96,host.MAPS[v.map-1],43,palette.title,294,serif)
+	var start=147+tw(host.MAPS[v.map-1],43,serif)
+	var goal=str(v.get("goal","")) if v.get("goal","")!="" else str(v.title)
+	fit_word(start,91,goal,23,palette.text,883-start,regular,17)
+	rule(60,125,1166,palette.edge)
+	badge(892,61,"mapstyle","M  卷轴图" if host.live_map else "M  实景俯看",160)
+	badge(1070,61,"bird","B  返回近景",155)
+	_draw_stations(points,target)
+	panel(1293,25,281,850,palette.paper)
+	word(1315,74,"地　标",30,palette.title,150,serif)
+	var north:=Vector2(1530,59)
+	draw_colored_polygon(PackedVector2Array([north+Vector2(0,-12),north+Vector2(-7,9),north+Vector2(0,5),north+Vector2(7,9)]),palette.title)
+	word(1477,70,"北",20,palette.muted,36,null,HORIZONTAL_ALIGNMENT_RIGHT)
+	rule(1314,94,236)
 	var i=0
 	for k in points:
-		var y=102+i*45
+		var y=106+i*44
 		var key="route:"+k
 		var current=k==target
 		var active=host.can_route(k)
-		var walking=host.walking==k
 		var lit=active and hot==key
 		var tone=palette.jade if active else palette.muted
-		if lit or walking or current:
-			wash(1311,y,245,40,palette.selected,palette.selected_end)
+		if lit or current:
+			wash(1307,y,252,40,palette.selected,palette.selected_end)
 			tone=CREAM
 		if active:
-			hit(Rect2(1311,y,245,40),key)
-			diamond(1320,y+20,5,tone)
-			# Match the world marker's centre, including floor height. The two
-			# targets share one command, neither can commit a story action.
-			if camera:
-				var pos=camera.unproject_position(host.field.terrain.target(k)+Vector3.UP*.76)
-				hit(Rect2(pos-Vector2(17,17),Vector2(34,34)),key)
-				if lit:draw_circle(pos,17,BRASS,false,2,true)
-		word(1330,y+28,k,21,tone,24,heavy,HORIZONTAL_ALIGNMENT_CENTER)
-		word(1367,y+28,points[k].label,20,tone,163)
-		if active:word(1530,y+28,"›",26,tone)
+			hit(Rect2(1307,y,252,40),key)
+			diamond(1320,y+20,4.5,tone)
+		word(1330,y+27,k,20,tone,24,heavy,HORIZONTAL_ALIGNMENT_CENTER)
+		word(1367,y+27,points[k].label,20,tone,163)
+		if active:word(1530,y+27,"›",26,tone)
 		i+=1
-	rule(1318,789,231)
-	word(1322,826,"点选高亮地标寻路",19,palette.jade,220)
+	rule(1314,780,236)
+	word(1318,815,"点选高亮地标寻路",20,palette.jade,235)
+	word(1318,847,"抵达后按 E 确认行动",18,palette.muted,237)
 	var info="前往  "+host.point_label(target)
 	if host.walking!="":info="赶往  "+host.point_label(host.walking)
 	elif host.field.near(target):info="已到  "+host.point_label(target)
-	box(0,846,1275,54,palette.paper)
-	diamond(46,867,7,palette.title)
-	word(66,876,info,21,palette.title,459)
-	word(580,876,"WASD 移动　　G 前往目标　　B / Esc 返回",20,palette.text,670,null,HORIZONTAL_ALIGNMENT_RIGHT)
+	rule(60,808,1166,palette.edge)
+	diamond(77,835,7,vermilion)
+	word(96,842,info,21,palette.title,420)
+	word(531,842,"WASD 移动　　G 前往目标　　B / Esc 返回",20,palette.text,690,null,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func draw_goal(v:Dictionary):
 	var goal=str(v.get("goal","")) if v.get("goal","")!="" else str(v.title)

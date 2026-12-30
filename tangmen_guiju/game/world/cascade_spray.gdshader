@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, unshaded, depth_draw_never;
+#include "res://world/texels.gdshaderinc"
 
 uniform float clock = 0.;
 uniform bool night = false;
@@ -37,18 +38,19 @@ void vertex(){
     world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 }
 void fragment(){
+    vec2 local=texel_flow(world,UV);
     vec3 white=night?vec3(.43,.86,.87):vec3(.94,1.,.96);
     if(gorge) white=night?vec3(.55,.72,.88):vec3(.965,.99,1.);
     float opacity;
     vec3 color=white;
     if(COLOR.r<.2){
         // The stream is only a tinted film. Leave the moving reflection visible.
-        vec2 p=floor(world.xz*23.)/23.;
-        float r=length(UV);
+        vec2 p=texel_uv(world.xz);
+        float r=length(local);
         float wave=grain(vec2(p.x*5.6,p.y*2.7-clock*3.2));
         float spark=grain(vec2(p.x*9.,p.y*14.-clock*4.5));
         float turbulence=COLOR.g;
-        float curl=mix(UV.y*.81,r,smoothstep(.35,.74,turbulence));
+        float curl=mix(local.y*.81,r,smoothstep(.35,.74,turbulence));
         float ring=fract(curl*3.1-clock*1.46+wave*.56+COLOR.b);
         float outer=(1.-smoothstep(.58,1.,r));
         float crest=step(.81,ring)*step(.43,wave)+.7*step(.76,spark);
@@ -59,10 +61,10 @@ void fragment(){
         opacity=outer*min(1.,.23+.32*turbulence+.68*foam);
     }else if(COLOR.r<.8){
         float d=dot(UV,UV);
-        float n=grain(UV*3.+vec2(COLOR.g*12.,age*.9));
+        float n=grain(local*3.+vec2(COLOR.g*12.,age*.9));
         opacity=(1.-smoothstep(.03,.93,d))*sin(age*3.14159)*(.07+.23*n);
         if(gorge){
-            float wisp=grain(UV*vec2(6.,4.)+vec2(COLOR.b*12.-age,age*1.7));
+            float wisp=grain(local*vec2(6.,4.)+vec2(COLOR.b*12.-age,age*1.7));
             opacity*=1.5*(.48+wisp);
             if(COLOR.r>.61) opacity*=smoothstep(.2,2.2,abs(world.x-30.5));
         }

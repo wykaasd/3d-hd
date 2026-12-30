@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
+#include "res://world/texels.gdshaderinc"
 uniform bool night=false;
 uniform bool evening=false;
 varying vec3 world;
@@ -19,7 +20,8 @@ void vertex(){
     face=NORMAL;
 }
 void fragment(){
-    vec2 p=floor((world.xy+world.z*vec2(.65,.13))*9.)/9.;
+    vec3 cell=texel_point(world);
+    vec2 p=cell.xy+cell.z*vec2(.65,.13);
     float stone=ridge(p*vec2(1.34,.36));
     float strata=ridge(p*vec2(.37,2.8)+stone*.64);
     float vein=ridge(p*vec2(.43,.11)+stone*.41);
@@ -40,7 +42,7 @@ void fragment(){
     if(evening) hue=mix(hue,vec3(.95,.74,.53),.23*depth+.15*mist);
     if(UV.x>3.5){
         float sky_h=smoothstep(7.,63.,world.y);
-        vec2 field=world.xy*vec2(.025,.056);
+        vec2 field=cell.xy*vec2(.025,.056);
         float vapor=ridge(field)*.50+ridge(field*2.18)*.31+ridge(field*4.12)*.19;
         float cumulus=smoothstep(.37,.68,vapor-.12*sky_h);
         vec3 azure=evening?vec3(.43,.63,.8):vec3(.27,.58,.84);

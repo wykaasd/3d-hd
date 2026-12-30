@@ -17,25 +17,26 @@ var height := 38.5
 var zoom := 26.5
 var markers: Array[Node3D] = []
 var breadcrumb: Array[MeshInstance3D] = []
+var route_length := 0
 var beacon := Node3D.new()
 var caption := Label3D.new()
 var me := Label3D.new()
 var halo := MeshInstance3D.new()
 var anchor := Vector3.ZERO
-var center := Vector3.ZERO
-var diameter := 90.
-var watch := false
+var hide_marks := false
+var map_overlay := false
 var reduced := false
 var vista := 0.
 var yaw := 0.
 var progress := 0.
 var idle := true
 var group := []
-var world_data: Dictionary
+const Framing = preload("res://world/framing.gd")
+var overview_pose: Transform3D
+var full_pose: Transform3D
 
 func setup(terrain: Terrain,folder: String,world: Dictionary) -> void:
     land = terrain
-    world_data = world
     geometry = load(folder+"blockout.glb").instantiate()
     add_child(geometry)
     cam.far = 420.
@@ -46,15 +47,9 @@ func setup(terrain: Terrain,folder: String,world: Dictionary) -> void:
     look.build(land,geometry,world,cam)
     add_child(people)
     people.build(land)
-    var lo := Vector3.INF
-    var hi := -lo
-    for p in land.positions.values():
-        lo = lo.min(p)
-        hi = hi.max(p)
-    center = (lo+hi)*.5
-    # Orthographic height in metres. Fit the map into the left 1290 × 710
-    # of the 1600 × 900 view, allowing for the top strip and the key on the right.
-    diameter = maxf((hi.x-lo.x+10.)*900./1240.,((hi.z-lo.z)*.866+(hi.y-lo.y)*.5+10.)*900./696.)
+    var subjects:=Framing.landmarks(land,look.buildings.installed)
+    overview_pose = Framing.overview(subjects)
+    full_pose = Framing.overview(subjects,Framing.FULL_AREA)
     _landmarks()
 
 func _unlit(color: Color,glow: float=0.) -> StandardMaterial3D:
@@ -126,20 +121,19 @@ func _label(tag: Label3D,word: String,size: int,tint: Color) -> void:
 
 func reset(p: Vector3) -> void:
     aim = p
-    watch = false
     progress = 0.
     mark_route([])
     people.teleport(p)
     vista = _vista(p)
     yaw = _bearing(p)
-    height = _pitch(p)
-    zoom = _range(p)
+    _camera(false)
 
 func perform(key: String,cast: Array,fx: String,cue: String) -> void:
     highlight(key)
     activity = fx
     group = cast.duplicate()
     people.perform(land.target(key),cast,cue)
+    look.buildings.cast_positions(people.party)
     look.set_look(activity,aim)
 
 func highlight(key: String) -> void:
@@ -149,95 +143,89 @@ func highlight(key: String) -> void:
     caption.text = "◇ "+str(land.info.points[key].label).get_slice("／",0)
 
 func mark_route(path: Array) -> void:
+    route_length = mini(path.size(),breadcrumb.size())
+    for i in route_length:
+        breadcrumb[i].position = path[i]+Vector3.UP*.09
     for i in breadcrumb.size():
-        var dot := breadcrumb[i]
-        dot.visible = i<path.size()
-        if dot.visible:
-            dot.position = path[i]+Vector3.UP*.09
+        breadcrumb[i].visible = not hide_marks and i<route_length
 
 func crossing() -> void:
     look.flash(aim)
 
-func _pitch(p: Vector3) -> float:
-    var angle: float = [36.,40.,41.,39.,44.,43.][land.number-1]
-    for cue in world_data.camera.cues:
-        var distance := p.distance_to(Vector3(cue.x,cue.y,cue.z))
-        var blend := 1.-smoothstep(.1,float(cue.radius),distance)
-        angle = lerpf(angle,clampf(float(cue.settings.pitch),32.,48.),blend*.56)
-    var low:=12.5
-    if land.number==1: low-=5.1*_approach(p)
-    if land.number==2: low-=6.1*_approach(p)+3.8*(1.-smoothstep(2.,10.,p.distance_to(land.target("O"))))
-    return lerpf(lerpf(angle-5.,26.,_facade(p)),low,_vista(p))
+# 透视相机沿自身上轴构图。视野在角色脚下恒为 17.8 米，
+# 57 像素站姿约占画面高度的 13.4%，变俯角时无需缩放角色。
+const FRAME_METRES := 17.8
+const FOV := 26.5
+const CENTRE_Y := .571
+const OVERLOOKS := {1:["A","H","L"],2:["A","O","F"],3:["A","K"],4:["A","J","L"]}
 
 func _bearing(p: Vector3) -> float:
     if land.number!=2: return 0.
-    var yard:=1.-smoothstep(3.,17.,p.distance_to(land.target("O")))
-    return deg_to_rad(11.5)*maxf(_approach(p),yard)
+    var yard := minf(p.distance_to(land.target("O")),p.distance_to(land.target("A")))
+    return deg_to_rad(11.5)*(1.-smoothstep(4.,17.,yard))
 
-func _approach(p: Vector3) -> float:
-    return 1.-smoothstep(3.,14.,p.distance_to(land.target("A"))) if land.number<=2 else 0.
-
-# Open the horizon at gateways and overlooks. The overhead map and
-# close-quarters encounters retain their own projection and bearings.
-const VIEWS := {1:["A","H","L"],2:["A","E","J","K","D","O","F"],3:["A","K"],4:["A","J","L"]}
 func _vista(p: Vector3) -> float:
     var amount:=0.
-    for key in VIEWS.get(land.number,[]):
-        amount=maxf(amount,1.-smoothstep(2.5,12.,p.distance_to(land.target(key))))
-
+    for key in OVERLOOKS.get(land.number,[]):
+        amount=maxf(amount,1.-smoothstep(3.,13.,p.distance_to(land.target(key))))
     return amount
 
-func _range(p: Vector3) -> float:
-    var distance := 26.
-    for cue in world_data.camera.cues:
-        var d := p.distance_to(Vector3(cue.x,cue.y,cue.z))
-        var blend := 1.-smoothstep(.1,float(cue.radius),d)
-        distance = lerpf(distance,clampf(float(cue.settings.distance),23.,31.),blend)
-    return lerpf(lerpf(distance,33.5,_facade(p)),23.8+4.2*_approach(p),_vista(p))
+func _track(p: Vector3, moving: bool, dt: float) -> void:
+    if dt<=0.:
+        aim=p
+        return
+    var delta := p-aim
+    var lateral := Vector3(delta.x,0.,delta.z)
+    aim += lateral - (lateral*exp(-19.*dt)).limit_length(.48)
+    # 台阶不带动每一帧上下点头，累计升降后跟进，停下再平稳归中。
+    var gap := clampf(delta.y,-1.5,1.5)
+    aim.y = p.y-gap if moving else p.y-gap*exp(-4.2*dt)
+    var blend := 1.-exp(-3.8*dt)
+    vista = lerpf(vista,_vista(p),blend)
+    yaw = lerpf(yaw,_bearing(p),blend)
 
-func _facade(p: Vector3) -> float:
-    var weight:=0.
-    for anchor_key in {1:["H"],2:["K","D"],4:["J"]}.get(land.number,[]):
-        var d:=p.distance_to(land.target(anchor_key))
-        weight=maxf(weight,1.-smoothstep(2.,9.,d))
-    return weight
+func _camera(wide: bool) -> void:
+    if wide:
+        cam.fov = Framing.FOV
+        cam.transform = overview_pose if map_overlay else full_pose
+        return
+    # 牌楼和谷前的瀑布高出远景，入口用更低的仰望构图，保留完整屋脊与水头。
+    height = lerpf(32.5,22.,vista)
+    if land.number<=2:
+        var entry := 1.-smoothstep(1.5,13.,aim.distance_to(land.target("A")))
+        height = lerpf(height,8.2 if land.number==1 else 3.5,entry)
+        if land.number==2:
+            var court := 1.-smoothstep(2.,11.,aim.distance_to(land.target("O")))
+            var fall := 1.-smoothstep(2.,12.,aim.distance_to(land.target("F")))
+            height = lerpf(height,13.,maxf(court,fall))
+    cam.fov = lerpf(FOV,28.,vista)
+    zoom = FRAME_METRES/(2.*tan(deg_to_rad(cam.fov*.5)))
+    cam.rotation = Vector3(-deg_to_rad(height),yaw,0.)
+    var axes := cam.transform.basis
+    var offset := 1.16+(CENTRE_Y-.5)*FRAME_METRES
+    var side := 0.
+    if land.number==1:
+        side = 1.03*(1.-smoothstep(3.,14.,aim.distance_to(land.target("A"))))
+    cam.position = aim+Vector3.UP*.052+axes.x*side+axes.y*offset+axes.z*zoom
+
+func map_layout(wide: bool,overlay:=false,labels:=true) -> void:
+    map_overlay=wide and overlay
+    hide_marks=wide and (overlay or not labels)
+    look.air.lens.set_shader_parameter("sidebar",map_overlay)
+    for tag in markers: tag.visible=wide and not hide_marks
+    me.visible=wide and not hide_marks
+    for i in breadcrumb.size(): breadcrumb[i].visible=not hide_marks and i<route_length
 
 func follow(p: Vector3,dir: Vector2,moving: bool,meters: float,wide: bool,dt: float,running: bool=false) -> void:
     if not reduced: time += dt
-    if wide!=watch:
-        for tag in markers: tag.visible = wide
-        watch = wide
-    me.visible=wide
     me.position=p+Vector3.UP*2.65
-    if dt<=0.:
-        aim = p
-    else:
-        aim = aim.lerp(p,1.-exp(-19.*dt))
-        var lag := aim-p
-        if lag.length()>.48: aim = p + lag.normalized()*.48
-    vista = lerpf(vista,_vista(p),1.-exp(-3.8*dt))
-    height = lerpf(height,_pitch(p),1.-exp(-4.*dt))
-    zoom = lerpf(zoom,_range(p),1.-exp(-3.8*dt))
-    var pitch := deg_to_rad(60. if wide else height)
-    var pivot := aim+Vector3.UP*1.1
-    if not wide:
-        pivot+=Vector3.UP*(.96 if land.number==1 else 1.65)*_approach(aim)
-        if land.number==1: pivot+=Vector3.RIGHT*1.03*_approach(aim)
-    if wide:
-        var screen_up := Vector3(0.,cos(pitch),-sin(pitch))
-        pivot = center + (Vector3.RIGHT*155. + screen_up*47.) * diameter / 900.
-    cam.projection = Camera3D.PROJECTION_ORTHOGONAL if wide else Camera3D.PROJECTION_PERSPECTIVE
-    if wide: cam.size = diameter
-    cam.fov = 29.+4.6*vista
-    yaw=lerpf(yaw,_bearing(p),1.-exp(-3.8*dt))
-    var bearing:=0. if wide else yaw
-    cam.position = pivot+Vector3(0.,sin(pitch),cos(pitch)).rotated(Vector3.UP,bearing)*(112. if wide else zoom)
-    cam.rotation = Vector3(-pitch - (0. if wide else deg_to_rad(2.38-2.95*vista)),bearing,0.)
+    _track(p,moving,dt)
+    _camera(wide)
     caption.visible = not wide and p.distance_to(anchor)>3.4
     caption.position.y = 2.97+.11*sin(time*2.7)
-    halo.visible = wide or p.distance_to(anchor)>2.2
+    halo.visible = not hide_marks and (wide or p.distance_to(anchor)>2.2)
     halo.scale = Vector3.ONE*((2. if wide else .97)+.045*sin(time*3.5))
     for i in breadcrumb.size():
         if breadcrumb[i].visible: breadcrumb[i].scale = Vector3.ONE*(1.+.42*sin(time*7.-float(i)))
     people.tick(p,dir,moving,meters,wide,dt,running,cam.transform.basis.y)
-    look.tick(p,wide,time,dt,zoom,reduced)
+    look.tick(p,wide,time,dt,(cam.global_position-p).dot(cam.global_transform.basis.z),reduced)

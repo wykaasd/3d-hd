@@ -1,8 +1,9 @@
 shader_type spatial;
 render_mode cull_disabled, unshaded, fog_disabled;
+#include "res://world/texels.gdshaderinc"
 // The scene and terrain masks use one continuous water level per map.
-uniform sampler2D mirror : source_color, filter_linear, repeat_disable;
-uniform sampler2D coast : filter_linear, repeat_disable;
+uniform sampler2D mirror : source_color, filter_nearest, repeat_disable;
+uniform sampler2D coast : filter_nearest, repeat_disable;
 uniform bool backwater=false;
 uniform bool wide=false;
 uniform bool valley=false;
@@ -20,7 +21,7 @@ float n2(vec2 p){
 }
 void vertex(){xz=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;}
 void fragment(){
-    vec2 p=floor(xz*17.)/17.;
+    vec2 p=texel_uv(xz);
     float t=TIME*.58;
     float swell=n2(p*vec2(.65,2.7)+vec2(-t*.24,.2*t));
     float glint=n2(p*vec2(1.85,12.7)+vec2(.31*t,swell*1.2-t*.68));
@@ -34,7 +35,8 @@ void fragment(){
     if(backwater && night) light=vec3(.17,.36,.305);
     vec3 col=mix(deep,light,.42*n2(p*.23)+.29*fine+.29*swell);
     if(!wide){
-        vec2 tex=vec2(SCREEN_UV.x,1.-SCREEN_UV.y)+wave*vec2(.012,.029);
+        vec4 center=PROJECTION_MATRIX*VIEW_MATRIX*vec4(p.x,MODEL_MATRIX[3].y,p.y,1.);
+        vec2 tex=vec2(.5)+center.xy/center.w*vec2(.5,-.5)+wave*vec2(.012,.029);
         vec3 refl=texture(mirror,tex).rgb;
         col=mix(col,refl*vec3(.8,.88,.92),.38+.115*swell);
     }

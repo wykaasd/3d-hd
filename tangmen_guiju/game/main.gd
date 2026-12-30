@@ -25,6 +25,7 @@ var sheet := 0
 var items: Array = []
 var board_active := false
 var browse := false
+var live_map := false
 var walking := ""
 var toast := ""
 var toast_time := 0.0
@@ -479,6 +480,7 @@ func _input(e:InputEvent):
 				if mode=="ledger" and run.s.get("facts",{}).has("看窑铁牌"):audio.play("knock")
 	elif browse:
 		if key==KEY_B:toggle_view()
+		elif key==KEY_M:command("mapstyle")
 		elif key==KEY_G:travel(current_target())
 	elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_E]:confirm()
 	elif key in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SPACE] or (board_active and key in [KEY_W,KEY_A,KEY_S,KEY_D]):
@@ -583,7 +585,7 @@ func make_pages(which:String):
 			ledger_rows.append([prefix,a.label+("　"+a.tip if str(a.get("tip",""))!="" else "")])
 	elif which=="help":
 		ledger_rows=[
-			["寻路","WASD 移动，Shift 跑步。点带箭头的选项，或按 G 前往选中行动的地点。B 俯看，可点选高亮地标。B 或 Esc 返回，抵达后再按 E 确认。"],
+			["寻路","WASD 移动，Shift 跑步。点带箭头的选项，或按 G 前往选中行动的地点。B 打开卷轴，M 切换实景，可点选高亮地标。B 或 Esc 返回，抵达后再按 E 确认。"],
 			["选择","用鼠标或数字键点选。↑ ↓ 选项，Enter 确认。滚轮或 Q / R 换组选项。长页先翻完对白再作选择。"],
 			["棋盘","点亮格或选指令。方向键按机关走格，空格等待一拍。战斗先选落点再出招。手柄方向键、A 确认、B 返回、X 等待。"],
 			["药簿","Tab 看物证和战备，L 重读见闻，I 查看当前所有行动的说明。按住 V 查看怀疑读数。51 起留意，81 起重查，任意一笔满百都会提前夺舍。"],
@@ -654,8 +656,11 @@ func status_message(line:String,duration:=2.4):
 func toggle_view():
 	if mode!="play" or board_active or run.v.remote:return
 	browse=not browse
+	live_map=false
+	if browse:ink.prepare_overview()
 	ink.clear_hits()
-	field.overview(browse)
+	field.overview(browse,true)
+	ink.queue_redraw()
 	audio.play("paper")
 
 func command(key:String):
@@ -720,6 +725,12 @@ func command(key:String):
 		"prevtext":flip_page(-1)
 		"scroll":scroll_choices(int(arg))
 		"bird":toggle_view()
+		"mapstyle":
+			if mode=="play" and browse:
+				live_map=not live_map
+				ink.clear_hits()
+				ink.queue_redraw()
+				audio.play("paper")
 		"quiet","vol","music","motion","full":
 			if op=="vol":volume=clampi(volume+int(arg),0,10)
 			elif op=="music":music.volume=clampi(music.volume+int(arg),0,10)

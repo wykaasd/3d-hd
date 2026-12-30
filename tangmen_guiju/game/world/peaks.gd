@@ -9,6 +9,7 @@ var shader := ShaderMaterial.new()
 func build(number: int) -> void:
     rng.seed=6381+number
     shader.shader=preload("res://world/peaks.gdshader")
+    shader.set_shader_parameter("harbour",number==4)
     var hills:=Bank.Patch.new()
     for layer in 3:
         var count: int=[27,36,42][layer]

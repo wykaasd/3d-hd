@@ -59,7 +59,8 @@ void fragment(){
         tint*=mix(1.,.52,smoothstep(33.,74.,-VERTEX.z));
     }
     ALBEDO=tint;
-    EMISSION=tint*(UV.x>.5?.18:(gorge?.10:.049));
-    SPECULAR=.16;
-    ROUGHNESS=mix(.44,.91,max(moss,step(.5,UV.x)));
+    float dry=max(moss,step(.5,UV.x));
+    EMISSION=tint*(UV.x>.5?.09:(gorge?.05:.025));
+    SPECULAR=mix(.43,.16,dry);
+    ROUGHNESS=mix(.43+.1*clump,.91,dry);
 }

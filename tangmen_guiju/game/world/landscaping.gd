@@ -43,6 +43,7 @@ func _steps(t: Array) -> void:
 
 func _bed(at: Vector3) -> void:
     var patch = bank._patch(at)
+    bank.contacts.stamp(at,Vector2(.72,.69),.84,.54)
     var stone := Color("777968") if bank.land.number<4 else Color("967659")
     var depth := .51
     patch.beam(at+Vector3.UP*.06,Vector3(1.43,.94,1.37),stone,9)
@@ -203,6 +204,18 @@ func _gorge(data: Dictionary) -> void:
                 dist+=rng.randf_range(.85,2.61)
 
 func _pier() -> void:
+    # Wet shale buttresses the near bank. Keep the channel into the wharf open.
+    var rock:=preload("res://world/outcrop.gd")
+    for row in [[-9.72,8.96,38.75,2.47,2.13],[-9.8,5.7,36.4,3.52,4.1],[-8.9,3.7,39.7,3.67,3.82],
+            [-7.67,1.24,42.3,3.12,2.02],[-5.6,.36,40.7,1.33,1.64],
+            [-4.39,.04,42.83,.86,.95],[-7.2,1.38,33.8,2.24,3.88],[-5.48,.29,35.9,1.2,1.43]]:
+        var top:=Vector3(row[0],row[1],row[2])
+        var patch=bank._patch(top)
+        var stone:=Color("4c6363").lerp(Color("9c8d6c"),rng.randf_range(.1,.51))
+        rock.rock(patch,top,Vector2(row[3],row[4]),top.y-bank.floor_y+.21,stone)
+        if top.y>.3:
+            bank._tufts(top,1.07,9)
+            bank._tufts(top+Vector3(.46,-.19,.13),.61,7)
     var wood := Color("654033")
     for x in [18.,30.,45.,60.,76.,86.]:
         var lip := 55.58 if x<72. else 58.63
@@ -236,7 +249,7 @@ func _gallery() -> void:
                 if pos.y>.1 or rng.randf()<.43:
                     var q:=at+d*rng.randf_range(.95,2.1)
                     q.y-=rng.randf_range(.63,1.63)
-                    bank._rock(q,1.02,1.25)
+                    bank._rock(q,1.02,1.25,bank._patch(pos))
                 continue
             var patch=bank._patch(at)
             var height := .68

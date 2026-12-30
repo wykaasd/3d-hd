@@ -18,9 +18,11 @@ static func _box(p, t: Transform3D, center: Vector3, size: Vector3, tint: Color,
 
 static func house(bank, at: Vector3, width: float, depth: float, facing_east: bool, white: bool) -> void:
     var p = bank._patch(at)
+    p.wall_origin=at.y
     var t := Transform3D(EAST if facing_east else Basis.IDENTITY, at)
     var x := width*.5
     var z := depth*.5
+    bank.contacts.stamp(at,Vector2(z,x) if facing_east else Vector2(x,z),1.45,.41)
     var reach := z+(.62 if white else .45)
     var eave := 3.1 if white else 2.45
     var peak := 4.55 if white else 3.48
@@ -71,6 +73,7 @@ static func house(bank, at: Vector3, width: float, depth: float, facing_east: bo
         var mid := aperture.get_center()
         _window(p,front,mid.x,mid.y,aperture.size.x,aperture.size.y,true)
     _roof(p,t,x+.1,z,reach,ridge,edge)
+    p.wall_origin=INF
 
 static func _wall(p,t:Transform3D,x:float,foot:float,top:float,tint:Color,style:int,openings:Array[Rect2]) -> void:
     var left := -x
@@ -176,8 +179,10 @@ static func _tile(p, top: Vector3, toe: Vector3, u: Vector3, outward: Vector3, t
 static func rack(bank, at: Vector3) -> void:
     var p = bank._patch(at)
     var wood := Color("92623c")
+    bank.contacts.stamp(at,Vector2(.8,.8),.99,.23)
     for x in [-1.03,1.03]:
         for z in [-1.03,1.03]:
+            bank.contacts.stamp(at+Vector3(x,0.,z),Vector2(.06,.06),.49,.55)
             p.beam(at+Vector3(x,.38,z),Vector3(.115,.98,.115),wood,WOOD)
         p.beam(at+Vector3(0,.79,x),Vector3(2.3,.13,.11),wood,WOOD)
         p.beam(at+Vector3(x,.42,0),Vector3(.065,.084,2.08),wood,WOOD)

@@ -73,6 +73,7 @@ func _drying_rack(at:Vector3) -> void:
     # 紧贴北面窗下，不侵入 z=6 的主路。上架晒叶，下架放药包。
     patch=bank._patch(at)
     for s in [-1.,1.]:
+        bank.contacts.stamp(at+Vector3(1.68*s,0.,0.),Vector2(.06,.08),.52,.57)
         patch.beam(at+Vector3(1.68*s,.65,0.),Vector3(.11,1.39,.16),Color("643623"))
     for i in 2:
         var tray:=at+Vector3(0.,.35+.74*i,0.)
@@ -87,6 +88,7 @@ func _drying_rack(at:Vector3) -> void:
 
 func _fire_bowl(at:Vector3) -> void:
     patch=bank._patch(at)
+    bank.contacts.stamp(at,Vector2(.58,.58))
     patch.beam(at+Vector3.UP*.17,Vector3(1.15,.34,1.15),Color("4e6161"),4)
     _lathe(at,[Vector2(.45,.32),Vector2(.32,.69),Vector2(.56,.99),Vector2(.59,1.12),
         Vector2(.42,1.12),Vector2(.28,1.03),Vector2(0.,1.)],

@@ -7,12 +7,14 @@ const Texels = preload("res://world/texel_layout.gd")
 const Mineral = preload("res://world/mineral.gdshader")
 const Relief = preload("res://world/surface.gdshader")
 var coast: Texture2D
+var contacts := preload("res://world/contact.gd").new()
 var land: Terrain
 var live: Array = []
 var palette: Array[ShaderMaterial] = []
 var base := ShaderMaterial.new()
 var wood := ShaderMaterial.new()
 var pine := ShaderMaterial.new()
+var facade := ShaderMaterial.new()
 var rustic := ShaderMaterial.new()
 var soul := ShaderMaterial.new()
 var installs := 0
@@ -65,12 +67,13 @@ func build(soil: Terrain,white: Node3D,world: Dictionary) -> void:
     land = soil
     base.shader = Relief
     base.set_shader_parameter("map_id",land.number)
-    for skin in [wood,pine,soul]: skin.shader = Mineral
+    for skin in [wood,pine,soul,facade]: skin.shader = Mineral
+    facade.set_shader_parameter("facade",true)
     rustic.shader=Mineral
     rustic.set_shader_parameter("weathered",true)
     pine.set_shader_parameter("pine",true)
     soul.set_shader_parameter("spectral",true)
-    palette.assign([base,wood,pine,soul,rustic])
+    palette.assign([base,wood,pine,soul,rustic,facade])
     var chart := Texels.pigments(land.number)
     for skin in palette:
         skin.set_shader_parameter("pigments",chart)
@@ -101,7 +104,11 @@ func _install(archive: String,parts: Array) -> void:
         piece.name = "Kit_%03d_%s"%[installs,key]
         piece.set_meta("use",row[6])
         piece.mesh = meshes[key]
+        # A lamp must not eclipse its own source. It still casts a sun shadow.
+        if key in ["PalaceLamp1","Lamp","StoneLamp"]: piece.layers=4
         piece.material_override = pine if key=="OldPine" else (soul if row[7]=="float" else wood)
+        if key in ["North","West","East","ForgeNorth","ForgeWest","SilkNorth","FeastNorth"]:
+            piece.material_override=facade
         if land.number<=2 and key in ["MaplePavilion","EastRotor","EastAxle","WestWindlass","Lamp","StoneLamp","Tablet"]:
             piece.material_override=rustic
         var b := piece.mesh.get_aabb()
@@ -119,10 +126,17 @@ func _install(archive: String,parts: Array) -> void:
         piece.transform = Transform3D(matrix,at-matrix*foot)
         add_child(piece)
         installed.append(piece)
+        if row[7]=="": contacts.prop(piece,key)
         _inscription(piece,key,str(row[6]))
         if land.number==6: toggles.append([piece,at.z<17.])
         if row[7]!="": live.append([piece,row[7],piece.transform])
         installs+=1
+
+# Keep each room in separate batches. A sloping rock at the threshold
+# belongs to its footing even if its crown projects over the gap.
+func batch_key(p: Vector3,metres: float) -> Vector2i:
+    var origin:=17. if land.number==6 else 0.
+    return Vector2i(floori(p.x/metres),floori((p.z-origin)/metres))
 
 func _terrain(white: Node3D,data: Dictionary,skip: Dictionary,imported: bool) -> void:
     var stream:=preload("res://world/grounds.gd").STREAM
@@ -139,6 +153,10 @@ func _terrain(white: Node3D,data: Dictionary,skip: Dictionary,imported: bool) ->
             part.visible = false
             continue
         var spec: Dictionary = data.floors[idx] if floor_piece else data.solids[idx]
+        if not floor_piece and land.number==6 and spec.get("name","")=="岩褶":
+            # Outcrop.vault uses this same collision outline for its footing.
+            part.visible=false
+            continue
         if not floor_piece and preload("res://world/grounds.gd").retired(land.number,idx,spec):
             part.visible=false
             continue
@@ -161,10 +179,15 @@ func _terrain(white: Node3D,data: Dictionary,skip: Dictionary,imported: bool) ->
             pigment=pigment.lerp(Color("798880") if land.number!=4 else Color("9c9282"),.45)
         if floor_piece and finish==1. and pigment.b>.56:
             pigment=pigment.lerp(Color("925d40"),.63)
+        # The old blockout marked whole action cells in primary colours. Keep
+        # their contrasting inlay and a faint stain on the continuous floor.
+        if land.number==5 and floor_piece and "阁板" in spec.get("name","") and spec.get("tint","")!="304450":
+            pigment=pigment.lerp(Color("c7976c"),.68)
         if land.number>=5 and floor_piece: pigment=pigment.darkened(.13)
         var bounds: AABB = part.global_transform*part.get_aabb()
+        if not floor_piece: contacts.solid(bounds,str(spec.get("name","")))
         var location := bounds.get_center()
-        var key := Vector2i(floori(location.x/13.),floori(location.z/13.))
+        var key := batch_key(location,13.)
         if not buckets.has(key): buckets[key]=Batch.new()
         buckets[key].accept(part,pigment,finish,bounds.end.y)
         part.visible=false
@@ -174,6 +197,7 @@ func _terrain(white: Node3D,data: Dictionary,skip: Dictionary,imported: bool) ->
         mesh.mesh = buckets[cell].bake()
         mesh.material_override = base
         add_child(mesh)
+        if land.number==6: toggles.append([mesh,cell.y<0])
     static_batches = buckets.size()
 
 func _finish(tag: String,spec: Dictionary,c: Color,idx: int) -> float:
@@ -198,9 +222,8 @@ func _finish(tag: String,spec: Dictionary,c: Color,idx: int) -> float:
     if c.r>c.b*1.22 or "柜" in label or "案" in label: return 5.
     return 9.
 
-# Four texels per metre. R is the distance band at the shoreline, G the
-# contact shade below props, B wear along travelled paths. This is a control
-# map only. Surface colours and noise still resolve on the single metric grid.
+# Four samples per metre. R controls shoreline foam and B controls path wear.
+# The separate, finer contact field is populated by the assembled props.
 func _shadow_map() -> void:
     var mask := Image.create_empty(512,384,false,Image.FORMAT_RGB8)
     mask.fill(Color.BLACK)
@@ -208,18 +231,17 @@ func _shadow_map() -> void:
         for pos in land.positions.values():
             var corner := Vector2i(roundi(pos.x*4.)+58,roundi(pos.z*4.)+58)
             mask.fill_rect(Rect2i(corner,Vector2i(12,12)).grow(r),Color(1.-r*.17,0.,0.))
-    for r in range(4,-1,-1):
-        for part in installed:
-            var bounds: AABB = part.global_transform * part.mesh.get_aabb()
-            var middle := bounds.get_center()
-            var extent := Vector2(bounds.size.x,bounds.size.z)*.33
-            if part.material_override==pine:
-                middle = part.position
-                extent = Vector2.ONE*.52
-            if bounds.size.y<.16 or part.name.ends_with('_Barge'): continue
-            var top_left := (Vector2(middle.x,middle.z)+Vector2(16.,16.)-extent)*4.
-            var rect := Rect2i(Vector2i(top_left),Vector2i((extent*8.).ceil())).grow(r)
-            mask.fill_rect(rect,Color(1.,1.-r*.212,0.))
+    for part in installed:
+        var bounds: AABB = part.global_transform * part.mesh.get_aabb()
+        var middle := bounds.get_center()
+        var extent := Vector2(bounds.size.x,bounds.size.z)*.33
+        if part.material_override==pine:
+            middle = part.position
+            extent = Vector2.ONE*.52
+        if bounds.size.y<.16 or part.name.ends_with('_Barge'): continue
+        var top_left := (Vector2(middle.x,middle.z)+Vector2(16.,16.)-extent)*4.
+        var rect := Rect2i(Vector2i(top_left),Vector2i((extent*8.).ceil())).grow(4)
+        mask.fill_rect(rect,Color.RED)
     if land.number <= 2: _wear_paths(mask)
     coast = ImageTexture.create_from_image(mask)
     base.set_shader_parameter("coast",coast)
@@ -269,7 +291,6 @@ func tick(p: Vector3,wide: bool,night: bool,wet: bool,t: float) -> void:
     for mat in palette:
         mat.set_shader_parameter("hero_at",p)
         mat.set_shader_parameter("atlas",wide)
-        mat.set_shader_parameter("spirit",land.number==6 and p.z<17.)
         if land.number==5: mat.set_shader_parameter("cellar",p.y<1.18)
         mat.set_shader_parameter("dark",night)
         mat.set_shader_parameter("rain",1. if wet else 0.)

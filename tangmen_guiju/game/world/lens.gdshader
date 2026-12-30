@@ -90,26 +90,33 @@ void fragment(){
         float fog=1.-smoothstep(.0,.7,uv.y);
         col+=tint*beam*shafts*fog*.079;
         float luma=dot(col,vec3(.213,.715,.072));
-        col=mix(vec3(luma),col,1.035);
+        col=mix(vec3(luma),col,skylight>0.?.965:1.035);
         // Cool the penumbra, let only the highlights turn amber.
         float shade=1.-smoothstep(.11,.56,luma);
         float sun=smoothstep(.56,.93,luma);
-        col=(col-.31)*(night?1.08:1.055)+.31+shine;
+        // Lift only the sunlit end of the curve, preserving channel ratios.
+        if(skylight>0.){
+            col=(col-.415)*1.16+.419+shine*.70;
+            float reflected=1.-smoothstep(8.,28.,delta);
+            float sunlight=smoothstep(.49,.815,luma);
+            col*=1.+(.105+.213*reflected)*sunlight;
+        }
+        else col=(col-.31)*(night?1.08:1.055)+.31+shine;
         col+=shade*(night?vec3(.020,.032,.068):vec3(.029,.065,.084));
         if(!night) col+=vec3(.039,.018,-.015)*sun;
         col*=1.-(night?.22:.19)*border;
         vec3 air=night?vec3(.06,.10,.19):vec3(.82,.94,1.);
         if(red) air=vec3(.20,.026,.058);
         if(spirit) air=vec3(.025,.16,.22);
-        col=mix(col,air,.012+fog*.065+.048*border);
+        col=mix(col,air,.012+fog*(skylight>0.?.038:.065)+.048*border);
         if(damp) col=mix(col,vec3(.09,.15,.24),.035);
         col+=.39*vec3(.52,1.,.91)*bloom;
-        // A cool, diffuse fill on the upper midtones under a tree canopy.
-        float lift=smoothstep(.51,.765,dot(col,vec3(.213,.715,.072)));
-        lift*=1.-.93*smoothstep(12.,38.,delta);
-        col=mix(col,vec3(1.,.988,.964),skylight*lift);
+        // Bounce is strongest in the penumbra. Preserve the hue of sunlit plaster.
+        float bounce=(1.-smoothstep(.18,.49,luma))*smoothstep(.02,.22,luma);
+        col+=skylight*bounce*vec3(.04,.10,.14);
         float peak=max(col.r,max(col.g,col.b));
-        if(peak>.89) col*=(.89+.11*(1.-exp(-9.09*(peak-.89))))/peak;
+        float room=skylight>0.?.092:.11;
+        if(peak>.89) col*=(.89+room*(1.-exp(-1./room*(peak-.89))))/peak;
         ALBEDO=col;
     }
     ALPHA=1.;

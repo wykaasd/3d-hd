@@ -76,6 +76,8 @@ func _run() -> void:
                 _surface(group,mesh,i,mat)
         for actor: Sprite3D in stage.find_children("Actor","Sprite3D",true,false):
             check(actor.texture_filter==BaseMaterial3D.TEXTURE_FILTER_NEAREST,"actor filtering")
+            var mat:=actor.material_override as ShaderMaterial
+            check(mat and "filter_nearest" in mat.shader.code and mat.get_shader_parameter("frame")==actor.texture,"lighting frame/filter")
             _measure("Actor",1./(actor.pixel_size*sqrt(actor.global_basis.x.length()*actor.global_basis.y.length())))
             counts.actor=counts.get("actor",0)+1
         check(seen>0 and stage.look.buildings.installs>0,"empty map "+str(number))

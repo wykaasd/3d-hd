@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
 #include "res://world/texels.gdshaderinc"
 uniform bool night=false;
+uniform bool harbour=false;
 uniform bool evening=false;
 varying vec3 world;
 varying vec3 face;
@@ -38,7 +39,28 @@ void fragment(){
     float band=UV.x>2.5?0.:UV.x;
     float fade=clamp(.12+.32*depth+.15*band,0.,.85);
     hue=mix(hue,vec3(.51,.661,.79),fade);
-    hue=mix(hue,vec3(.87,.944,.94),.13*band+mist);
+    float close_bank=0.;
+    if(harbour && UV.x<.5 && world.x<0.){
+        close_bank=1.-smoothstep(32.,83.,distance(world,CAMERA_POSITION_WORLD));
+        vec2 cut=vec2(cell.z+.45*cell.x,cell.y);
+        float drift=ridge(cut*vec2(.56,.31));
+        float grit=ridge(cut*vec2(4.6,3.3));
+        float seam=fract(.72*cut.x+.48*drift+.13*cut.y+.036*grit);
+        float bedding=fract(.65*cut.y+.79*drift-.25*cut.x+.13*grit+.17*stone);
+        float joint=(1.-smoothstep(.01,.104,seam))*smoothstep(.21,.64,stone);
+        float lip=(1.-smoothstep(0.,.125,bedding))*smoothstep(.38,.62,drift);
+        vec3 slate=hue*(.73+.37*drift+.16*grit-.39*joint-.35*lip);
+        slate+=vec3(.116,.101,.071)*step(.918,bedding)*step(.39,grit)*smoothstep(.31,.65,strata);
+        slate=mix(slate,vec3(.29,.42,.23),.62*smoothstep(.62,.9,vein+.16*grit));
+        hue=mix(hue,slate,close_bank);
+    }
+    if(harbour && UV.x>2.5 && UV.x<3.5){
+        float spray=ridge((cell.xy+.37*cell.z)*vec2(6.7,12.8));
+        float cluster=ridge((cell.xy+.37*cell.z)*vec2(2.6,3.7));
+        if(.38*spray+.62*cluster<.386) discard;
+        hue=mix(hue,vec3(.135,.29,.264),.56)*(.67+.5*spray+.22*stone);
+    }
+    hue=mix(hue,vec3(.87,.944,.94),.13*band+mist*(1.-.87*close_bank));
     if(evening) hue=mix(hue,vec3(.95,.74,.53),.23*depth+.15*mist);
     if(UV.x>3.5){
         float sky_h=smoothstep(7.,63.,world.y);

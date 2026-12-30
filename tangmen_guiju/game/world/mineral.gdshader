@@ -3,9 +3,11 @@ render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
 #include "res://world/cover.gdshaderinc"
 #include "res://world/texels.gdshaderinc"
 #include "res://world/paint.gdshaderinc"
+#include "res://world/relief.gdshaderinc"
 
 uniform bool spectral=false;
 uniform bool pine=false;
+uniform bool facade=false;
 uniform bool weathered=false;
 uniform vec3 needles : source_color;
 varying vec3 spot;
@@ -43,7 +45,10 @@ void fragment(){
     vec2 uv=axis.y>.76?p.xz:vec2(axis.x>axis.z?p.z:p.x,p.y);
     float grain=grain_at(floor(uv*TEXEL_PER_M));
     vec3 paint=tint*(.943+.084*grain);
-    float relief=0.;
+    vec3 slope=vec3(0.);
+    float rough=.82+.10*grain;
+    float spec=.16;
+    float metal=0.;
     if(pine){
         if(tint.g>tint.r && base_h>1.8){
             float patch=grain_at(floor((p.xz+p.y)*5.));
@@ -64,18 +69,37 @@ void fragment(){
             vec2 tile=mod(tile_px,vec2(6.,9.));
             float ridge=step(5.,tile.x);
             float join=step(8.,tile.y);
-            relief=join+ridge*.46;
+            vec2 roll=vec2(.195*sin((tile.x-2.)*1.0472),.128*(step(7.,tile.y)-step(tile.y,1.)));
+            slope=axis.x>axis.z?vec3(roll.y,0.,roll.x):vec3(roll.x,0.,roll.y);
+            rough=.443+.081*grain-.091*rain;
+            spec=.405+.06*rain;
             paint*=(.78+.31*grain_at(floor(tile_px/vec2(6.,9.)))+.36*ridge)*(1.-.35*join);
             paint+=vec3(.051,.072,.086)*(1.-step(1.,tile.y));
+        }else if(tint.r>.64 && tint.g>tint.r*.60 && tint.g<tint.r*.86 && tint.b<tint.g*.69){
+            // Bronze lamp collars, door bosses and gilded fittings.
+            float oxide=grain_at(floor(uv*vec2(5.,8.)));
+            paint*=.82+.16*oxide+.12*grain;
+            slope=face_slope((vec2(grain,oxide)-.5)*.091,axis.y>.76,axis.x>axis.z);
+            rough=.36+.14*oxide;
+            spec=.48;
+            metal=.53;
         }else if(tint.r>tint.b*1.26 && tint.g<.52){
             float long_cut=grain_at(floor(uv*vec2(6.,1.1)));
             float fiber=grain_at(floor(uv*vec2(TEXEL_PER_M,2.5)+long_cut));
             paint*=.80+.21*fiber+.147*long_cut;
+            vec2 board=fract(uv*vec2(2.4,.56));
+            vec2 grain_slope=joint_slope(board,vec2(.417,1.786),.072)+vec2(.047*(fiber-.5),0.);
+            slope=face_slope(grain_slope,axis.y>.76,axis.x>axis.z);
+            rough=.67+.15*long_cut-.16*rain;
+            spec=.23+.12*rain;
         }else{
             float ash=grain_at(floor(uv*vec2(4.,5.)));
             float fleck=step(.87,grain)*step(.57,ash);
             float plane=.84+.075*step(.41,ash)+.067*step(.75,ash)+.07*axis.y;
             paint=paint*plane+vec3(.046,.041,.027)*fleck;
+            slope=face_slope((vec2(ash,grain)-.5)*.072,axis.y>.76,axis.x>axis.z);
+            rough=.77+.106*ash-.35*rain;
+            spec=.21+.20*rain;
         }
     }
     if(weathered){
@@ -85,6 +109,11 @@ void fragment(){
         paint=mix(wood,ash,step(paint.r*.84,paint.b));
         paint*=.87+.21*grain;
     }
+    if(facade && axis.y<.5){
+        float streak=grain_at(floor(uv*vec2(4.,1.26)));
+        float scale_y=length(MODEL_MATRIX[1].xyz);
+        paint=patina(paint,p.y,4.61*scale_y-p.y,streak,grain,.04);
+    }
     paint=glaze(paint,pine?.24:.15);
     float gold=smoothstep(.81,1.,paint.r)*smoothstep(.28,.63,paint.g)*(1.-smoothstep(.66,.92,paint.b));
     if(spectral){
@@ -92,10 +121,15 @@ void fragment(){
         paint=mix(paint,vec3(.15,.73,.68)*ion,.81);
         EMISSION=paint*.42;
     }else{
-        EMISSION=paint*(.04+gold*(dark?.45:.22));
+        EMISSION=paint*(.02+gold*(dark?.45:.22));
     }
     ALBEDO=paint*(1.-.13*rain);
-    ROUGHNESS=.84-rain*.39-.21*relief;
-    METALLIC=gold*.18;
-    SPECULAR=.19;
+    // Keep slopes in metres even on stretched and rotated kit pieces.
+    vec3 world_slope=normalize(MODEL_MATRIX[0].xyz)*slope.x
+                    +normalize(MODEL_MATRIX[1].xyz)*slope.y
+                    +normalize(MODEL_MATRIX[2].xyz)*slope.z;
+    NORMAL=tilt(NORMAL,(VIEW_MATRIX*vec4(world_slope,0.)).xyz);
+    ROUGHNESS=rough;
+    METALLIC=max(metal,gold*.18);
+    SPECULAR=spec;
 }

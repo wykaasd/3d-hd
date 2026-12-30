@@ -50,7 +50,12 @@ void fragment(){
         float density=.03+film*.71+threads*.22+veil*.13+.15*crest;
         density+=.25*step(.66,strands)+.21*step(.71,spray);
         density+=.27*smoothstep(.84,1.,uv.y+.11*(threads-.45));
-        color=mix(vec3(.42,.56,.62),vec3(.985,1.,.99),smoothstep(.12,.95,density));
+        // Preserve blue-grey channels between the white jets, including under
+        // the broad daylight shoulder and the spray at the foot of the falls.
+        float channel=noise2(vec2(stream*12.+seed,uv.y*1.46-t*.34));
+        float ribbon=smoothstep(.28,.72,.78*channel+.22*flow);
+        density-=.26*ribbon*(1.-.54*wake);
+        color=mix(vec3(.27,.47,.54),vec3(.936,.981,.952),smoothstep(.19,.99,density));
         if(edge>.77+.13*flow+.15*strands && threads<.53) discard;
     }
     if(night) color*=vec3(.42,.69,.80);

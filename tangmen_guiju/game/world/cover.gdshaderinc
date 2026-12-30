@@ -6,7 +6,6 @@ uniform vec4 speakers[3];
 uniform bool atlas = false;
 uniform bool chamber = false;
 uniform bool cellar = false;
-uniform bool spirit = false;
 uniform bool dark = false;
 uniform float rain = 0.0;
 float stipple(vec2 p) {
@@ -34,7 +33,6 @@ bool hidden_at(vec3 w,vec3 view_pos,vec3 player_view,vec2 px,mat4 view) {
     if(atlas) return false;
     // 地下经架在秤房北侧的下一层。下完暗梯时整层退场，保留玩家脚下的石室。
     if(cellar && w.z>19.78 && w.x<34.58 && (w.y>2.10 || w.z>22.57)) return true;
-    if(chamber && ((spirit && w.z>18.) || (!spirit && w.z<16.87 && w.y>3.95))) return true;
     float veil=w.y>hero_at.y+.025?reveal_actor(view_pos,player_view,true):0.;
     for(int i=0;i<speaker_count;i++){
         vec4 cast_spot=speakers[i];

@@ -55,8 +55,9 @@ void fragment(){
     vec3 shade=tone.rgb*vec3(.45,.60,.73);
     vec3 sun=tone.rgb*vec3(1.42,1.24,.89);
     vec3 ink=glaze(mix(shade,sun,band)*(.87+.19*spray+.08*small),.21);
-    ALBEDO=ink*.78;
-    EMISSION=ink*(.08+.12*band)+vec3(.095,.084,.026)*step(.96,facet)*step(.62,small);
+    float sunlit=smoothstep(.74,1.1,facet);
+    ALBEDO=ink*(.78+(dark?0.:.051)*sunlit);
+    EMISSION=ink*(.04+.06*band)+vec3(.095,.084,.026)*step(.96,facet)*step(.62,small);
     NORMAL=normalize((VIEW_MATRIX*vec4(local.x*.47,.86,-local.y*.42+.3,0.)).xyz);
     ROUGHNESS=.94;
 }

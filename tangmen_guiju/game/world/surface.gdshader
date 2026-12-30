@@ -3,9 +3,10 @@ render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
 #include "res://world/cover.gdshaderinc"
 #include "res://world/texels.gdshaderinc"
 #include "res://world/paint.gdshaderinc"
+#include "res://world/relief.gdshaderinc"
 // UV.x stores the finish. UV.y marks treads, rooted leaves or the height of an earth shelf.
 // 0 paving, 1 boards, 2 turf, 3 trap, 4 cliff, 5 timber, 6 bronze, 7 leaf, 8 altar, 9 brick,
-// 10 silk, 11 granite, 12 clay tiles, 13 lime, 14 packed earth, 15 bamboo.
+// 10 silk, 11 granite, 12 clay tiles, 13 lime, 14 packed earth, 15 bamboo, 16 eroded rock.
 varying vec3 world_pos;
 varying vec3 axis;
 varying vec3 tint;
@@ -13,6 +14,7 @@ varying float kind;
 varying vec2 half_span;
 uniform int map_id=1;
 uniform sampler2D coast : filter_nearest,repeat_disable;
+uniform sampler2D contacts : filter_nearest,repeat_disable;
 
 float hash(vec2 p) {
     vec3 f=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -54,12 +56,16 @@ vec3 earth(vec2 q,float grain,float large,float speck,float track) {
     float paved=(map_id==2?.52:.73)-.09*wear;
     float exposed=smoothstep(paved,paved+.22,broad*.56+id*.33+large*.23+speck*.23);
     vec3 soil=mix(dirt,stone*(.79+.2*edge)+.08*step(.91,edge),exposed);
-    soil*=.735+.25*speck+.15*grain+.087*step(.84,grain);
+    soil*=.791+.24*speck+.071*grain+.048*step(.88,grain);
     float grit=hash(floor(q*vec2(10.,14.)));
-    float chip=step(.82,grit)*step(.14,grain)*(1.-.70*wear);
-    soil=mix(soil,stone*(.76+.5*grain),.56*chip);
+    float chip=step(.86,grit)*step(.14,grain)*(1.-.70*wear);
+    soil=mix(soil,stone*(.82+.36*grain),.43*chip);
     soil*=.95+.145*wear;
     soil*=1.-.29*(1.-edge)*exposed;
+    // A common warm dust layer ties gravel and earth together. Keep the
+    // broad worn path readable, but let the silhouette carry the fine detail.
+    vec3 dust=mix(vec3(.444,.385,.302),vec3(.652,.575,.458),.46*large+.54*broad);
+    soil=mix(soil,dust*(.95+.145*wear),.285);
     float green=smoothstep(.76,.98,.36*speck+.5*large+.3*cloud(q*1.46));
     if(map_id==1 && q.y>47. && q.x<20.){
         float verge=abs(q.x-7.5-2.7*smoothstep(63.,71.,q.y));
@@ -84,7 +90,7 @@ void vertex(){
 void fragment(){
     vec3 anchor=actor_center(hero_at,VIEW_MATRIX);
     if(!IN_SHADOW_PASS && hidden_at(world_pos,VERTEX,anchor,FRAGCOORD.xy,VIEW_MATRIX)){discard;}
-    if(!atlas && !IN_SHADOW_PASS && VERTEX.z>anchor.z*.60 && (kind>14.5 || (kind>6.5 && kind<7.5))){
+    if(!atlas && !IN_SHADOW_PASS && VERTEX.z>anchor.z*.60 && ((kind>14.5 && kind<15.5) || (kind>6.5 && kind<7.5))){
         if(smoothstep(.43,.60,VERTEX.z/anchor.z)<stipple(FRAGCOORD.xy)){discard;}
     }
     vec3 p=texel_point(world_pos);
@@ -108,6 +114,8 @@ void fragment(){
     float speck=cloud(q*4.4)*.64+noise*.36;
     vec3 shore=texture(coast,(p.xz+16.)/vec2(128.,96.)).rgb;
     vec3 ink=tint;
+    vec2 slope=vec2(0.);
+    float spec=.18;
     float rough=.86;
     float metal=0.;
     vec3 glow=vec3(.0);
@@ -137,7 +145,9 @@ void fragment(){
         }
         if(!horizontal){ink*=vec3(.66,.69,.72);}
         if(abutment) ink*=.93+.18*step(.7,chips);
-        rough=.85;
+        vec2 size_m=horizontal?vec2(1.5,.75):(abutment?vec2(.855,.41):vec2(1.124,.556));
+        slope=joint_slope(f,size_m,.19)*(1.-.8*seam);
+        rough=.78+.1*tile+.067*seam;
         if(horizontal && rain>0.){
             // Shallow pools collect between the darker, lower paving stones.
             float pool=smoothstep(.43,.62,large*.53+cloud(q*1.37)*.26+.12*tile+.09*speck);
@@ -147,7 +157,9 @@ void fragment(){
             float drop=step(abs(ring-phase*.43),.037)*(1.-phase);
             glow+=vec3(.18,.30,.40)*(gleam*.64+drop*.92+.22)*pool;
             ink*=1.-.34*pool;
-            rough=mix(.58,.23,pool);
+            rough=mix(.54,.35,pool);
+            spec=mix(.34,.49,pool);
+            slope*=1.-.53*pool;
         }
     } else if(kind<1.5 || (kind>4.5 && kind<5.5)){
         bool post=kind>4.5 && !horizontal && half_span.y>half_span.x*1.6;
@@ -155,26 +167,33 @@ void fragment(){
         vec2 boards=timber*vec2(.4444,2.667);
         boards.x+=floor(boards.y)*.421;
         vec2 strip=fract(boards);
-        float gap=gridline(strip,.013);
+        vec2 inset=min(strip,1.-strip)*vec2(2.25,.375)*TEXEL_PER_M;
+        float gap=1.-smoothstep(.18,.69,min(inset.x,inset.y));
         float plank=hash(floor(boards));
         float curve=cloud(timber*vec2(.74,2.04)+plank);
         float thread=cloud(timber*vec2(.84,17.2)+curve*1.39);
         float knot=sin((strip.y+curve*.68+plank)*31.);
-        ink*=.70+.29*plank+.24*(thread-.5)+.10*(speck-.5)+.039*knot;
-        ink*=1.-gap*(kind<1.5?.55:.19);
+        float fiber=.29*(plank-.5)+.24*(thread-.5)+.10*(speck-.5)+.039*knot;
+        ink*=.845+fiber*(horizontal && kind<1.5?.73:1.);
+        ink*=1.-gap*(kind<1.5?.24:.19);
         if(kind>4.5){
             float curl=abs(fract(timber.y*7.+.27*curve+.18*thread)-.5);
             ink*=.95+.095*step(.21,curl)+.12*(thread-.5);
             ink*=1.+.26*lip_light-.08*trim;
         }
+        vec2 grain_slope=joint_slope(strip,vec2(2.25,.375),kind<1.5?.10:.065);
+        grain_slope.y+=(thread-.5)*.049;
+        slope=post?grain_slope.yx:grain_slope;
         if(kind<1.5 && horizontal){
-            float peg=length(vec2((min(strip.x,1.-strip.x)-.054)*6.,strip.y-.5));
-            ink*=1.-.68*(1.-smoothstep(.051,.098,peg));
+            float peg=length(vec2((min(strip.x,1.-strip.x)-.054)*6.,strip.y-.46-.08*plank));
+            float worn=hash(floor(boards)+vec2(step(.5,strip.x),.37));
+            ink*=1.-.34*(1.-smoothstep(.047,.102,peg))*(.44+.56*worn);
             ink+=.052*step(.913,strip.y)*(1.-gap);
         }
         if(!horizontal){ink*=.83;}
         if(UV.y>1.5) ink=ink*1.1+vec3(.054,.047,.035);
-        rough=.82-.25*rain;
+        rough=.70+.12*thread-.22*rain;
+        spec=.24+.12*rain;
     } else if(kind<2.5){
         float patch=cloud(q*1.45);
         float grass=cloud(q*vec2(7.9,4.1));
@@ -191,7 +210,7 @@ void fragment(){
         ink*=.70+.24*speck;
         ink=mix(ink,vec3(.83,.56,.22),clamp(border+inner,0.,1.));
         glow=ink*(border+inner)*.18;
-    } else if(kind<4.5){
+    } else if(kind<4.5 || kind>15.5){
         float rock=cloud(q*vec2(1.45,2.7));
         float strata=cloud(q*vec2(.61,5.4)+large);
         float cut=.46*rock+.31*strata+.23*speck;
@@ -206,21 +225,48 @@ void fragment(){
         if(!horizontal) ink*=vec3(.74,.81,.85);
         ink+=vec3(.123,.126,.092)*lip_light*(.52+.48*noise);
         ink*=1.-.11*(trim-lip_light);
+        float wet_rock=max(rain,1.-smoothstep(.04,.68,abs(p.y+.48)+.27*speck));
+        rough=mix(.81+.07*moss,.46+.053*speck,wet_rock);
+        spec=mix(.18,.40,wet_rock);
+        slope=vec2(rock-.5,strata-.5)*.09;
+        if(kind>15.5){
+            // Bands continue across adjacent faces. Dark joints and chips break
+            // up the ledge before a wet sheen catches the last half metre.
+            vec2 r=vec2(p.x+.41*p.z,p.y+.13*p.x-.08*p.z);
+            float warp=cloud(r*.94);
+            float vein=fract(2.43*r.y+.57*warp+.15*speck);
+            float fault=step(.86,vein)*smoothstep(.28,.68,warp);
+            ink*=1.02-.30*fault+.13*step(vein,.12);
+            float line=map_id==3?-1.35:(map_id==4?-.48:-1.16);
+            float wet=1.-smoothstep(.04,.68,p.y-line+.14*(warp-.5));
+            ink*=mix(vec3(1.),vec3(.47,.61,.67),wet);
+            rough=mix(.78+.086*moss,.39,wet);
+            spec=mix(.20,.46,wet);
+            if(map_id==3 || map_id==4){
+                float foam=1.-smoothstep(.015,.119,abs(p.y-line-.052-.083*sin(TIME*1.3+r.x*3.1)));
+                glow+=vec3(.17,.36,.37)*foam*(.27+.74*speck);
+            }
+            slope=vec2(speck-.5,warp-.5)*.09;
+            slope.y+=.12*fault;
+        }
     } else if(kind<6.5){
         ink*=.81+.23*speck;
-        rough=.58;
-        metal=.31;
-        glow=ink*.08;
+        rough=.37+.12*speck;
+        spec=.49;
+        metal=.56;
+        glow=ink*.04;
+        slope=(vec2(large,speck)-.5)*.086;
     } else if(kind<7.5){
         float tuft=step(.48,speck)+step(.76,speck);
         ink*=mix(vec3(.68,.79,.91),vec3(1.23,1.13,.93),.5*tuft)*(.89+.15*large+.08*noise);
-        glow=ink*.05;
+        glow=ink*.025;
     } else if(kind>14.5){
         ink*=.71+.24*cloud(q*vec2(9.6,.84))+.21*noise;
         ink*=.87+.15*smoothstep(.0,6.,p.y);
     } else if(kind>13.5){
         ink=earth(q,noise,large,speck,shore.b);
         rough=.93-rain*.41;
+        spec=.13+.23*rain;
     } else if(kind>12.5){
         float weather=cloud(q*vec2(1.3,.84));
         ink*=.80+.095*weather+.096*large+.105*speck;
@@ -236,7 +282,11 @@ void fragment(){
         ink*=.74+.24*clay+.21*speck+.064*large+.13*step(.82,axis.y)-.22*join;
         ink*=1.-.13*step(axis.y,.19);
         ink+=vec3(.041,.057,.071)*lip_light;
-        rough=.71-.26*rain;
+        float crown=sin(6.283185*fract(course.x));
+        vec2 tile_slope=vec2(-.104*crown,.135*(step(.78,fract(course.y))-step(fract(course.y),.21)));
+        slope=horizontal && axis.x>axis.z?tile_slope.yx:tile_slope;
+        rough=.46+.074*clay-.11*rain;
+        spec=.40+.065*rain;
     } else if(kind>10.5){
         float pores=cloud(q*vec2(4.6,2.9)+large);
         float crust=cloud(q*vec2(1.7,.68)+pores*.42);
@@ -249,13 +299,21 @@ void fragment(){
         ink+=vec3(.157,.148,.108)*bevel;
         float moss=smoothstep(.69,.87,.58*crust+.18*large+.24*noise);
         ink=mix(ink,ink*vec3(.63,.73,.41),moss*(horizontal?.62:.29));
-        rough=.87-.15*rain;
+        rough=.79+.082*pores-.34*rain;
+        spec=.23+.22*rain;
+        slope=vec2(pores-.5,crust-.5)*.071;
     } else if(kind>9.5){
         float rib=step(.74,fract(p.y*9.));
         glow=ink*vec3(1.36,1.04,.59)*(.98-.19*rib);
     } else {
         ink*=.79+.19*noise;
         glow=ink*(.36+.13*sin(TIME*1.66+q.x));
+    }
+    if(UV.y<-.5 && !horizontal && (abs(kind-5.)<.5 || abs(kind-13.)<.5)){
+        float foot=-UV.y-1.;
+        float head=(kind>12.5?3.1:2.45)-foot;
+        float streak=cloud(q*vec2(3.7,.84));
+        ink=patina(ink,foot,head,streak,noise,kind>12.5?.93:.35);
     }
     if(chamber && horizontal && kind<.5){
         // Whole concentric seals connect the segmented bronze insets.
@@ -301,20 +359,25 @@ void fragment(){
         rough=.33;
     }
     if(horizontal && (kind<3.5 || soil)){
-        ink*=1.-.36*shore.g;
+        vec3 ao=texture(contacts,(p.xz+16.)/vec2(128.,96.)).rgb;
+        float contact=p.y<1.2?ao.r:(p.y<3.6?ao.g:ao.b);
+        ink*=1.-contact*vec3(1.,.96,.85);
     }
     if(soil && horizontal && map_id==1 && p.z>46.){
         float post=min(abs(abs(p.x-7.5)-3.),abs(abs(p.x-7.5)-7.4));
         float ao=length(vec2(post,max(abs(p.z-52.64)-.43,0.)));
         ink*=.6+.4*smoothstep(.4,1.47,ao);
     }
-    if(soil && horizontal && map_id==2 && p.y<.1){
-        float west=length(max(abs(p.xz-vec2(34.6,44.2))-vec2(2.64,5.96),0.));
-        float east=length(max(abs(vec2(abs(p.x-46.5)-6.,p.z-36.))-vec2(2.86,1.96),0.));
-        ink*=.6+.4*smoothstep(.0,1.57,min(west,east));
-    }
     float focus_shadow=1.-smoothstep(.12,.73,length((p.xz-hero_at.xz)*vec2(.89,1.3)));
     if(abs(hero_at.y-p.y)<.33) ink*=1.-.52*focus_shadow;
+    if(horizontal && !atlas){
+        for(int i=0;i<speaker_count;i++){
+            vec4 foot=speakers[i];
+            if(abs(foot.y-p.y)>.31 || distance(foot.xyz,hero_at)>=21.)continue;
+            float shadow=1.-smoothstep(.12,.71,length((p.xz-foot.xz)*vec2(.92,1.42)));
+            ink*=1.-(.39-.5*foot.w)*shadow;
+        }
+    }
     if(map_id<=4 && !dark) {
         float leaves=cloud(floor((p.xz+p.y*.56)*8.)*.073+vec2(.01*TIME,.0));
         float branches=cloud(q*vec2(.77,.45)+leaves*.6);
@@ -323,9 +386,11 @@ void fragment(){
         ink*=dapples;
     }
     ink=glaze(ink,kind>7.5 && kind<10.5?.08:.21);
+    vec3 relief=face_slope(slope,horizontal,axis.x>axis.z);
+    NORMAL=tilt(NORMAL,(VIEW_MATRIX*vec4(relief,0.)).xyz);
     ALBEDO=ink*(1.-rain*.17);
-    EMISSION=glow+ink*.032;
+    EMISSION=glow+ink*.016;
     ROUGHNESS=rough;
-    SPECULAR=.18;
+    SPECULAR=spec;
     METALLIC=metal;
 }

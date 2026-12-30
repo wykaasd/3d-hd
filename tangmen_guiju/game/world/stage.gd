@@ -227,5 +227,6 @@ func follow(p: Vector3,dir: Vector2,moving: bool,meters: float,wide: bool,dt: fl
     halo.scale = Vector3.ONE*((2. if wide else .97)+.045*sin(time*3.5))
     for i in breadcrumb.size():
         if breadcrumb[i].visible: breadcrumb[i].scale = Vector3.ONE*(1.+.42*sin(time*7.-float(i)))
-    people.tick(p,dir,moving,meters,wide,dt,running,cam.transform.basis.y)
     look.tick(p,wide,time,dt,(cam.global_position-p).dot(cam.global_transform.basis.z),reduced)
+    people.actor_wash=look.actor_wash
+    people.tick(p,dir,moving,meters,wide,dt,running,cam.transform.basis.y)

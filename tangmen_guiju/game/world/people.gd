@@ -18,6 +18,29 @@ var prev := -1
 var shade: Texture2D
 var stay := Vector3.ZERO
 var ensemble: Array = []
+var actor_wash := Color.WHITE
+const ActorLight = preload("res://world/actor.gdshader")
+
+class ActorSprite extends Sprite3D:
+    var lighting := ShaderMaterial.new()
+    var grade := Color.TRANSPARENT
+
+    func pose(frame: Texture2D, wash: Color, veiled:=false) -> void:
+        if texture!=frame:
+            texture=frame
+            lighting.set_shader_parameter("frame",frame)
+        if grade!=wash:
+            grade=wash
+            lighting.set_shader_parameter("wash",wash)
+        # Only an overlapping partner uses the transparent sprite pass.
+        if veiled:
+            material_override=null
+            alpha_cut=SpriteBase3D.ALPHA_CUT_DISABLED
+            modulate=Color(wash,.34)
+        elif not material_override:
+            material_override=lighting
+            alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
+            modulate=Color.WHITE
 
 func build(surface: Terrain) -> void:
     land = surface
@@ -52,16 +75,17 @@ func _make(who: String) -> Node3D:
     var feet := Sprite3D.new()
     feet.name = "Shade"
     feet.texture = shade
-    feet.pixel_size = .025
+    feet.pixel_size = .025 if who=="三师弟" else .034
     feet.rotation_degrees.x = -90.
     feet.scale.y = .74
     feet.position.y = .055
     feet.render_priority = -5
     feet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     node.add_child(feet)
-    var sprite := Sprite3D.new()
+    var sprite := ActorSprite.new()
     sprite.name = "Actor"
-    sprite.texture = _choose(who,Vector2.DOWN,false,false,0)
+    sprite.lighting.shader=ActorLight
+    sprite.pose(_choose(who,Vector2.DOWN,false,false,0),actor_wash)
     sprite.pixel_size = (2.68 if iso_frames else 2.37)/float(sprite.texture.get_height())
     sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -167,22 +191,20 @@ func tick(p: Vector3,dir: Vector2,moving: bool,meters: float,wide: bool,dt: floa
     if not moving and not party.is_empty() and p.distance_to(stay)<2.8:
         var turn := party[0].position-p
         heading = Vector2(turn.x,turn.z)
-    var main: Sprite3D = hero.get_node("Actor")
-    main.texture = _choose("三师弟",heading,moving,running,pose)
+    var main: ActorSprite = hero.get_node("Actor")
+    main.pose(_choose("三师弟",heading,moving,running,pose),actor_wash)
     _root_sprite(main,screen_up,0.)
     _crowd_tick(p,wide,screen_up)
     for i in party.size():
         var member := party[i]
-        var other: Sprite3D = member.get_node("Actor")
+        var other: ActorSprite = member.get_node("Actor")
         var delta := p-member.position
         var who := str(member.get_meta("who"))
         var spirit := who=="残魂"
         _root_sprite(other,screen_up,.47+.19*sin(clock*2.5) if spirit else 0.)
-        other.texture = _choose(who,Vector2(delta.x,delta.z),false,false,int(clock*4.+i*2)%8)
         member.visible = not wide and delta.length()<21.
         var close := absf(delta.x)<.72 and absf(delta.z)<1.65 and delta.z<=0.
-        other.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED if close else SpriteBase3D.ALPHA_CUT_DISCARD
-        other.modulate.a = .34 if close else 1.
+        other.pose(_choose(who,Vector2(delta.x,delta.z),false,false,int(clock*4.+i*2)%8),actor_wash,close)
 
 
 # Ambient extras have no inventory or plot state. Named story roles are
@@ -221,6 +243,6 @@ func _crowd_tick(p: Vector3,wide: bool,screen_up: Vector3) -> void:
         if not shown:continue
         var on_duty:=at-person.position
         var turn:=to_hero if range_sq<24. else on_duty
-        var sprite: Sprite3D=person.get_node("Actor")
+        var sprite: ActorSprite=person.get_node("Actor")
         _root_sprite(sprite,screen_up,0.)
-        sprite.texture=_choose(who,Vector2(turn.x,turn.z),false,false,int(clock*4.7+at.z)%8)
+        sprite.pose(_choose(who,Vector2(turn.x,turn.z),false,false,int(clock*4.7+at.z)%8),actor_wash)

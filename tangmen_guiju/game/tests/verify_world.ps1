@@ -51,6 +51,7 @@ try {
         $window = @("--resolution","1280x720")
         if ($Position) { $window += @("--position",$Position) }
         Invoke-WorldCheck "texels-gpu" ($window + @("--script","res://world/texel_audit.gd")) "px/m FAIL=0"
+        Invoke-WorldCheck "lighting" ($window + @("--script","res://world/test_lighting.gd")) "LIGHTING checks=\d+ FAIL=0"
         Invoke-WorldCheck "sprites" ($window + @("--script","res://world/test_actor_views.gd")) "VALLEY CAST .* FAIL=0"
         Invoke-WorldCheck "views" ($window + @("--script","res://world/test_views.gd")) "VIEWS 84 .* MARKERS 168 FAIL 0"
         Invoke-WorldCheck "controls" ($window + @("--","--verify","--buttons")) 'INPUT \d+ errors \[\]'

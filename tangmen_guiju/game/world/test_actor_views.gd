@@ -30,6 +30,8 @@ func _run() -> void:
                     var tex: Texture2D=library.iso("三师弟",heading,moving,run,step)
                     if tex!=hero.texture or hero.texture.get_size()!=Vector2(64,64):fails+=1
                 if not seen_per_run[motion].has(hero.texture): seen_per_run[motion].append(hero.texture)
+                var material:=hero.material_override as ShaderMaterial
+                if not material or material.get_shader_parameter("frame")!=hero.texture: fails+=1
                 var toes:=hero.global_position-camera.global_transform.basis.y*hero.pixel_size*(26. if direct else 31.)
                 var error:=camera.unproject_position(toes).distance_to(camera.unproject_position(field.point+Vector3.UP*.052))
                 maximum=maxf(maximum,error)

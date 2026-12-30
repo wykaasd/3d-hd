@@ -16,6 +16,7 @@ var camera: Camera3D
 var env := Environment.new()
 var lamps: Array[OmniLight3D] = []
 var dark := false
+var actor_wash := Color.WHITE
 var mode := ""
 var flash_left := 0.
 var wave := OmniLight3D.new()
@@ -28,7 +29,8 @@ func build(terrain: Terrain,geo: Node3D,data: Dictionary,cam: Camera3D) -> void:
     add_child(buildings)
     buildings.build(land,geo,data)
     add_child(banks)
-    banks.build(land,buildings.base,data,buildings.installed)
+    banks.build(buildings,data)
+    buildings.contacts.upload(buildings.base)
     add_child(peaks)
     add_child(falls)
     if land.number<=4: peaks.build(land.number)
@@ -42,7 +44,6 @@ func build(terrain: Terrain,geo: Node3D,data: Dictionary,cam: Camera3D) -> void:
     env.background_mode = Environment.BG_COLOR
     env.background_color = Color("163239")
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
     env.fog_enabled = true
     env.fog_mode = Environment.FOG_MODE_DEPTH
     env.fog_density = .86
@@ -53,7 +54,7 @@ func build(terrain: Terrain,geo: Node3D,data: Dictionary,cam: Camera3D) -> void:
     sun.shadow_opacity = .90
     sun.shadow_blur = 1.25
     sun.shadow_bias = .055
-    sun.shadow_normal_bias = .8
+    sun.shadow_normal_bias = .43
     var sources: Array = data.lights.duplicate()
     for p in banks.lantern_lights:
         sources.append({"x":p.x,"y":p.y,"z":p.z})
@@ -62,8 +63,16 @@ func build(terrain: Terrain,geo: Node3D,data: Dictionary,cam: Camera3D) -> void:
         light.position = Vector3(l.x,l.y+land.rise(l.x,l.z),l.z)
         light.light_color = Color("ff9a4b")
         light.light_energy = 2.1
-        light.omni_range = 7.8
-        light.omni_attenuation = 1.42
+        var indoor:=land.number>=5
+        var phase:=fposmod(l.x*.327+l.z*.137,1.)
+        light.omni_range = lerpf(5.65,7.35,phase) if indoor else 7.8
+        light.omni_attenuation = lerpf(1.16,1.59,phase) if indoor else 1.42
+        light.shadow_caster_mask=1
+        light.shadow_normal_bias=.21
+        light.shadow_bias=.033
+        light.shadow_opacity=.91
+        light.shadow_blur=1.38
+        light.omni_shadow_mode=OmniLight3D.SHADOW_CUBE
         add_child(light)
         lamps.append(light)
     if land.number in [2,3,4]:
@@ -111,7 +120,13 @@ func _palette(p: Vector3) -> void:
     if key==scheme: return
     scheme = key
     dark = key in ["night","study","poison","blood","soul"]
+    # The lens handles the toe and shoulder once. Applying ACES here also
+    # transforms the finished screen quad in Compatibility and crushes night hues.
+    var daylight := key in ["dawn","garden"]
+    env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
     var swatch: Array = LIGHTS[key]
+    var reflected := Color(swatch[4]).lerp(Color(swatch[0]),.36) if dark else Color(swatch[0]).lerp(Color(swatch[2]),.27)
+    actor_wash = Color.WHITE.lerp(reflected,.25 if dark else .16)
     env.background_color = Color(swatch[4])
     env.fog_density = .78 if dark else (.57 if land.number==2 else .68)
     sun.shadow_opacity = .82 if dark else .87
@@ -124,7 +139,7 @@ func _palette(p: Vector3) -> void:
     for lamp in lamps: lamp.light_color = Color(swatch[5])
     air.lens.set_shader_parameter("shafts",0. if dark else (.24 if key=="rain" else 1.))
     air.lens.set_shader_parameter("tint",Color(swatch[0]))
-    air.lens.set_shader_parameter("skylight",.45 if key in ["dawn","garden"] else (.14 if key=="sunset" else 0.))
+    air.lens.set_shader_parameter("skylight",.12 if daylight else 0.)
 
 func flash(at: Vector3) -> void:
     flash_left = .64
@@ -153,7 +168,18 @@ func tick(p: Vector3,wide: bool,t: float,dt: float,zoom: float,reduced: bool) ->
     wave.light_energy = 14.*sin(flash_left*PI/.64)
     for i in lamps.size():
         var light := lamps[i]
-        light.visible=not wide and p.distance_squared_to(light.position)<1024.
+        var distance:=p.distance_to(light.position)
+        var fade:=smoothstep(12.5,19.5,distance) if land.number>=5 else smoothstep(25.,32.,distance)
+        light.visible=not wide and fade<1.
+        if land.number==6 and (light.position.z<17.)!=(p.z<17.): light.visible=false
         if land.number==5 and preload("res://world/grounds.gd").upstairs_light(p,light.position):
             light.visible=false
-        light.light_energy = (1.92 if dark else (1.02 if mode=="暮" else .58))+.12*sin(t*4.3+i*4.7)+.06*sin(t*11.2+i)
+        # Indoor walls always block local light. Outside, spend shadow faces
+        # only on nearby night lamps, with a fade when leaving their radius.
+        var shadow:=land.number>=5 or (dark and distance<14.)
+        if light.shadow_enabled!=shadow: light.shadow_enabled=shadow
+        if not light.visible: continue
+        if land.number<5 and shadow: light.shadow_opacity=.88*(1.-smoothstep(9.,14.,distance))
+        var energy:=1.92 if dark else (1.02 if mode=="暮" else .58)
+        if land.number>=5: energy*=.81
+        light.light_energy=(1.-fade)*(energy+.12*sin(t*4.3+i*4.7)+.06*sin(t*11.2+i))

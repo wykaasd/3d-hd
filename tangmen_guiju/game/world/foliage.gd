@@ -42,6 +42,14 @@ func plant(land: Terrain, pieces: Array) -> void:
     elif region==2:
         for row in [[29.5,32.1,37.2,50.,.0,6.4,13],[28.,33.,50.4,55.,-.23,1.66,9],[34.,36.9,17.,30.,-.3,9.,10],[37.,43.4,31.75,32.48,1.,5.6,7],[49.,58.,31.94,32.1,.1,8.,9],[58.,62.,19.,28.,0.,9.,11],[3.,25.7,8.,10.3,1.1,5.2,12],[27.,38.,50.2,52.,-.15,1.2,8],[54.9,57.1,44.,50.,-.33,.86,6],[58.,85.,-4.,-1.45,3.5,10.,24]]:
             _thicket(row)
+    elif region==4:
+        # Sparse shrubs hug the upper lips, leaving the three rock shelves visible.
+        for at in [Vector3(-9.72,9.02,38.75),Vector3(-8.9,3.76,39.7),Vector3(-7.67,1.26,42.3),Vector3(-5.6,.39,40.7)]:
+            for i in 9:
+                var edge:=Vector3.RIGHT.rotated(Vector3.UP,i*.73)
+                var centre:Vector3=at+edge*rng.randf_range(.12,.77)+Vector3.UP*rng.randf_range(.02,.32)
+                var color:=Color("3e6450").lerp(Color("b99a3b"),rng.randf()*.9)
+                _clump(centre,rng.randf_range(.52,1.19),.63,color)
     _upload()
 
 # Low shrubs, middle branches and broad, backlit canopies overlap the

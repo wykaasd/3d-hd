@@ -3,22 +3,28 @@ extends Node3D
 # Cosmetic scenery is baked from the same cells as the walkway. Shoreline
 # walls stop below its lip and never add a new navigable surface.
 const Terrain = preload("res://world/terrain.gd")
+const Architecture = preload("res://world/architecture.gd")
+const Outcrop = preload("res://world/outcrop.gd")
 const Basin = preload("res://world/basin.gdshader")
 var land: Terrain
 var rng := RandomNumberGenerator.new()
 var bed := ShaderMaterial.new()
 var foam := ShaderMaterial.new()
-var materials: ShaderMaterial
+var buildings: Architecture
 var floor_y := -2.
 var buckets := {}
 var lantern_lights: Array[Vector3] = []
 var ground_mesh: MeshInstance3D
+const Contact = preload("res://world/contact.gd")
+var contacts: Contact
 
 class Patch:
     var vertices := PackedVector3Array()
     var normals := PackedVector3Array()
     var colors := PackedColorArray()
     var uv := PackedVector2Array()
+    # Encode facade height on wood and lime only, across all the small panels.
+    var wall_origin := INF
 
     func triangle(a: Vector3,b: Vector3,c: Vector3,tint: Color,style: int,up: Vector3=Vector3.ZERO) -> void:
         var face := (c-a).cross(b-a).normalized() if up==Vector3.ZERO else up
@@ -27,7 +33,8 @@ class Patch:
             vertices.append(q)
             normals.append(face)
             colors.append(tint)
-            uv.append(Vector2(style,0.))
+            var height: float=wall_origin-q.y-1. if is_finite(wall_origin) and style in [5,13] else 0.
+            uv.append(Vector2(style,height))
 
     func panel(a: Vector3,b: Vector3,c: Vector3,d: Vector3,tint: Color,style: int,normal: Vector3=Vector3.ZERO) -> void:
         triangle(a,b,c,tint,style,normal)
@@ -58,13 +65,14 @@ class Patch:
         return structure
 
 func _patch(p: Vector3) -> Patch:
-    var key := Vector2i(floori(p.x/14.),floori(p.z/14.))
+    var key := buildings.batch_key(p,14.)
     if not buckets.has(key): buckets[key]=Patch.new()
     return buckets[key]
 
-func build(surface: Terrain,material: ShaderMaterial,data: Dictionary,dressing: Array) -> void:
-    land=surface
-    materials=material
+func build(architecture: Architecture,data: Dictionary) -> void:
+    buildings=architecture
+    land=buildings.land
+    contacts=buildings.contacts
     rng.seed = 7111+land.number*431
     floor_y = [-4.18,-.55,-1.52,-.61,-2.4,-1.16][land.number-1]
     ground_mesh=MeshInstance3D.new()
@@ -81,6 +89,8 @@ func build(surface: Terrain,material: ShaderMaterial,data: Dictionary,dressing: 
     for edge in land.info.stairs:
         var a := land.cell_id(edge[0])
         var b := land.cell_id(edge[1])
+        # Teleports have no treads. Both ends need the complete retaining wall.
+        if land.crossing(land.positions[a],land.positions[b]): continue
         var delta: Vector3 = land.positions[b]-land.positions[a]
         var dir := Vector2i(int(signf(delta.x)),int(signf(delta.z)))
         stairs[Vector3i(a,dir.x,dir.y)]=true
@@ -97,11 +107,12 @@ func build(surface: Terrain,material: ShaderMaterial,data: Dictionary,dressing: 
             var q:=at+Vector3(.93*rng.randf_range(.83,1.34),.055,.93*rng.randf_range(.73,1.25))
             _tufts(q,rng.randf_range(.15,.37),4)
     for row in data.solids:
+        if land.number==6 and row.get("name","")=="岩褶": Outcrop.vault(self,row)
         if land.number<=4 and row.get("kind","")=="tree":
             var site:=Vector3((row.x+row.X)*.5,row.y,(row.z+row.Z)*.5)
             _rock(site+Vector3.UP*.07,1.68,.98)
             _tufts(site+Vector3(0,.12,.7),.99,15)
-    _supports(dressing)
+    _supports(buildings.installed)
     if land.number<=2: preload("res://world/foothills.gd").new().build(self)
     if land.number==4:
         var dock:=_patch(Vector3(2.6,2.4,32.))
@@ -118,8 +129,9 @@ func build(surface: Terrain,material: ShaderMaterial,data: Dictionary,dressing: 
         var chunk:=MeshInstance3D.new()
         chunk.name="Banks_%d_%d"%[key.x,key.y]
         chunk.mesh=buckets[key].mesh()
-        chunk.material_override=materials
+        chunk.material_override=buildings.base
         add_child(chunk)
+        if land.number==6: buildings.toggles.append([chunk,key.y<0])
     buckets.clear()
 
 func _rim(p: Vector3,d: Vector3) -> void:
@@ -150,15 +162,21 @@ func _rim(p: Vector3,d: Vector3) -> void:
                 _tufts(sprout+Vector3.UP*.038,rng.randf_range(.25,.78),rng.randi_range(5,13))
     elif land.number==6:
         if rng.randf() < .7:
-            _rock(q+d*1.14-Vector3.UP*rng.randf_range(.23,1.9),1.23,1.57)
+            var tip:=q+d*1.14-Vector3.UP*rng.randf_range(.23,1.9)
+            if p.z<17.:
+                # Lower and widen the exposed rocks under the floating altar.
+                tip.y-=.29+.34*sin(p.x*1.71)
+                _rock(tip,1.78+.52*cos(p.x*1.32),1.87,patch)
+            else:
+                _rock(tip,1.23,1.57,patch)
     elif land.number==4:
         if rng.randf()<.52:
             _tufts(q+side*rng.randf_range(-1.3,1.3)-d*.02,.28,5)
     elif land.number==3 and rng.randf()<.25:
         _rock(q+d*1.6-Vector3.UP*2.3,1.73,1.13)
 
-func _rock(p: Vector3,rx: float,rz: float) -> void:
-    var patch:=_patch(p)
+func _rock(p: Vector3,rx: float,rz: float,patch: Patch=null) -> void:
+    if patch==null: patch=_patch(p)
     var stone:=Color(["465f5b","657265","434f53","66706a","3f514e","343443"][land.number-1])
     var rings: Array=[]
     var h:=maxf(.38,p.y-floor_y+.28)
@@ -172,9 +190,23 @@ func _rock(p: Vector3,rx: float,rz: float) -> void:
             ring.append(p+Vector3(rx*cos(a)*s,y,rz*sin(a)*s))
         rings.append(ring)
     var crown:=p+Vector3.UP*.07
+    var paints:=PackedColorArray()
+    for i in 7: paints.append(stone.darkened(rng.randf()*.19))
+    if land.number in [3,6]:
+        var edge:=PackedVector3Array()
+        for v in rings[1]: edge.append(v-p)
+        Outcrop.fracture(patch,crown,edge,h,paints[0].lightened(.04))
+        # Short satellite stones emerge at the waterline without changing
+        # any of the upstream placement RNG or the walkable deck.
+        if h>.95:
+            for i in [1,5]:
+                var q:=p+edge[i]
+                q.y=floor_y+.09+h*(.16 if i==1 else .25)
+                Outcrop.rock(patch,q,Vector2(rx*.48,rz*.43),q.y-floor_y+.24,paints[i])
+        return
     for i in 7:
         var j: int=(i+1)%7
-        var tint:=stone.darkened(rng.randf()*.19)
+        var tint:=paints[i]
         patch.triangle(crown,rings[0][i],rings[0][j],tint.lightened(.09),4)
         for k in 2:
             var out: Vector3=(rings[k][i]-p)*Vector3(1.,0.,1.)
@@ -221,6 +253,8 @@ func _supports(dressing: Array) -> void:
         var sx:=footprint.size.x*.5*k
         var sz:=footprint.size.z*.5*k
         var top:=center-Vector3.UP*.024
+        if key not in ["Incense1","EastTimeBell","StonePagoda"]:
+            contacts.stamp(center,Vector2(sx,sz)*.99,1.04,.44)
         var patch:=_patch(center)
         var corners:=[top+Vector3(-sx,0.,-sz),top+Vector3(sx,0.,-sz),top+Vector3(sx,0.,sz),top+Vector3(-sx,0.,sz)]
         var foundation:=Color("515e5c") if land.number<=4 else Color("323f49")

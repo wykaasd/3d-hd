@@ -11,7 +11,8 @@
 |extract_kit.py、assembly.py|离线拆件和装配表重建源。资源齐备时无需执行。|
 |terrain.gd、field.gd|多边形、坡面、8 点足圈、寻路、保存和恢复。|
 |stage.gd、framing.gd、people.gd|跟随与俯看的透视相机、路标、剧情人物、闲人、八向朝向、步态和气泡。|
-|architecture.gd、understory.gd|原地替换、地表分块、木石材质、地基、崖岸、药草和船轮。|
+|architecture.gd、understory.gd、outcrop.gd|模型装配、地表分块、地基、崖岸、岩层和血室石台。|
+|contact.gd、relief.gdshaderinc、actor.gdshader|楼层分离的接触影、砖缝和瓦垄的法线、墙根潮痕、人物受光。|
 |grounds.gd、foothills.gd、stone_gate.gd、hermitage.gd|山门、崖顶旗、药院、院落碰撞、岸线和林下草木。|
 |landscaping.gd、dressing.gd|台阶、花台、坡脚、溪岸、药秤、丹炉与血室铁索。|
 |texels.gdshaderinc、paint.gdshaderinc、texel_layout.gd|每米 24 像素，分区主色板、程序材质坐标和亮边。|
@@ -48,6 +49,14 @@
 - `TEXEL_PER_M` 在 project.godot 注册。石木、泥地与瓦面按米制坐标量化，叶片按实际卡片尺寸量化。六个区域各有 28 个基础色样，受光、雾、泛光和源模型色共同形成画面。主角的修正由 `art/hero_face.gd` 在角色贴图首次缓存时应用，原角色图集不变。
 - 导出保留 `*.json`、`*.txt`、所有 GLB 的 Godot 导入结果和本组着色器。以 GL Compatibility 为基准。
 
+## 光影与材质
+
+- 山门清晨和药院白天的天光系数为 0.12，只在半影里补冷色。引擎使用线性输出，镜头在最后一步按最亮通道压缩高光，等比例保留三通道。试用内置 ACES 时毒瘴夜景暗部损失较多，Filmic 在日间加重了雾感。
+- 石砖、木板和瓦垄的接缝按每米 24 个采样点计算坡度。程序模型从世界坐标转到视图，GLB 则先按各轴实际缩放恢复米制坐标。灰泥墙的潮痕和檐下阴影从整面墙起算，窗洞不会重置高度。
+- 切图时以每米 12 个样本烘出静态接触影。地面、2.4 米和 4.8 米层分别存入 R、G、B，上传纹理后释放 CPU 图像。棚架、旗和伞从模型最低 18 厘米提取支脚，药院晒架按实际四个落点单独绘制。主角与同伴的脚影随位置更新。
+- 人物按环境色混合日间 16%、夜间 25%，再读取方向光遮挡和点光衰减。纹理保持最近邻采样。两人重叠时前方同伴临时半透明，离开后恢复当前朝向的受光材质。
+- 室内可见灯使用立方体阴影，室外夜灯在距人物 9 至 14 米间淡出阴影。灯壳放在第 3 层，避开自身点光，保留太阳投影和水面倒影。俯看时关闭局部灯。血室和识海的地板、石壁与支撑按所属房间成组显隐，近景互不穿插，俯看时同时显示。
+
 ## 复测
 
 下列命令从仓库的 tangmen_guiju/game 目录执行，需先由主控完成资源导入。额外截图写到系统临时目录的 tangmen_world_views，不写入存档。图形测试须在有显示器的 OpenGL 会话中执行。
@@ -59,8 +68,9 @@ $godot = 'godot'
 & $godot --headless --path . --script res://world/texel_audit.gd
 & $godot --path . --script res://world/texel_audit.gd
 & $godot --path . --script res://world/test_views.gd
+& $godot --path . --script res://world/test_lighting.gd
 & $godot --rendering-method gl_compatibility --path . --script res://world/test_actor_views.gd
-& $godot --rendering-method gl_compatibility --resolution 1280x720 --path . --script res://world/render_audit.gd
+& $godot --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --path . --script res://world/render_audit.gd
 python -B ./world/check_kit.py --list
 ```
 
@@ -69,6 +79,8 @@ python -B ./world/check_kit.py --list
 Windows 也可运行 `./tests/verify_world.ps1 -Graphics -Engine $godot`。不加 `-Graphics` 时只检查角色帧、路径、物理和材质坐标。图形检查会在系统临时目录下新建独立文件夹，可通过 `-OutputDirectory` 改路径。脚本同时检查日志中的运行时和着色器错误。
 
 `texel_audit.gd` 对有图像 UV 的网格核算纹素面积与三角面世界面积之比。没有贴图 UV 的程序材质按它真实使用的世界、局部或卡片坐标检查，偏离 24 px/m 超过 10% 时失败。图形模式还读取一米标定板的横纵格数。
+
+`test_lighting.gd` 在有显卡的窗口中运行。脚本读取药院的接触影贴图，分别为太阳和药庐的灯加入只投影的挡板，对比实际渲染亮度，并检查同伴重叠、切换房间与俯看时的模型和灯光。只测某个机位时，可在上方 `render_audit.gd` 命令末尾追加 `-- 2O 2F 5F 6J`。两版对比请使用相同参数和顺序，并分开保存输出，保证水波与树影的时刻一致。
 
 `test_views.gd` 在 84 个站点检查身高与构图，在选定的十处白天机位测量亮度大于 0.85 的像素占比。另存无界面全景、仅供核对布局的 90° 顶视图、卷轴、实景地图及归一化坐标。检查点击热区时临时开放所有地标。正常剧情存档和任务锁不受影响。
 

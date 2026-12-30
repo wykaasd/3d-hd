@@ -11,7 +11,7 @@ func build(basin: MeshInstance3D, main: Camera3D, map_id: int, coast: Texture2D)
     render_target_update_mode = SubViewport.UPDATE_DISABLED
     screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
     world_3d = main.get_world_3d()
-    mirror.cull_mask = 1
+    mirror.cull_mask = 1 | 4
     mirror.environment = main.environment
     mirror.near = .24
     mirror.far = 67.

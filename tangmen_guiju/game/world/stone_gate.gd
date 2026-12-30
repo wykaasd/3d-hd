@@ -2,7 +2,7 @@ extends RefCounted
 
 # Coordinates in metres, measured from the middle of the threshold. +Z faces
 # the path. Stone, glazed grey tiles and timber all use the bank's one mesh.
-const STONE := 11
+const STONE := 17
 const TILE := 12
 const WOOD := 5
 const ASH := Color("bcb6a8")
@@ -73,7 +73,7 @@ static func _wing(p, side: int) -> void:
         var a := _point(side,1,edge,0.)
         var b := _point(side,1,edge,1.)
         p.panel(a,b,b+Vector3.DOWN*.16,a+Vector3.DOWN*.16,SLATE,TILE,Vector3.RIGHT*edge)
-    _slope(p, side, 1, 20)
+    _slope(p, side, 1, 10)
 
 static func _tablet(p) -> void:
     const MID := Vector3(0,7.1,0)
@@ -189,7 +189,7 @@ static func _roof(p) -> void:
     p.beam(Vector3(0,8.61,0),Vector3(6.79,.21,.94),BEAM,WOOD)
     for face: int in [-1,1]:
         p.beam(Vector3(0,8.47,.73*face),Vector3(7.02,.19,.26),BEAM,WOOD)
-        _slope(p,0,face,36)
+        _slope(p,0,face,17)
     for side: int in [-1,1]:
         p.beam(Vector3(2.89*side,8.33,0),Vector3(.54,.19,1.84),BEAM,WOOD)
         # Close the hip end with the same profile as the two sloping fields.

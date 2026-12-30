@@ -41,6 +41,7 @@ var art_left:=0
 var map_rows:Array=[]
 var map_number:=0
 var scroll_view:SubViewport
+const Passages=preload("res://world/passages.gd")
 const ScrollMap=preload("res://ui/scroll_map.gd")
 var scroll_map:ScrollMap
 var last_tip:=""
@@ -201,7 +202,7 @@ func _draw():
 	var m=host.mode
 	palette=NIGHT if m in ["title","dead","ending"] or (m=="play" and not daylight) else DAY
 	if m in ["title","dead","ending"]:draw_title(m)
-	elif m=="play":draw_play()
+	elif m in ["play","tour"]:draw_play()
 	elif m in ["help","history","ledger","details"]:draw_book(m)
 	else:draw_menu(m)
 	if host.toast_time>0 and not (m=="play" and host.board_active):
@@ -415,7 +416,7 @@ func map_position(p:Vector3) -> Vector2:
 		return host.field.stage.cam.unproject_position(p+Vector3.UP*.76)
 	return scroll_map.project(p)
 
-func _draw_stations(points:Dictionary,target:String):
+func _draw_stations(points:Dictionary,target:String,exits:Dictionary):
 	var field=host.field
 	var here:=map_position(field.point)
 	var journey=PackedVector2Array([here])
@@ -435,6 +436,9 @@ func _draw_stations(points:Dictionary,target:String):
 		if host.live_map and not active:bg=Color("303c37")
 		if mark:bg=Color("a63c24")
 		if hovered:bg=Color("107467")
+		if exits.has(k):
+			diamond(pt.x,pt.y,22.,Color("66361b"))
+			diamond(pt.x,pt.y,20.,BRASS)
 		if mark or hovered:
 			draw_circle(pt,r+5.,Color("66481aec"),true,-1,true)
 			draw_circle(pt,r+4.,BRASS,true,-1,true)
@@ -493,7 +497,9 @@ func draw_overview(v:Dictionary):
 	rule(60,125,1166,palette.edge)
 	badge(892,61,"mapstyle","M  卷轴图" if host.live_map else "M  实景俯看",160)
 	badge(1070,61,"bird","B  返回近景",155)
-	_draw_stations(points,target)
+	var exits:={}
+	for door in Passages.exits(v.map):exits[door.gate]=Passages.label(door)
+	_draw_stations(points,target,exits)
 	panel(1293,25,281,850,palette.paper)
 	word(1315,74,"地　标",30,palette.title,150,serif)
 	var north:=Vector2(1530,59)
@@ -502,32 +508,38 @@ func draw_overview(v:Dictionary):
 	rule(1314,94,236)
 	var i=0
 	for k in points:
-		var y=106+i*44
+		var y=103+i*mini(44,int(666./points.size()))
 		var key="route:"+k
 		var current=k==target
 		var active=host.can_route(k)
 		var lit=active and hot==key
 		var tone=palette.jade if active else palette.muted
 		if lit or current:
-			wash(1307,y,252,40,palette.selected,palette.selected_end)
+			wash(1307,y,252,mini(40,int(666./points.size())-1),palette.selected,palette.selected_end)
 			tone=CREAM
 		if active:
-			hit(Rect2(1307,y,252,40),key)
+			hit(Rect2(1307,y,252,mini(40,int(666./points.size())-1)),key)
 			diamond(1320,y+20,4.5,tone)
 		word(1330,y+27,k,20,tone,24,heavy,HORIZONTAL_ALIGNMENT_CENTER)
-		word(1367,y+27,points[k].label,20,tone,163)
-		if active:word(1530,y+27,"›",26,tone)
+		if exits.has(k):
+			var arrow:String="→"+exits[k]
+			var w=tw(arrow,15,regular)
+			fit_word(1358,y+26,points[k].label,18,tone,173-w,regular,13)
+			word(1538-w,y+26,arrow,15,CREAM if (lit or current) else palette.hint,w+3)
+		else:word(1367,y+27,points[k].label,20,tone,163)
+		if active and not exits.has(k):word(1530,y+27,"›",26,tone)
 		i+=1
 	rule(1314,780,236)
 	word(1318,815,"点选高亮地标寻路",20,palette.jade,235)
-	word(1318,847,"抵达后按 E 确认行动",18,palette.muted,237)
+	word(1318,847,"N 打开宗门舆图" if host.tour.active else "抵达后按 E 确认行动",18,palette.muted,237)
 	var info="前往  "+host.point_label(target)
+	if host.tour.active and host.tour.leg=="":info="附近  "+host.point_label(target)
 	if host.walking!="":info="赶往  "+host.point_label(host.walking)
 	elif host.field.near(target):info="已到  "+host.point_label(target)
 	rule(60,808,1166,palette.edge)
 	diamond(77,835,7,vermilion)
 	word(96,842,info,21,palette.title,420)
-	word(531,842,"WASD 移动　　G 前往目标　　B / Esc 返回",20,palette.text,690,null,HORIZONTAL_ALIGNMENT_RIGHT)
+	word(531,842,"N 跨图寻路　　B / Esc 返回" if host.tour.active else "WASD 移动　　G 前往目标　　B / Esc 返回",20,palette.text,690,null,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func draw_goal(v:Dictionary):
 	var goal=str(v.get("goal","")) if v.get("goal","")!="" else str(v.title)
@@ -549,7 +561,9 @@ func draw_goal(v:Dictionary):
 	fit_word(73,108,goal,24,palette.text,w-58,regular,18)
 	if status!="":fit_word(74,142,status,19,palette.jade,w-61)
 	hit(Rect2(28,26,w,h),"details")
-	if not v.remote:badge(1222,26,"bird","B  俯看",105)
+	if not v.remote:
+		badge(1080,26,"world","N  宗门图",132)
+		badge(1222,26,"bird","B  俯看",105)
 	badge(1337,26,"book","Tab  药簿",112)
 	badge(1459,26,"pause","Esc  暂停",107)
 	if not v.remote and not host.large():draw_mini(v)
@@ -561,6 +575,10 @@ func draw_goal(v:Dictionary):
 		word(574,241,title,34,Color(CREAM,c),452,serif,HORIZONTAL_ALIGNMENT_CENTER)
 
 func draw_play():
+	if host.tour.talking:return
+	if host.tour.active:
+		if host.browse:draw_overview({"map":host.field.map_number,"goal":"点选本地图的任意地标","title":"游历"})
+		return
 	var v=host.run.v
 	if host.browse:
 		draw_overview(v)

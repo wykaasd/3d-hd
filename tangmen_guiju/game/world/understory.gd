@@ -135,6 +135,7 @@ func build(architecture: Architecture,data: Dictionary) -> void:
     buckets.clear()
 
 func _rim(p: Vector3,d: Vector3) -> void:
+    if (land.number==1 and p.z<=0.) or (land.number==2 and p.z>61.):return
     if land.number==1 and p.x<20. and p.z>=48.: return
     if land.number==2 and p.z>=33. and p.z<=51. and p.x>=30. and p.x<54.: return
     var q:=p+d*1.49

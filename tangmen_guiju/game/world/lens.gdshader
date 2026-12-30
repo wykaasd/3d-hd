@@ -14,7 +14,7 @@ uniform bool sidebar=false;
 uniform float bloom=0.;
 uniform float focus_depth=38.;
 uniform float shafts=0.;
-uniform float skylight=0.;
+uniform bool daylight=false;
 uniform vec3 tint : source_color;
 void vertex() {
     POSITION = vec4(VERTEX.xy,1.,1.);
@@ -88,36 +88,22 @@ void fragment(){
         float beam=pow(.5+.5*sin(u*19.3+.8*sin(u*37.)),5.)*.58
                   +pow(.5+.5*sin(u*45.1),9.)*.2+.18;
         float fog=1.-smoothstep(.0,.7,uv.y);
-        col+=tint*beam*shafts*fog*.079;
+        // Keep the sun shafts in the distant mist, away from the dark
+        // cavities in the hero plane. The environment supplies the shoulder.
+        float far_air=smoothstep(4.,31.,delta);
+        col+=tint*beam*shafts*fog*.056*far_air;
         float luma=dot(col,vec3(.213,.715,.072));
-        col=mix(vec3(luma),col,skylight>0.?.965:1.035);
-        // Cool the penumbra, let only the highlights turn amber.
-        float shade=1.-smoothstep(.11,.56,luma);
-        float sun=smoothstep(.56,.93,luma);
-        // Lift only the sunlit end of the curve, preserving channel ratios.
-        if(skylight>0.){
-            col=(col-.415)*1.16+.419+shine*.70;
-            float reflected=1.-smoothstep(8.,28.,delta);
-            float sunlight=smoothstep(.49,.815,luma);
-            col*=1.+(.105+.213*reflected)*sunlight;
-        }
-        else col=(col-.31)*(night?1.08:1.055)+.31+shine;
-        col+=shade*(night?vec3(.020,.032,.068):vec3(.029,.065,.084));
-        if(!night) col+=vec3(.039,.018,-.015)*sun;
+        col=mix(vec3(luma),col,daylight?1.08:1.055);
+        float lit=smoothstep(.38,.84,luma);
+        vec3 shadow=night?vec3(.009,.014,.037):vec3(.018,.009,.013);
+        float near_ink=1.-smoothstep(.0,.40,luma);
+        col=mix(col,shadow,near_ink*(night?.27:.56)*(1.-.76*far_air));
+        col+=(night?.8:.48)*shine;
+        if(daylight) col+=vec3(.041,.023,.0)*lit;
         col*=1.-(night?.22:.19)*border;
-        vec3 air=night?vec3(.06,.10,.19):vec3(.82,.94,1.);
-        if(red) air=vec3(.20,.026,.058);
-        if(spirit) air=vec3(.025,.16,.22);
-        col=mix(col,air,.012+fog*(skylight>0.?.038:.065)+.048*border);
-        if(damp) col=mix(col,vec3(.09,.15,.24),.035);
+        if(damp) col=mix(col,vec3(.09,.15,.24),.024);
         col+=.39*vec3(.52,1.,.91)*bloom;
-        // Bounce is strongest in the penumbra. Preserve the hue of sunlit plaster.
-        float bounce=(1.-smoothstep(.18,.49,luma))*smoothstep(.02,.22,luma);
-        col+=skylight*bounce*vec3(.04,.10,.14);
-        float peak=max(col.r,max(col.g,col.b));
-        float room=skylight>0.?.092:.11;
-        if(peak>.89) col*=(.89+room*(1.-exp(-1./room*(peak-.89))))/peak;
-        ALBEDO=col;
+        ALBEDO=max(col,vec3(0.));
     }
     ALPHA=1.;
 }

@@ -4,7 +4,10 @@ const Run = preload("res://core/run.gd")
 const Ink = preload("res://ui/ink.gd")
 const Audio = preload("res://sound/ambient.gd")
 const Board = preload("res://ui/board.gd")
-const MAPS = ["百机坪","百毒谷前院","百毒谷后山","唐门外堡","药庐内室","月圆血室"]
+const MAPS = preload("res://world/passages.gd").NAMES
+const RoadHud=preload("res://ui/roads.gd")
+var tour:=preload("res://world/journey.gd").new()
+var roads:RoadHud
 const SLOT = ["一","二","三"]
 const TRAIL_PAGE = 6
 var run
@@ -90,6 +93,15 @@ func _ready():
 	board.hide()
 	board.chosen.connect(board_choice)
 	board.hovered.connect(board_tip)
+	roads=RoadHud.new()
+	roads.tour=tour
+	layer.add_child(roads)
+	roads.paper.connect(func():audio.play("paper"))
+	roads.pause.connect(back)
+	roads.local_map.connect(toggle_view)
+	tour.departed.connect(_leave_story)
+	tour.returned.connect(_resume_story)
+	tour.crossed.connect(_crossing)
 	title()
 	enabled=true
 	var harness="res://tests/full_run.gd" if OS.get_cmdline_user_args().has("--campaign") else "res://tests/playback.gd"
@@ -109,6 +121,7 @@ func prefs():
 	cfg.save("user://settings.cfg")
 
 func title():
+	roads.clear()
 	if field:
 		field.queue_free()
 		field=null
@@ -145,9 +158,10 @@ func show_menu(which:String):
 		overlay_origin="play"
 		auto_time=-1.
 		focused_board=false
-		if field:run.last_position=field.position_data()
+		if field:_remember_position()
 	if which in ["pause","title","dead","ending"]: overlay_origin=which
 	parent_page=mode
+	roads.hide()
 	mode=which
 	menu=[]
 	first=0
@@ -160,6 +174,7 @@ func show_menu(which:String):
 		"title":
 			if slots.has("auto"):row("load:auto","再续前缘",slots.auto)
 			row("new","初入蜀中","从青石山道启程")
+			row("tour","游历宗门","六图自由往来，独立于剧情存档")
 			row("records","读取存档","自动记录与三个手动位置")
 			row("help","操作指引")
 			row("settings","声音与画面")
@@ -240,6 +255,7 @@ func show_menu(which:String):
 	ink.queue_redraw()
 
 func start_screen(restore:bool=false):
+	roads.clear()
 	ink.clear_hits()
 	mode="play"
 	board_active=false
@@ -294,6 +310,9 @@ func start_screen(restore:bool=false):
 	ink.set_text(page)
 	if not run.write_ok:status_message("自动记录写入失败，请检查存档目录")
 	run.last_position=field.position_data()
+	tour.bind(field,page.map,page.at)
+	if restore and not page.remote and not run.excursion.is_empty():tour.restore(run.excursion)
+	roads.visible=can_explore()
 	if old_scene!=page.act or change or restore:
 		theatre=0. if low_motion else 1.6
 		old_scene=page.act
@@ -350,14 +369,17 @@ func flip_page(dir:int):
 	ink.queue_redraw()
 
 func can_act(a:Dictionary)->bool:
+	if tour.active:return false
 	return bool(run.v.remote) or field.near(str(a.get("at",run.v.at)))
 
 func current_target()->String:
+	if tour.active:return tour.leg if tour.leg!="" else tour.nearest_pin()
 	if focus<items.size() and not items[focus].get("disabled",false):
 		return items[focus].get("at",run.v.at)
 	return run.v.at
 
 func can_route(at:String)->bool:
+	if tour.active:return field.terrain.anchors.has(at)
 	if mode!="play" or board_active or run.v.remote:return false
 	if not atlas[run.v.map-1].points.has(at):return false
 	return at==run.v.at or action_at(at)>=0
@@ -371,6 +393,10 @@ func action_at(at:String)->int:
 
 func travel(at:String):
 	if not can_route(at):return
+	if tour.active:
+		if browse:toggle_view()
+		tour.go(field.map_number,at)
+		return
 	var target_index=action_at(at)
 	if target_index>=0:
 		focus=target_index
@@ -388,10 +414,10 @@ func travel(at:String):
 		status_message("暂时不能从这里过去。请先回到路面。")
 
 func point_label(at:String)->String:
-	return atlas[run.v.map-1].points.get(at,{}).get("label",at)
+	return atlas[field.map_number-1].points.get(at,{}).get("label",at)
 
 func select_action(id:String):
-	if mode!="play" or browse:return
+	if mode!="play" or browse or tour.active or roads.chart or tour.talking:return
 	if pager<ink.text_pages.size()-1:
 		flip_page(1)
 		return
@@ -439,6 +465,9 @@ func pad_key(e:InputEventJoypadButton)->int:
 
 func _input(e:InputEvent):
 	if not enabled or leaving:return
+	if mode in ["play","tour"] and _tour_input(e):
+		get_viewport().set_input_as_handled()
+		return
 	if e is InputEventMouseMotion:
 		var hit=ink.hit_at(e.position)
 		ink.hot=hit
@@ -515,11 +544,14 @@ func _input(e:InputEvent):
 
 func _process(dt:float):
 	if not enabled or leaving:return
-	music.duck=mode not in ["title","ending","play"]
+	music.duck=mode not in ["title","ending","play","tour"]
 	age+=dt
 	toast_time=maxf(0.,toast_time-dt)
 	ink.queue_redraw()
-	if mode!="play":return
+	if mode not in ["play","tour"]:return
+	roads.visible=can_explore() and not browse
+	roads.refresh(dt)
+	if roads.chart:return
 	theatre=maxf(0.,theatre-dt)
 	if auto_time>0:
 		auto_time-=dt
@@ -529,9 +561,9 @@ func _process(dt:float):
 				if not a.get("disabled",false):
 					select_action(a.id)
 					break
-	if mode!="play" or board_active:return
+	if mode not in ["play","tour"] or board_active:return
 	var d=Vector2.ZERO
-	if not run.v.remote:
+	if tour.active or not run.v.remote:
 		d=Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
 		if not Input.get_connected_joypads().is_empty():
 			var j=Input.get_connected_joypads()[0]
@@ -539,11 +571,14 @@ func _process(dt:float):
 			if stick.length()>.20:d=stick
 	if d.length_squared()>.001:walking=""
 	# 只移动地标光圈，人物仍在剧情指定的位置。
-	var target=walking if walking!="" else current_target()
-	field.highlight(run.v.at if run.v.remote else target)
 	var prev=field.point
 	var sprint=Input.is_key_pressed(KEY_SHIFT)
-	field.drive(d,dt,sprint)
+	if tour.active:
+		if not browse:tour.drive(d,dt,sprint)
+	else:
+		var target=walking if walking!="" else current_target()
+		field.highlight(run.v.at if run.v.remote else target)
+		tour.drive(d,dt,sprint,can_explore() and not browse)
 	if walking!="" and field.destination=="":
 		if field.near(walking):
 			audio.play("open")
@@ -563,8 +598,8 @@ func _notification(code):
 
 func finish(exit_code:int=0):
 	leaving=true
-	if field and run.s.ending.is_empty() and run.fail_msg=="":
-		run.last_position=field.position_data()
+	if field and not tour.standalone and run.s.ending.is_empty() and run.fail_msg=="":
+		_remember_position()
 		run.save("auto")
 	if audio:audio.queue_free()
 	if music:music.queue_free()
@@ -586,6 +621,7 @@ func make_pages(which:String):
 	elif which=="help":
 		ledger_rows=[
 			["寻路","WASD 移动，Shift 跑步。点带箭头的选项，或按 G 前往选中行动的地点。B 打开卷轴，M 切换实景，可点选高亮地标。B 或 Esc 返回，抵达后再按 E 确认。"],
+			["游历","在题屏选择「游历宗门」可以独立走遍六图。主线允许走动时，按 N 选区域与地标，Enter 动身。门口按 F 通行，靠近门人按 C 交谈，G 循路返回主线。"],
 			["选择","用鼠标或数字键点选。↑ ↓ 选项，Enter 确认。滚轮或 Q / R 换组选项。长页先翻完对白再作选择。"],
 			["棋盘","点亮格或选指令。方向键按机关走格，空格等待一拍。战斗先选落点再出招。手柄方向键、A 确认、B 返回、X 等待。"],
 			["药簿","Tab 看物证和战备，L 重读见闻，I 查看当前所有行动的说明。按住 V 查看怀疑读数。51 起留意，81 起重查，任意一笔满百都会提前夺舍。"],
@@ -622,6 +658,7 @@ func make_pages(which:String):
 
 func close_overlay():
 	mode="play"
+	roads.visible=can_explore() and not browse
 	focus=clampi(saved_sel,0,maxi(0,items.size()-1))
 	first=saved_first
 	ink.clear_hits()
@@ -633,6 +670,9 @@ func back():
 	audio.play("cancel")
 	match mode:
 		"title","ending","dead":return
+		"tour":
+			if browse:toggle_view()
+			else:title()
 		"play":
 			if browse:
 				toggle_view()
@@ -654,8 +694,9 @@ func status_message(line:String,duration:=2.4):
 	toast_time=duration
 
 func toggle_view():
-	if mode!="play" or board_active or run.v.remote:return
+	if not can_explore() or roads.chart:return
 	browse=not browse
+	roads.visible=not browse
 	live_map=false
 	if browse:ink.prepare_overview()
 	ink.clear_hits()
@@ -671,6 +712,9 @@ func command(key:String):
 		"action":select_action(arg)
 		"select":
 			if mode=="play" and arg.is_valid_int() and int(arg)<items.size():select_action(items[int(arg)].id)
+		"tour":_tour_start()
+		"world":
+			if can_explore():roads.toggle_chart()
 		"new":
 			if slots.has("auto"):show_menu("new")
 			else:command("fresh")
@@ -684,7 +728,7 @@ func command(key:String):
 				status_message("主档不可用，已从备份恢复" if run.recovered.has(arg) else "已读入这段旧事")
 			else:status_message("这份记录暂时无法读取。")
 		"write":
-			if mode=="play":run.last_position=field.position_data()
+			if mode=="play":_remember_position()
 			refresh_slot(arg)
 			slot_to_write=arg
 			if slots.has(arg):show_menu("overwrite")
@@ -726,7 +770,7 @@ func command(key:String):
 		"scroll":scroll_choices(int(arg))
 		"bird":toggle_view()
 		"mapstyle":
-			if mode=="play" and browse:
+			if mode in ["play","tour"] and browse:
 				live_map=not live_map
 				ink.clear_hits()
 				ink.queue_redraw()
@@ -753,3 +797,95 @@ func command(key:String):
 		_:show_menu(op)
 	if op not in ["action","select","exit","warp","route","prev","next","scroll","back","flip","bird","prevtext"]:audio.play("move")
 	ink.queue_redraw()
+
+func can_explore() -> bool:
+	return mode=="tour" or (mode=="play" and not board_active and not run.v.get("remote",false) and auto_time<=0.)
+
+func _tour_start() -> void:
+	# Entering directly from the title never calls Run.fresh or Run.save.
+	mode="tour"
+	board_active=false
+	ink.clear_hits()
+	browse=false
+	live_map=false
+	walking=""
+	field=load("res://world/field.gd").new()
+	add_child(field)
+	field.low_motion=low_motion
+	field.enter_map(1,"A")
+	field.set_stage("A",[],"晨","")
+	tour.bind(field)
+	roads.show()
+	audio.stage(1,"晨")
+	music.cue("jade")
+	ink.daylight=true
+
+func _remember_position() -> void:
+	if tour.standalone:return
+	run.excursion=tour.snapshot()
+	if not tour.active:run.last_position=field.position_data()
+
+func _leave_story() -> void:
+	if mode!="play":return
+	run.last_position=field.position_data()
+	tour.story_pin=current_target()
+	walking=""
+	ink.clear_hits()
+	theatre=0.
+
+func _resume_story() -> void:
+	if mode!="play":return
+	run.excursion={}
+	run.last_position=field.position_data()
+	var v=run.v
+	field.set_stage(v.at,v.get("cast",[]),v.get("fx",""),v.get("cue",""))
+	field.highlight(current_target())
+	ink.set_text(v)
+	ink.clear_hits()
+	audio.stage(v.map,v.get("fx",""))
+	audio.play("open")
+	music.cue("blood" if v.act=="第四幕" else ("kiln" if v.act in ["第二幕","第三幕"] or v.get("fx","")=="夜" else "jade"))
+	roads.show_note("已回主线　"+point_label(tour.story_pin))
+
+func _crossing(region:int,light:String) -> void:
+	ink.daylight=region in [1,2,4] and light!="夜"
+	ink.clear_hits()
+	audio.stage(region,light)
+	audio.play("warp")
+	music.cue("blood" if region==6 else ("kiln" if region in [3,5] else "jade"))
+	if mode=="play":_remember_position()
+
+func _tour_input(e:InputEvent) -> bool:
+	if not can_explore():return false
+	if e is InputEventMouse:
+		if browse:return false
+		if roads.mouse(e):return true
+		if tour.active:
+			if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_RIGHT:back()
+			return true
+		return false
+	var k:=0
+	if e is InputEventKey and e.pressed and not e.echo:k=e.keycode
+	elif e is InputEventJoypadButton and e.pressed:k=pad_key(e)
+	else:return false
+	if k==KEY_F11:return false
+	if k==KEY_N and browse:toggle_view()
+	if not browse and roads.key(k):
+		if tour.talking:walking=""
+		return true
+	if not tour.active:return false
+	match k:
+		KEY_ESCAPE:back()
+		KEY_B:toggle_view()
+		KEY_M:
+			if browse:command("mapstyle")
+		KEY_G:
+			if browse:toggle_view()
+			tour.home()
+		KEY_F5:
+			if mode=="play":command("write:1")
+		KEY_F9:
+			if mode=="play":command("load:1")
+		KEY_F1:
+			if mode=="play":show_menu("help")
+	return true

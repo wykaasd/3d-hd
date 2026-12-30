@@ -6,8 +6,8 @@ extends RefCounted
 # Per-map midtones for slate, loam, needles and lacquer. Each ramp goes
 # from cool shadow through its local midtone to warm sunlit highlights.
 const MIDTONES := [
-    ["79878e", "ae7b49", "728e36", "bc6241"],
-    ["788783", "a4815b", "699045", "b36b42"],
+    ["586577", "c38942", "60932b", "b94c27"],
+    ["50696c", "c28d43", "46892a", "ae4722"],
     ["688192", "987966", "468973", "ae6656"],
     ["86818a", "ae7d51", "989147", "d46539"],
     ["737d98", "9e765e", "4f8870", "b55848"],
@@ -18,8 +18,8 @@ static func pigments(region: int) -> ImageTexture:
     var chart := Image.create_empty(7,4,false,Image.FORMAT_RGB8)
     for row in rows.size():
         var ink := Color(rows[row])
-        var shadow := Color("0f192b").lerp(ink,.036)
-        var light := Color("fff0cd").lerp(ink,.065)
+        var shadow := Color("0c0918").lerp(ink,.012)
+        var light := Color("ffe5a7").lerp(ink,.054)
         for col in 7:
             chart.set_pixel(col,row,shadow.lerp(ink,col/3.) if col < 3 else ink.lerp(light,(col-3)/3.))
     return ImageTexture.create_from_image(chart)
@@ -30,7 +30,7 @@ static func panel_edges(vertices: PackedVector3Array, style: PackedVector2Array)
     var i := 0
     while i + 5 < vertices.size():
         var kind := int(style[i].x)
-        if kind == 7 or kind >= 14:
+        if kind == 7 or kind in [14,15,16]:
             i += 3
             continue
         # Patch.panel() emits consecutive triangles. The old box meshes

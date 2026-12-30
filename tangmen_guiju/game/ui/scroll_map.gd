@@ -8,7 +8,7 @@ const PARCHMENT := Color("f7e7c1")
 const ROUGE := Color("a3442e")
 const GOLD := Color("d4a556")
 const ROUTES := {
-    1:["ABCDEFGIM","IJA","IKL","KH"],
+    1:["ABCDEFGIM","IJA","IKL","KH","BQ","CONP","FNH"],
     2:["AOJCDM","OBIF","IGH","EFB","FNJO","OKL","KM"],
     3:["ABDEFGHIJKL","CBN","DM","MK"],
     4:["ABCD","DFGHJ","EI","DEMNKL","IH"],
@@ -306,12 +306,26 @@ func _sites() -> void:
         1:
             _bridge(Vector2(33,33),Vector2(69,33),32.)
             _bridge(Vector2(24,51),Vector2(72,51),9.)
-            _house(Vector2(51,9.),1.19,2)
+            _bridge(Vector2(81.,-1.35),Vector2(81.,3.),12.)
+            _house(Vector2(16.5,18.8),1.32,2)
+            _house(Vector2(51.,9.),1.19,2)
+            _house(Vector2(37.5,11.5),.82,1)
+            _house(Vector2(63.5,12.),.85)
+            var ring:=_at(51.,18.)
+            for radius in [30.,25.]:
+                draw_arc(ring,radius,0.,TAU,32,Color("91562d"),1.65,true)
+            for x in [40.5,61.5]:
+                for z in [17.,19.5,22.]:
+                    var pole:=_at(x,z)
+                    draw_line(pole,pole-Vector2(0,12),INK,3.,true)
+                    draw_circle(pole-Vector2(0,12),3.5,ROUGE,true,-1,true)
+            for x in [47.,55.]: _flag(Vector2(x,24.))
             _gate(Vector2(7.5,52.5),1.14)
             _flag(Vector2(76.5,4.5))
             _flag(Vector2(16.5,34.8))
             for i in 4: _tree(_at(69.+i*1.34,11.),24.+4.*i)
         2:
+            _bridge(Vector2(45.,59.),Vector2(45.,64.),12.)
             _cascade(_at(30.5,9.))
             for x in [10.5,16.5,22.5,28.5]:
                 for z in [13.5,28.5]:

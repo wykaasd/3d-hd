@@ -21,6 +21,7 @@ var installs := 0
 var blockers := 0
 var static_batches := 0
 var installed: Array[MeshInstance3D] = []
+var bamboo_tips := PackedVector3Array()
 var toggles: Array = []
 var inscriptions: Array[Label3D] = []
 var previous_plane := -1
@@ -76,6 +77,7 @@ func build(soil: Terrain,white: Node3D,world: Dictionary) -> void:
     palette.assign([base,wood,pine,soul,rustic,facade])
     var chart := Texels.pigments(land.number)
     for skin in palette:
+        preload("res://world/tiles.gd").bind(skin)
         skin.set_shader_parameter("pigments",chart)
         skin.set_shader_parameter("chamber",land.number==6)
     var plans: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/sets.json"))
@@ -185,6 +187,19 @@ func _terrain(white: Node3D,data: Dictionary,skip: Dictionary,imported: bool) ->
             pigment=pigment.lerp(Color("c7976c"),.68)
         if land.number>=5 and floor_piece: pigment=pigment.darkened(.13)
         var bounds: AABB = part.global_transform*part.get_aabb()
+        # Keep the stems and actual landing geometry. Old radial leaf slabs
+        # are flat placeholder meshes. Use their centres as leaf card anchors.
+        if not floor_piece and spec.get("name","") in ["竹梢·披针叶","剑叶"]:
+            var tip := bounds.get_center()
+            if spec.name=="剑叶":
+                tip.x=spec.outline[0][0]
+                tip.z=spec.outline[0][1]
+                if not bamboo_tips.is_empty() and bamboo_tips[-1].distance_squared_to(tip)<.04:
+                    part.visible=false
+                    continue
+            bamboo_tips.append(tip)
+            part.visible=false
+            continue
         if not floor_piece: contacts.solid(bounds,str(spec.get("name","")))
         var location := bounds.get_center()
         var key := batch_key(location,13.)
@@ -242,35 +257,9 @@ func _shadow_map() -> void:
         var top_left := (Vector2(middle.x,middle.z)+Vector2(16.,16.)-extent)*4.
         var rect := Rect2i(Vector2i(top_left),Vector2i((extent*8.).ceil())).grow(4)
         mask.fill_rect(rect,Color.RED)
-    if land.number <= 2: _wear_paths(mask)
+    if land.number <= 2: preload("res://world/trails.gd").paint(land.number,mask)
     coast = ImageTexture.create_from_image(mask)
     base.set_shader_parameter("coast",coast)
-
-# Foot traffic shares the same graph as the route guide. Stamp each unique
-# segment once and keep the strongest wear where two paths meet.
-func _wear_paths(mask: Image) -> void:
-    var seen := {}
-    for id in land.anchors.values():
-        var path := land.graph.get_id_path(land.anchors.A,id)
-        for i in range(1,path.size()):
-            var key := Vector2i(mini(path[i-1],path[i]),maxi(path[i-1],path[i]))
-            if seen.has(key): continue
-            seen[key] = true
-            var from: Vector3 = land.positions[key.x]
-            var to: Vector3 = land.positions[key.y]
-            var a := Vector2(from.x+16.,from.z+16.)*4.
-            var b := Vector2(to.x+16.,to.z+16.)*4.
-            var area := Rect2i(Vector2i(a.min(b)),Vector2i((a-b).abs())+Vector2i.ONE).grow(8)
-            area = area.intersection(Rect2i(Vector2i.ZERO,mask.get_size()))
-            for y in range(area.position.y,area.end.y):
-                for x in range(area.position.x,area.end.x):
-                    var p := Vector2(x+.5,y+.5)
-                    var closest := Geometry2D.get_closest_point_to_segment(p,a,b)
-                    var weight := 1.-smoothstep(1.8,8.,p.distance_to(closest))
-                    if weight <= 0.: continue
-                    var ink := mask.get_pixel(x,y)
-                    ink.b = maxf(ink.b,weight)
-                    mask.set_pixel(x,y,ink)
 
 # Story actors keep fixed world positions until the next stage change.
 # Set these once when the cast changes instead of uploading on every tick.

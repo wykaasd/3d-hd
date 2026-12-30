@@ -12,6 +12,11 @@ func _run() -> void:
     if OS.get_environment("TEMP").is_empty(): path = "user://tangmen_world_views"
     DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path))
     var requested := OS.get_cmdline_user_args()
+    var cards:=requested.has("--cards")
+    if cards:
+        path="res://ui/regions"
+        DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path))
+        requested=PackedStringArray(["1N","2O","3E","4A","5F","6J"])
     for n in range(1,7):
         var selected := PackedStringArray()
         for tag in requested:
@@ -45,7 +50,13 @@ func _run() -> void:
                 await process_frame
             await RenderingServer.frame_post_draw
             var pic := root.get_texture().get_image()
-            pic.save_png(path.path_join(str(n)+key+".png"))
+            if cards:
+                var width:=pic.get_width()
+                var height:=roundi(width*.401)
+                pic=pic.get_region(Rect2i(0,int((pic.get_height()-height)*.46),width,height))
+                pic.resize(512,206,Image.INTERPOLATE_LANCZOS)
+                pic.save_png(path.path_join(str(n)+".png"))
+            else:pic.save_png(path.path_join(str(n)+key+".png"))
             var camera := field.stage.cam
             var h := camera.unproject_position(p+Vector3.UP*1.1).y / float(root.get_visible_rect().size.y)
             print("SHOT ",n,key," center=",snappedf(h,.001)," draw=",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))

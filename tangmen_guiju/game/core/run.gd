@@ -16,6 +16,7 @@ var trail := []
 var entries := []
 var marks := []
 var last_position := []
+var excursion := {}
 var fail_msg := ""
 var root := "user://saves/"
 var write_ok := true
@@ -38,6 +39,7 @@ func fresh() -> void:
 	trail = []
 	fail_msg = ""
 	last_position = []
+	excursion = {}
 	parts[0].apply(s,"_start")
 	update_view()
 	checkpoint(true)
@@ -71,6 +73,7 @@ func commit(id:String, pos:Array=[]) -> bool:
 	if s.is_empty() or not fail_msg.is_empty() or not s.ending.is_empty(): return false
 	var act = choice(id)
 	if act.is_empty() or act.get("disabled",false):return false
+	excursion.clear()
 	last_position=pos.duplicate()
 	before=snap()
 	var oldmap:int = v.map
@@ -113,12 +116,13 @@ func commit(id:String, pos:Array=[]) -> bool:
 
 func snap()->Dictionary:
 	var label = "终局 · "+s.ending if s.ending!="" else v.get("act","") + " · " + v.get("title","")
-	return {"s":s.duplicate(true),"pos":last_position.duplicate(),"log":entries.duplicate(true),"marks":marks.duplicate(),"name":label}
+	return {"s":s.duplicate(true),"pos":last_position.duplicate(),"excursion":excursion.duplicate(true),"log":entries.duplicate(true),"marks":marks.duplicate(),"name":label}
 func rewind(data:Dictionary) -> bool:
 	if data.is_empty():return false
 	var d=data.duplicate(true)
 	s=d.s
 	last_position=d.pos
+	excursion=d.get("excursion",{}) if preload("res://world/passages.gd").valid_save(d.get("excursion")) else {}
 	marks=d.marks
 	entries=d.log
 	fail_msg=""

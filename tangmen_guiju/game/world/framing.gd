@@ -14,11 +14,13 @@ static func landmarks(terrain,installed: Array) -> PackedVector3Array:
         var bounds:AABB=part.transform*part.mesh.get_aabb()
         for i in 8: points.append(bounds.get_endpoint(i))
     match terrain.number:
-        1: points.append(Vector3(8.,-3.2,65.))
+        1:
+            points.append(Vector3(8.,-3.2,65.))
+            points.append(Vector3(81.,5.,-13.))
         2:
             points.append(Vector3(25.6,24.,2.3))
             points.append(Vector3(34.7,23.,-1.))
-            points.append(Vector3(45.,-.6,63.))
+            points.append(Vector3(45.,-.6,72.))
         5: points.append(Vector3(45.,-2.,70.8))
         6: points.append(Vector3(45.,-1.1,65.))
     return points

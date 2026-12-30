@@ -105,7 +105,7 @@ func _approach() -> void:
 func _mountainside() -> void:
     for key in bank.land.positions:
         var p: Vector3 = bank.land.positions[key]
-        if p.z>=48. or (p.x>31. and p.x<71. and p.z>19.): continue
+        if p.z<=0. or p.z>=48. or (p.x>31. and p.x<71. and p.z>19.): continue
         for e in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
             if bank.land.positions.has(key+e.x+32*e.y): continue
             var side := Vector3(e.x,0.,e.y)

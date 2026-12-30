@@ -229,4 +229,5 @@ func follow(p: Vector3,dir: Vector2,moving: bool,meters: float,wide: bool,dt: fl
         if breadcrumb[i].visible: breadcrumb[i].scale = Vector3.ONE*(1.+.42*sin(time*7.-float(i)))
     look.tick(p,wide,time,dt,(cam.global_position-p).dot(cam.global_transform.basis.z),reduced)
     people.actor_wash=look.actor_wash
+    people.reduced=reduced
     people.tick(p,dir,moving,meters,wide,dt,running,cam.transform.basis.y)

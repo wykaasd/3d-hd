@@ -6,13 +6,13 @@ var rng := RandomNumberGenerator.new()
 var batches := {}
 var material := ShaderMaterial.new()
 var region := 0
-var pine_materials := {}
 var seed_points := PackedVector3Array()
 
-func plant(land: Terrain, pieces: Array) -> void:
+func plant(land: Terrain, pieces: Array, bamboo_tips: PackedVector3Array) -> void:
     region = land.number
     rng.seed = 87061+region*17
     material.shader = preload("res://world/foliage.gdshader")
+    preload("res://world/tiles.gd").bind(material,true)
     material.set_shader_parameter("pigments",preload("res://world/texel_layout.gd").pigments(region))
     for tree in pieces:
         if not tree.name.ends_with("_OldPine"): continue
@@ -33,11 +33,12 @@ func plant(land: Terrain, pieces: Array) -> void:
             for link in land.graph.get_point_connections(key):
                 if outside.dot(land.positions[link]-p)>1.: ramp=true
             if ramp or (region==3 and p.y>1.) or (region==4 and p.y<1.): continue
+            if (region==1 and p.z<=0.) or (region==2 and p.z>61.): continue
             if region==1 and p.x<19. and p.z>=48.: continue
             if region==2 and p.x>=30. and p.x<54. and p.z>=33. and p.z<=51.: continue
             _verge(p,outside)
     if region==1:
-        for row in [[-8.,1.,46.,62.,-.2,10.,16],[-7.,.5,59.,68.,-.16,1.85,23],[13.,21.,56.,68.,-.17,1.63,26],[15.5,21.,54.,63.,-.2,9.,16],[-4.,4.,24.,46.,1.,11.,22],[2.,31.,19.,22.,.2,9.,20],[2.,11.,46.6,49.,.15,2.62,14],[2.,11.,48.4,49.4,.08,.92,18],[69.,74.,.8,20.,4.,11.,20],[89.3,95.,-1.,22.,4.,12.,19]]:
+        for row in [[-8.,1.,46.,62.,-.2,10.,16],[-7.,.5,59.,68.,-.16,1.85,23],[13.,21.,56.,68.,-.17,1.63,26],[15.5,21.,54.,63.,-.2,9.,16],[-4.,4.,24.,46.,1.,11.,22],[1.,6.,20.,22.,1.,7.,4],[6.,9.,19.,21.6,2.2,3.05,4],[23.4,27.,19.,21.6,2.2,3.05,5],[27.,30.,18.,20.,.2,6.,3],[2.,11.,46.6,49.,.15,2.62,14],[2.,11.,48.4,49.4,.08,.92,18],[69.,74.,.8,20.,4.,11.,20],[89.3,95.,-1.,22.,4.,12.,19]]:
             _thicket(row)
     elif region==2:
         for row in [[29.5,32.1,37.2,50.,.0,6.4,13],[28.,33.,50.4,55.,-.23,1.66,9],[34.,36.9,17.,30.,-.3,9.,10],[37.,43.4,31.75,32.48,1.,5.6,7],[49.,58.,31.94,32.1,.1,8.,9],[58.,62.,19.,28.,0.,9.,11],[3.,25.7,8.,10.3,1.1,5.2,12],[27.,38.,50.2,52.,-.15,1.2,8],[54.9,57.1,44.,50.,-.33,.86,6],[58.,85.,-4.,-1.45,3.5,10.,24]]:
@@ -50,6 +51,15 @@ func plant(land: Terrain, pieces: Array) -> void:
                 var centre:Vector3=at+edge*rng.randf_range(.12,.77)+Vector3.UP*rng.randf_range(.02,.32)
                 var color:=Color("3e6450").lerp(Color("b99a3b"),rng.randf()*.9)
                 _clump(centre,rng.randf_range(.52,1.19),.63,color)
+    if region==1:
+        # A grove hides the change in grade on the far bank.
+        _thicket([73.,85.,-17.,-12.,.9,8.2,14])
+    for tip in bamboo_tips:
+        var span:=rng.randf_range(2.23,3.08) if tip.y>1.25 else rng.randf_range(1.2,1.85)
+        var pigment:=Color("33623f").lerp(Color("77a237"),rng.randf())
+        _clump(tip,span,.79,pigment.darkened(.3),2)
+        _clump(tip+Vector3.UP*span*.08,span*.92,.66,pigment,2)
+        _clump(tip+Vector3.RIGHT*span*.16,span*.65,.82,pigment.lightened(.09),2)
     _upload()
 
 # Low shrubs, middle branches and broad, backlit canopies overlap the
@@ -60,7 +70,7 @@ func _thicket(row: Array) -> void:
         var h: float=row[5]-row[4]
         var size:=clampf(h*.34,.64,3.8)
         var green:=Color("385e3c").lerp(Color("729339"),rng.randf())
-        for j in 25:
+        for j in 19:
             var high:=j>=8
             var position_in_tree:=Vector3(rng.randf_range(-.65,.65),0.,rng.randf_range(-.53,.53))
             position_in_tree.y=rng.randf_range(.54,1.08)*h/size if high else rng.randf_range(.01,.38)
@@ -68,7 +78,7 @@ func _thicket(row: Array) -> void:
             var tint:=green.lightened(.12) if j%7==0 else green.darkened(rng.randf()*.38)
             if not high: tint=tint.lerp(Color("244c43"),.24)
             elif position_in_tree.y*size > .88*h: tint=tint.lerp(Color("c4c852"),.15)
-            _clump(p+position_in_tree*size,size*d,rng.randf_range(.63,1.),tint)
+            _clump(p+position_in_tree*size,size*d*1.19,rng.randf_range(.74,1.17),tint,2 if high and h>3. else 1)
 
 func _crown(tree: MeshInstance3D) -> void:
     if seed_points.is_empty(): return
@@ -80,20 +90,14 @@ func _crown(tree: MeshInstance3D) -> void:
     elif region==4: base = Color("bc5429")
     if region<=2: base=Color("456d3a").lerp(Color("86a048"),rng.randf())
     if region==4 and rng.randf()<.27: base=Color("ae822e")
-    # Use the same hue on the solid core, which remains the shadow caster.
-    if not pine_materials.has(base):
-        var mat: ShaderMaterial = tree.material_override.duplicate()
-        mat.set_shader_parameter("needles",base)
-        pine_materials[base]=mat
-    tree.material_override=pine_materials[base]
-    for i in 94:
+    for i in 71:
         var local := seed_points[rng.randi_range(0,seed_points.size()-1)]
         var p := tree.global_transform * local
-        var size := scale_y*rng.randf_range(.82,1.98)
+        var size := scale_y*rng.randf_range(1.25,2.36)
         var tint := base
         if local.y < 3.3: tint = base.lerp(Color("204649"),.22)
         elif local.y > 4.7: tint = base.lerp(Color("fdd664"),.16)
-        _clump(p,size,.59,tint.darkened(rng.randf_range(.02,.34)))
+        _clump(p,size,.75,tint.darkened(rng.randf_range(.02,.27)),1 if region==4 or i%5==0 else 0)
     for i in 10:
         var pos := at+Vector3(rng.randf_range(-1.2,1.2),rng.randf_range(-.15,.27),rng.randf_range(-1.,1.))
         _clump(pos,rng.randf_range(.62,1.55),.81,Color("48744f"))
@@ -116,12 +120,12 @@ func _verge(p: Vector3,d: Vector3) -> void:
                 var pos := p+d*1.59+side*(side.dot(at-p)+.09*sin(j*1.31))-Vector3.UP*(.21*j+.16)
                 _clump(pos,size*.54,.92,hue.darkened(.20+j*.07))
 
-func _clump(p: Vector3,width: float,ratio: float,tint: Color) -> void:
+func _clump(p: Vector3,width: float,ratio: float,tint: Color,species:=1) -> void:
     var key := Vector2i(floori(p.x/14.),floori(p.z/14.))
     if not batches.has(key): batches[key]=[]
     var orientation := Basis(Vector3.UP,rng.randf_range(-.7,.7))*Basis(Vector3.RIGHT,rng.randf_range(-1.22,-.54))
     var tr := Transform3D(orientation.scaled_local(Vector3(width,width*ratio,1.)),p)
-    batches[key].append([tr,Color(tint,rng.randf())])
+    batches[key].append([tr,Color(tint,(species+rng.randf_range(.01,.99))/3.)])
 
 func _upload() -> void:
     var leaf := QuadMesh.new()

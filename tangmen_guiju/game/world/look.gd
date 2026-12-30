@@ -37,9 +37,8 @@ func build(terrain: Terrain,geo: Node3D,data: Dictionary,cam: Camera3D) -> void:
     falls.build(land,data)
     add_child(foliage)
     if land.number<=4:
-        foliage.plant(land,buildings.installed)
+        foliage.plant(land,buildings.installed,buildings.bamboo_tips)
         buildings.palette.append(foliage.material)
-        buildings.palette.append_array(foliage.pine_materials.values())
     camera.environment = env
     env.background_mode = Environment.BG_COLOR
     env.background_color = Color("163239")
@@ -102,6 +101,7 @@ const LIGHTS := {
     "soul": ["b0dbff",.59,"83bcde",.53,"4b9aad","76f7d6"],
 }
 var scheme := ""
+var fog_amount := .68
 
 func set_look(fx: String,p: Vector3) -> void:
     mode = fx
@@ -120,26 +120,26 @@ func _palette(p: Vector3) -> void:
     if key==scheme: return
     scheme = key
     dark = key in ["night","study","poison","blood","soul"]
-    # The lens handles the toe and shoulder once. Applying ACES here also
-    # transforms the finished screen quad in Compatibility and crushes night hues.
-    var daylight := key in ["dawn","garden"]
-    env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+    # Filmic handles the shoulder. Only day scenes receive a warm key boost.
+    env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
+    env.tonemap_exposure=.98 if dark else .934
+    env.tonemap_white=3.4 if dark or key=="rain" else (1.41 if key=="garden" else 1.66)
     var swatch: Array = LIGHTS[key]
     var reflected := Color(swatch[4]).lerp(Color(swatch[0]),.36) if dark else Color(swatch[0]).lerp(Color(swatch[2]),.27)
     actor_wash = Color.WHITE.lerp(reflected,.25 if dark else .16)
     env.background_color = Color(swatch[4])
-    env.fog_density = .78 if dark else (.57 if land.number==2 else .68)
+    fog_amount = .78 if dark else (.57 if land.number==2 else .68)
     sun.shadow_opacity = .82 if dark else .87
     sun.rotation_degrees=Vector3(-23.,-61.,0.) if key=="sunset" else Vector3(-38.,-47.,0.)
     sun.light_color = Color(swatch[0])
-    sun.light_energy = float(swatch[1]) * (1.0 if dark or key=="rain" else 1.20)
+    sun.light_energy = float(swatch[1]) * (1.0 if dark or key=="rain" else 1.62)
     env.ambient_light_color = Color(swatch[2])
-    env.ambient_light_energy = float(swatch[3]) if dark or key=="rain" else sun.light_energy*.60
+    env.ambient_light_energy = float(swatch[3]) if dark or key=="rain" else sun.light_energy*.485
     env.fog_light_color = Color(swatch[4])
     for lamp in lamps: lamp.light_color = Color(swatch[5])
     air.lens.set_shader_parameter("shafts",0. if dark else (.24 if key=="rain" else 1.))
     air.lens.set_shader_parameter("tint",Color(swatch[0]))
-    air.lens.set_shader_parameter("skylight",.12 if daylight else 0.)
+    air.lens.set_shader_parameter("daylight",key in ["dawn","garden","harbour"])
 
 func flash(at: Vector3) -> void:
     flash_left = .64
@@ -147,6 +147,7 @@ func flash(at: Vector3) -> void:
 
 func tick(p: Vector3,wide: bool,t: float,dt: float,zoom: float,reduced: bool) -> void:
     _palette(p)
+    env.fog_density=fog_amount*(.41 if wide else 1.)
     env.fog_depth_begin = zoom + (-18. if wide else 1.8)
     env.fog_depth_end = zoom+(104. if wide else (86. if land.number<=2 else (39. if land.number<5 else 22.)))
     air.lens.set_shader_parameter("focus_depth",zoom)

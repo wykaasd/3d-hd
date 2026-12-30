@@ -8,12 +8,14 @@ var bank
 
 func build(banks) -> void:
     bank=banks
+    preload("res://world/valley_road.gd").build(bank)
     rng.seed=778907
     if bank.land.number==1: _pass()
     else: _valley()
 
 func _pass() -> void:
     Gate.build(bank,Grounds.GATE,1.,true)
+    preload("res://world/court.gd").build(bank)
     _banner(Grounds.STANDARD)
     var notice:=Label3D.new()
     notice.text="招\n帖"
@@ -38,7 +40,7 @@ func _pass() -> void:
         if p.z<53. and p.x>11.:continue
         bank._tufts(p,rng.randf_range(.59,1.48),12)
         if i%3==0: bank._rock(p+Vector3.UP*rng.randf_range(.06,.66),rng.randf_range(.54,1.35),.76)
-    for plot in [[-6.,1.3,47.,64.,-.14,26],[14.6,22.,53.9,65.,-.14,21],[-2.,4.,24.,46.,-.76,22],[6.,10.,46.94,49.,-.16,6],[3.,31.,19.,22.,-.8,22],[69.,73.,4.,19.,-.66,12],[89.,94.,6.,24.,-.27,14]]:
+    for plot in [[-6.,1.3,47.,64.,-.14,26],[14.6,22.,53.9,65.,-.14,21],[-2.,4.,24.,46.,-.76,22],[6.,10.,46.94,49.,-.16,6],[3.,6.,19.,22.,-.8,5],[26.,29.,18.,21.,-.8,4],[69.,73.,4.,19.,-.66,12],[89.,94.,6.,24.,-.27,14]]:
         _grove(plot)
     for i in 14:
         var p:=Vector3(rng.randf_range(3.2,10.6),rng.randf_range(.21,1.88),rng.randf_range(46.5,48.7))
@@ -53,10 +55,11 @@ func _pass() -> void:
         var x:=rng.randf_range(-7.,.53) if i%2 else rng.randf_range(14.,22.4)
         var p:=Vector3(x,-.02,rng.randf_range(56.,72.))
         bank._tufts(p,rng.randf_range(.7,1.51),13)
-    _scatter(Vector2(7.5,59.),Vector2(5.7,7.9),96)
-    _scatter(Vector2(81,12),Vector2(7.,9.),67,4.8)
+    _stones(Vector3(7.5,0.,52.7))
+    _stones(Vector3(81,4.8,6.1))
 
 func _valley() -> void:
+    preload("res://world/moon_gate.gd").build(bank)
     for row in Grounds.HOMES: Court.house(bank,row[0],row[1],row[2],row[3],row[4])
     for row in [
             [Vector3(77,4.8,1),17.9,6.,false,true],
@@ -95,7 +98,7 @@ func _valley() -> void:
             for i in 16:
                 var p:=Vector3(x+rng.randf_range(-.41,.41),.1,z+rng.randf_range(-.88,.88))
                 bank._tufts(p,rng.randf_range(.35,.88),10)
-    _scatter(Vector2(46.,44.),Vector2(6.1,6.2),61)
+    _stones(Vector3(45.,0.,48.8))
     # Fracture the shoreline where the stream rounds the long house.
     for i in 28:
         var t:=i/27.
@@ -107,17 +110,11 @@ func _valley() -> void:
         bank._rock(p,rng.randf_range(.62,1.34),.87)
         bank._tufts(p,.54,9)
 
-func _scatter(origin: Vector2,extent: Vector2,count: int,y:=0.) -> void:
-    for i in count:
-        var size:=rng.randf_range(.042,.15)
-        var p:=Vector3(origin.x+rng.randf_range(-extent.x,extent.x),y+.005,origin.y+rng.randf_range(-extent.y,extent.y))
-        var patch=bank._patch(p)
-        var color:=Color("655c4c").lerp(Color("a49473"),rng.randf())
-        var cap:=p+Vector3.UP*size*.57
-        for j in 5:
-            var a:=Vector3.RIGHT.rotated(Vector3.UP,j*TAU/5.+i)
-            var b:=Vector3.RIGHT.rotated(Vector3.UP,(j+1)*TAU/5.+i)
-            patch.triangle(p+a*size,cap,p+b*size,color,4,(a+b+Vector3.UP).normalized())
+func _stones(origin: Vector3) -> void:
+    var patch=bank._patch(origin)
+    for slab in [[-.19,-.71,1.03,.59],[.31,0.,1.25,.61],[-.22,.68,1.06,.53],[.13,1.34,.91,.47]]:
+        var centre:=origin+Vector3(slab[0],-.058,slab[1])
+        patch.beam(centre,Vector3(slab[2],.143,slab[3]),Color("ada592"),17)
 
 func _grove(plot: Array) -> void:
     for i in plot[5]:

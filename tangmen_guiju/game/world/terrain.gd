@@ -28,7 +28,10 @@ func build(n: int, spec: Dictionary, world: Dictionary) -> void:
         if not b.has("outline"): continue
         b.polygon = outline(b)
     index_shapes(world.floors,ground_bins)
-    if n==1: index_shapes([preload("res://world/grounds.gd").PASSAGE],ground_bins)
+    if n<=2:index_shapes([preload("res://world/valley_road.gd").floor_at(n)],ground_bins)
+    if n==1:
+        index_shapes([preload("res://world/grounds.gd").PASSAGE],ground_bins)
+        index_shapes(preload("res://world/court.gd").floors(),ground_bins)
     var walls: Array=[]
     for i in world.solids.size():
         if not preload("res://world/grounds.gd").retired(n,i,world.solids[i]):
@@ -50,6 +53,7 @@ func build(n: int, spec: Dictionary, world: Dictionary) -> void:
             positions[key] = p
             for neighbor in [key-1,key-32]:
                 if graph.has_point(neighbor) and p.distance_to(positions[neighbor]) < 3.01:
+                    if n==2 and preload("res://world/moon_gate.gd").cut(p,positions[neighbor]):continue
                     graph.connect_points(key,neighbor)
     if n==1:
         # The guide favours the centre span. The eastern side path stays open.

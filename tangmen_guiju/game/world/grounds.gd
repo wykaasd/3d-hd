@@ -32,7 +32,8 @@ const STREAM := {"x":55.5,"X":61.5,"z":43.5,"Z":49.5,"y":-1.5,"top":.08}
 
 # GLB 按原始下标引用碰撞数据。保留原数据顺序，渲染与碰撞一起撤掉旧门架。
 static func retired(number: int, index: int, shape: Dictionary) -> bool:
-    if number==1: return shape.get("name","") in ["入山幡杆","引路幡","木梆纹"]
+    if number==1: return preload("res://world/court.gd").open_lane(shape) or shape.get("name","") in ["入山幡杆","引路幡","木梆纹"]
+    if number==2 and shape.get("name","") in ["药庐柱","药庐额","药庐檐"]:return true
     return number==3 and index>=324 and index<=329
 
 static func upstairs_light(hero: Vector3,light: Vector3) -> bool:
@@ -46,12 +47,14 @@ static func footprints(number: int) -> Array:
         for p in KILN_BRAZIERS:
             result.append({"x":p.x-.59,"X":p.x+.59,"z":p.z-.59,"Z":p.z+.59,"y":p.y,"top":p.y+1.55})
     if number==1:
+        result.append_array(preload("res://world/court.gd").footprints())
         var pole:=STANDARD
         result.append({"x":pole.x-.15,"X":pole.x+.15,"z":pole.z-.15,"Z":pole.z+.15,"y":pole.y,"top":pole.y+6.})
         for dx in [-7.4,-3.,3.,7.4]:
             var x: float = GATE.x+dx
             result.append({"x":x-.4,"X":x+.4,"z":GATE.z-.87,"Z":GATE.z+.87,"y":0.,"top":5.6})
     if number==2:
+        result.append_array(preload("res://world/moon_gate.gd").jambs())
         result.append(STREAM)
         for p in RACKS:
             result.append({"x":p.x-1.82,"X":p.x+1.82,"z":p.z-.36,"Z":p.z+.36,"y":p.y,"top":p.y+1.39})

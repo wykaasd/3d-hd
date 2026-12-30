@@ -11,7 +11,7 @@ const NAMES := ["清晨","白昼","黄昏","夜间"]
 var world:=Field.new()
 var strip:=ColorRect.new()
 var hint:=Label.new()
-var last:={}
+var hud:=preload('res://ui/roads.gd').new()
 var current:=0
 var hour:=0
 var wide:=false
@@ -38,47 +38,63 @@ func _open() -> void:
     var face:=SystemFont.new()
     face.font_names=PackedStringArray(["Microsoft YaHei","PingFang SC","Noto Sans CJK SC"])
     hint.add_theme_font_override("font",face)
+    hud.preview=true
+    overlay.add_child(hud)
+    hud.shortcut.connect(_shortcut)
+    hud.tour.crossed.connect(_changed)
     _visit(0)
+
+func _changed(_region:int,_fx:String) -> void:
+    current=-1
+    wide=false
+    _strip()
 
 func _visit(index: int) -> void:
     current=index
+    hud.clear()
+    hud.show()
+    hud.clean=not strip.visible
     world.enter_map(SCENES[current][0],SCENES[current][1])
+    hud.tour.bind(world)
     _light()
 
 func _light() -> void:
-    var fixed:=world.map_number>=5
     var fx: String=HOURS[hour]
-    if world.map_number==3 and hour==0: fx="毒"
-    if fixed: fx="夜" if current!=8 else "血"
-    world.set_stage(SCENES[current][1],[],fx,"")
+    if world.map_number==3 and hour==0:fx="毒"
+    if world.map_number>=5:fx="血" if world.map_number==6 and world.point.z>17. else "夜"
+    hud.tour.hour=HOURS[hour]
+    # A free visit to the soul room keeps the hero under direct control.
+    world.set_stage(world.focus,[],fx,"")
     world.overview(wide,false,marks)
-    var name_:String=SCENES[current][2]
-    if not fixed: name_+=" · "+("山瘴" if fx=="毒" else NAMES[hour])
-    var toggle:="B 近景　M 地标" if wide else "B 俯看　WASD 走动"
-    hint.text="%s　1 山门　2 崖顶　3 谷口　4 药院　5 瀑布　6 毒窑　7 武堂　8 药庐　9 血室　0 识海　%s%s　H 隐藏　Esc 退出"%[name_,toggle,"" if fixed else "　T 时辰"]
+    _strip()
 
-func _pressed(key: int) -> bool:
-    var down:=Input.is_key_pressed(key)
-    var edge:bool=down and not last.get(key,false)
-    last[key]=down
-    return edge
+func _strip() -> void:
+    var name_:String=SCENES[current][2] if current>=0 else hud.tour.Roads.NAMES[world.map_number-1]
+    if world.map_number<5:name_+=" · "+("山瘴" if world.map_number==3 and hour==0 else NAMES[hour])
+    var toggle:="B 近景　M 地标" if wide else "B 俯看　N 舆图　F 通行　C 交谈"
+    hint.text="%s　1–0 取景　WASD 行走　%s%s　H 隐藏　Esc 退出"%[name_,toggle,"" if world.map_number>=5 else "　T 时辰"]
 
-func _process(dt: float) -> bool:
-    if not world.is_inside_tree(): return false
-    if _pressed(KEY_ESCAPE): return true
-    for i in SCENES.size():
-        if _pressed(KEYS[i]): _visit(i)
-    if _pressed(KEY_B):
+func _shortcut(key:int) -> void:
+    if key==KEY_ESCAPE:quit()
+    elif key in KEYS:_visit(KEYS.find(key))
+    elif key==KEY_B:
         wide=not wide
         _light()
-    if _pressed(KEY_M) and wide:
+    elif key==KEY_M and wide:
         marks=not marks
         _light()
-    if _pressed(KEY_T) and world.map_number<5:
+    elif key==KEY_T and world.map_number<5:
         hour=(hour+1)%HOURS.size()
         _light()
-    if _pressed(KEY_H): strip.visible=not strip.visible
+    elif key==KEY_H:
+        strip.visible=not strip.visible
+        hud.clean=not strip.visible
+
+func _process(dt: float) -> bool:
+    if not world.is_inside_tree():return false
+    hud.refresh(dt)
+    if hud.chart or wide:return false
     var dx:=int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A))
     var dz:=int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))
-    world.drive(Vector2(dx,dz),dt,Input.is_key_pressed(KEY_SHIFT))
+    hud.tour.drive(Vector2(dx,dz),dt,Input.is_key_pressed(KEY_SHIFT))
     return false

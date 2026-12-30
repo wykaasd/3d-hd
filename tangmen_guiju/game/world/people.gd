@@ -9,7 +9,11 @@ var cycle := 0.0
 var hero: Node3D
 var last_point := Vector3.ZERO
 var party: Array[Node3D] = []
+const Duty=preload("res://world/duties.gd")
+const Actions=preload("res://art/discipline.gd")
 var extras: Array = []
+var chatting: Duty
+var reduced:=false
 var textures := {}
 var cue := Label3D.new()
 var pulse := 0.
@@ -194,7 +198,7 @@ func tick(p: Vector3,dir: Vector2,moving: bool,meters: float,wide: bool,dt: floa
     var main: ActorSprite = hero.get_node("Actor")
     main.pose(_choose("三师弟",heading,moving,running,pose),actor_wash)
     _root_sprite(main,screen_up,0.)
-    _crowd_tick(p,wide,screen_up)
+    _crowd_tick(p,wide,screen_up,dt)
     for i in party.size():
         var member := party[i]
         var other: ActorSprite = member.get_node("Actor")
@@ -210,39 +214,47 @@ func tick(p: Vector3,dir: Vector2,moving: bool,meters: float,wide: bool,dt: floa
 # Ambient extras have no inventory or plot state. Named story roles are
 # supplied by the active scene and never duplicated by this population pass.
 func _populate() -> void:
-    var cast_table := {
-        1: [["记名吏","B",-1.97,-1.1],["候试生","B",-4.4,1.86],["考官","D",-1.54,1.17],["守卫","L",3.1,-.34],["驿卒","K",-2.1,-.14]],
-        4: [["车夫","A",2.42,.07],["药行郎中","B",1.19,-2.76],["药行伙计","C",-1.75,.52],["伞摊货郎","D",-1.62,-.61],
-            ["武堂弟子","G",2.58,.83],["武堂弟子","H",-4.37,-1.95],["武堂弟子","H",3.89,-2.04],
-            ["教头","J",-3.7,-.23],["药贩","E",-2.16,.55],["船夫","L",-2.31,.05],["货郎","M",1.34,-2.54],["药贩","N",-1.8,.58]]
-    }
-    for entry in cast_table.get(land.number,[]):
-        var who:=str(entry[0])
-        var origin:=land.target(entry[1])
-        var p:=land.place(origin+Vector3(entry[2],0.,entry[3]))
-        if not p.is_finite():continue
-        var other:=_make(who)
-        other.position=p
-        other.hide()
-        extras.append([other,who,origin])
+    for duty:Duty in Duty.roster(land):
+        if not duty.pos.is_finite(): continue
+        duty.actor=_make(duty.who)
+        duty.actor.position=duty.pos
+        duty.actor.hide()
+        extras.append(duty)
 
-func _crowd_tick(p: Vector3,wide: bool,screen_up: Vector3) -> void:
-    for entry in extras:
-        var person: Node3D=entry[0]
-        var who: String=entry[1]
-        var at: Vector3=entry[2]
-        var to_hero:=p-person.position
-        var range_sq:=to_hero.length_squared()
-        var in_way:=absf(to_hero.x)<.91 and absf(to_hero.z)<1.82
-        var shown:=not wide and not in_way and range_sq<440.
+func nearest() -> Duty:
+    var closest:Duty
+    var best:=3.03
+    for duty:Duty in extras:
+        var dist:=last_point.distance_to(duty.pos)
+        if duty.actor.visible and dist<best and absf(last_point.y-duty.pos.y)<.8 and land.travel(last_point,duty.pos):
+            best=dist
+            closest=duty
+    return closest
+
+func _crowd_tick(p:Vector3,wide:bool,screen_up:Vector3,dt:float) -> void:
+    for duty:Duty in extras:
+        var person:=duty.actor
+        if not wide and duty!=chatting:duty.advance(land,dt)
+        person.position=duty.pos
+        var delta:=p-duty.pos
+        var distance_sq:=delta.length_squared()
+        var in_way:=absf(delta.x)<.75 and absf(delta.z)<1.65
+        var shown:=not wide and distance_sq<480.
         for member in party:
             var offset:=person.position-member.position
             if absf(offset.x)<1.13 and absf(offset.z)<1.87: shown=false
-            if member.get_meta("who")==who and member.position.distance_to(person.position)<10.:shown=false
+            if member.get_meta("who")==duty.who and offset.length()<10.:shown=false
         person.visible=shown
         if not shown:continue
-        var on_duty:=at-person.position
-        var turn:=to_hero if range_sq<24. else on_duty
-        var sprite: ActorSprite=person.get_node("Actor")
+        var sprite:ActorSprite=person.get_node("Actor")
         _root_sprite(sprite,screen_up,0.)
-        sprite.pose(_choose(who,Vector2(turn.x,turn.z),false,false,int(clock*4.7+at.z)%8),actor_wash)
+        var t:=duty.elapsed+duty.phase
+        var picture:Texture2D
+        if duty==chatting:
+            picture=_choose(duty.who,Vector2(delta.x,delta.z),false,false,0)
+        elif duty.job in ["guard","drill","herbs"]:
+            picture=Actions.draw(duty.who,duty.job,duty.mirror,duty.phase if reduced else t,duty.dye)
+        else:
+            var face:=Vector2(delta.x,delta.z) if not duty.moving and distance_sq<22. else duty.heading
+            picture=_choose(duty.who,face,duty.moving,false,int(duty.stride*4.3))
+        sprite.pose(picture,actor_wash,in_way and delta.z<=.4)

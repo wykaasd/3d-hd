@@ -4,7 +4,7 @@ extends RefCounted
 const EAST := Basis(Vector3.FORWARD, Vector3.UP, Vector3.RIGHT)
 const TIMBER := Color("59382b")
 const SASH := Color("895637")
-const SHADE := Color("242321")
+const SHADE := Color("0c0b0a")
 const SLATE := Color("3c4448")
 const WOOD := 5
 const STONE := 11
@@ -140,7 +140,7 @@ static func _slope(p, top: Vector3, toe: Vector3, half_span: Vector3, thickness:
 static func _roof(p, t: Transform3D, x: float, z: float, reach: float, ridge: float, edge: float) -> void:
     var u := t.basis.x
     var top := t*Vector3(0,ridge,0)
-    var count := roundi((2.*x-.16)/.19)
+    var count := roundi((2.*x-.16)/(8./12.))
     var stride := (2.*x-.16)/count
     for signum in [-1.,1.]:
         var outward: Vector3 = t.basis.z*signum
@@ -149,30 +149,25 @@ static func _roof(p, t: Transform3D, x: float, z: float, reach: float, ridge: fl
         var fascia := toe+outward*.008-Vector3.UP*.093
         var drop := Vector3.DOWN*.043
         p.panel(fascia-u*x,fascia+u*x,fascia+u*x+drop,fascia-u*x+drop,Color("222630"),TILE,outward)
-        var rows := roundi(reach/.31)
-        for i in range(1,rows):
-            var seam := top.lerp(toe,float(i)/rows)+Vector3.UP*.005
-            var lip := (toe-top).normalized()*.024
-            p.panel(seam-u*x,seam+u*x,seam+u*x+lip,seam-u*x+lip,SLATE.darkened(.29),TILE)
         for i in count+1:
             var shift := u*(stride*(i-count*.5))
             var tint := Color("586166").darkened(.035*((i*7)%5))
-            _tile(p,top+shift,toe+shift,u,outward,tint)
-            if i%2==0:
+            _drip(p,toe+shift,u,outward,tint)
+            if i>0 and i<count:
                 var start := top.lerp(toe,(z-.09)/reach)+shift-Vector3.UP*.098
                 var end := toe+shift+(top-toe)*(.085/reach)-Vector3.UP*.098
                 _slope(p,start,end,u*.053,.115,TIMBER,WOOD)
     _box(p,t,Vector3(0,ridge+.046,0),Vector3(x*2.+.02,.208,.19),SLATE,TILE)
 
-# Half-round cover tiles run down to round drip ends beyond the fascia.
-static func _tile(p, top: Vector3, toe: Vector3, u: Vector3, outward: Vector3, tint: Color) -> void:
+# The painted saddle has a projecting, cast-shadow drip end at the fascia.
+static func _drip(p, toe: Vector3, u: Vector3, outward: Vector3, tint: Color) -> void:
     var center := toe+outward*.024-Vector3.UP*.012
-    var a := u*.062
+    var a := u*.086
     for i in range(1,9):
         var angle := i*TAU/8.
-        var b := (u*cos(angle)+Vector3.UP*sin(angle))*.062
+        var b := (u*cos(angle)+Vector3.UP*sin(angle))*.086
         if i<=4:
-            p.panel(top+a,top+b,center+b,center+a,tint,TILE)
+            p.panel(toe+a-outward*.081,toe+b-outward*.081,center+b,center+a,tint,TILE)
         p.triangle(center,center+a,center+b,tint.darkened(.14),TILE,outward)
         a=b
 

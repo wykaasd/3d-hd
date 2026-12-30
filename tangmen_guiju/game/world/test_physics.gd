@@ -1,0 +1,93 @@
+extends SceneTree
+const Field=preload("res://world/field.gd")
+var faults:=0
+var centers:=0
+var edges:=0
+var blocked:=0
+var portals:=0
+var restores:=0
+var grid_overlaps:=0
+var links:=0
+var reroutes:=0
+
+func _initialize() -> void: call_deferred("_run")
+
+func _check(ok: bool,why: String) -> void:
+    if not ok:
+        if faults<30:print("FAIL ",why)
+        faults+=1
+
+func _run() -> void:
+    var field:=Field.new()
+    root.add_child(field)
+    for n in range(1,7):
+        field.enter_map(n,"A")
+        var soil:=field.terrain
+        var station:=field.point
+        field.goto_point("!")
+        _check(field.destination=="" and field.point==station,"unknown target")
+        for key in soil.positions:
+            var p: Vector3=soil.positions[key]
+            _check(soil.place(p).is_equal_approx(p),"map %d cell %d"%[n,key])
+            centers+=1
+            for adjacent in soil.graph.get_point_connections(key):
+                if adjacent<key:continue
+                var dest: Vector3=soil.positions[adjacent]
+                if soil.crossing(p,dest):
+                    _check(not soil.travel(p,dest),"portal cannot be crossed on foot")
+                    portals+=1
+                    continue
+                _check(soil.travel(p,dest) and soil.travel(dest,p),"map %d grid edge %d-%d"%[n,key,adjacent])
+                edges+=1
+            for d in [Vector2i(1,0),Vector2i(0,1),Vector2i(-1,0),Vector2i(0,-1)]:
+                var next: int=key+d.x+d.y*32
+                if soil.positions.has(next): continue
+                var route:=false
+                for link in soil.graph.get_point_connections(key):
+                    var delta: Vector3=soil.positions[link]-p
+                    if delta.normalized().dot(Vector3(d.x,0,d.y))>.65: route=true
+                if route:continue
+                var heading:=Vector2(d)
+                var end:=soil.walk(p,heading*3.)
+                if Vector2(end.x-p.x,end.z-p.z).length()>2.93:
+                    grid_overlaps+=1
+                    if grid_overlaps<=10: print("EDGE? ",n," ",key," ",d," ",end)
+                else:blocked+=1
+        for pair in soil.info.stairs:
+            var a: Vector3=soil.positions[soil.cell_id(pair[0])]
+            var b: Vector3=soil.positions[soil.cell_id(pair[1])]
+            if soil.crossing(a,b):continue
+            links+=1
+            var heading:=Vector2(b.x-a.x,b.z-a.z).normalized()
+            var dist:=Vector2(b.x-a.x,b.z-a.z).length()
+            for f in [.18,.42,.62,.86]:
+                var p:=soil.walk(a,heading*dist*float(f))
+                field.restore_position([p.x,p.y,p.z])
+                _check(field.point.distance_to(p)<.002,"restore ramp %d %s"%[n,pair[2]])
+                field.goto_point("A")
+                var steps:=0
+                while field.way.size() and steps<500:
+                    field.drive(Vector2.ZERO,.093,true)
+                    steps+=1
+                _check(field.near("A"),"snap to ramp %d %s"%[n,pair[2]])
+                restores+=1
+        for label in soil.anchors:
+            field.enter_map(n,label)
+            var a:=field.point
+            field.drive(Vector2(.6,.8),.13,false)
+            field.goto_point("B" if label!="B" else "C")
+            field.drive(Vector2.ZERO,.07,false)
+            field.drive(Vector2.LEFT,.03,true)
+            _check(field.destination.is_empty() and field.way.is_empty(),"manual input interrupt")
+            field.goto_point(label)
+            var frames:=0
+            while field.way.size() and frames<500:
+                field.drive(Vector2.ZERO,.027+(frames%4)*.025,frames%5==0)
+                frames+=1
+            _check(field.point.distance_to(a)<.03,"recover route %d-%s"%[n,label])
+            reroutes+=1
+        print("PHYSICS ",n," cumulative cells=",centers," edges=",edges," blocked=",blocked," stairs=",links," failures=",faults)
+    _check(grid_overlaps==0,"unexpected grid overlaps: %d"%grid_overlaps)
+    print("SUMMARY cells=",centers," edges=",edges," walls=",blocked," portals=",portals," ramps=",links," rejoin=",restores," interruptions=",reroutes," errors=",faults)
+    field.free()
+    quit(1 if faults else 0)

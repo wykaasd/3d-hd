@@ -1,0 +1,8 @@
+*.ogg binary
+*.import text eol=lf
+*.gd text eol=lf
+*.uid text eol=lf
+*.gdshader text eol=lf
+*.gdshaderinc text eol=lf
+*.json text eol=lf
+game/art/cast8/*.meta.json -text -eol whitespace=cr-at-eol

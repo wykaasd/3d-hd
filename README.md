@@ -1,3 +1,19 @@
+# 凡人·唐门诡局　百毒谷篇
+
+**Windows 试玩**　安装 Godot 4.8 后双击 [tangmen_guiju.cmd](tangmen_guiju.cmd)，选「初入蜀中」。若脚本未找到引擎，可设置 GODOT_BIN，或用编辑器导入 [tangmen_guiju/game/project.godot](tangmen_guiju/game/project.godot) 并按 F5。启动时会先检查并导入资源。
+
+三师弟为十两安家银进了百毒谷。每天送到手上的那一碗药，是喝，是藏，还是留一点给自己验过？从青石山道到月圆血室，六处场景、机关潜行和回合战斗贯穿序章与五幕。
+
+[游玩说明](tangmen_guiju/游玩说明.txt) · [工程与复测](tangmen_guiju/game/README.md) · [完整策划案](tangmen_guiju/game/资料/凡人·唐门诡局·完整策划案.md) · [验收记录](tangmen_guiju/game/资料/验收记录.json) · [实机截图](tangmen_guiju/实机)
+
+![青石山道实机](tangmen_guiju/实机/02·青石山道.png)
+
+有箭头的行动先寻路，到达后再次确认。Tab 打开药簿，I 查看行动详情，Esc 存档。离线攻略在 [百毒谷行记](tangmen_guiju/百毒谷行记·通关参考.html)，下载后在浏览器中打开，含剧透。
+
+根目录的 run.cmd 仍启动《青溪初晓》，tangmen.cmd 仍启动此前的唐门场景。新篇章单独导入，存档在 %APPDATA%\TangmenValley\Story。
+
+---
+
 # 青溪初晓 · Godot 4.8
 
 这里是从 Qingxi3D 迁入的开发工程。双击 run.cmd 试玩，双击 open_editor.cmd 打开本机编辑器。也可以在 Godot 4.8 导入 project.godot 后按 F5。运行时无需浏览器、Blender 或 Node.js。

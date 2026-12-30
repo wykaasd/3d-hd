@@ -34,6 +34,9 @@ func _run() -> void:
             if n==6 and at=="J": crew=["唐明伟"]
             if n==6 and at=="N": crew=["残魂"]
             var p := field.terrain.target(at)
+            if n==1 and at=="X":
+                p=Vector3(9.,0.,51.)
+                at="B"
             field.restore_position([p.x,p.y,p.z])
             field.set_stage(at,crew,fx,"")
             field.overview(key=="Z")

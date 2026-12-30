@@ -26,6 +26,7 @@ static func _road(l: Dictionary, x: int, y: int) -> bool:
 	if not ((x>=1 and x<=13 and y==5) or (x>=5 and x<=8 and y>=4 and y<=6)): return false
 	if l.gate=="仙凡殊途":
 		if not w.knocked and x==5 and y==4: return false
+		if w.knocked and not w.took_leave and x==1: return false
 		if not l.dose and x>6: return false
 		if not w.knocked and x>8: return false
 	return true
@@ -58,6 +59,7 @@ static func _path(s: Dictionary) -> Dictionary:
 		a.append(T.action("east_exit","走出蜀中","离开后不再折返。想回望，可先往西走。"))
 	if w.took_leave: text="西坡的最后一点灯火已经隐去。" if alive else "谷里最后一截屋脊也沉进了火里。"
 	if w.x==1: text="西边落石封了归路。只有往东走。"
+	if alive and w.knocked and not w.took_leave and w.x==2: text="再往西一步就要踩上他的影子了。他摆摆手，催你上路。"
 	var pins := []
 	for d in [["right",1,0,"东"],["up",0,-1,"北"],["left",-1,0,"西"],["down",0,1,"南"]]:
 		var x: int = w.x+d[1]
@@ -79,6 +81,49 @@ static func _path(s: Dictionary) -> Dictionary:
 	v.keys=keys
 	v.status="亭西 · 回谷　　　　　　　　　亭东 · 出蜀"
 	v.board={"rows":["    柱  柱     ","    ....     ",".............","    ....     "],"origin":[1,3],"cells":pins,"legend":"我 (%d,%d)　点相邻格或用方向键。"%[w.x,w.y]}
+	return v
+
+## 行记只读已经发生的事。旧档没有七碗明细，直接略过那一页。
+static func _journal(s: Dictionary) -> Dictionary:
+	var f:Dictionary=s.facts
+	var gu:="西笼的水退了。我把二师兄的牌子和大师兄的放在了一起。"
+	if s.FLAG_ROUTE_ALLY: gu="那晚我把实情告诉了他。月圆夜，西窗果然伸进来一架弩。"
+	elif s.rescued: gu="好在那晚我下了毒窖。柴棚里躺了这些天，他的左手还能开弩。"
+	elif s.cage_saved: gu="我割断西笼的索，背他出了谷。山亭一别，药车往西，我往东。"
+	var tan:String=[
+		"镖扎在左肩。大师兄咽气时，拳头里还攥着那截麻绳。",
+		"大师兄拽了一把袖线。镖尖擦过我的腿，钉进了石头。",
+		"大师兄替我挡了一镖。我替他把守夜的牌子翻到了正面。",
+		"大师兄挡住毒镖，回手钉死了发射簧。铜环上两轻一重，还是那声饭号。"
+	][int(f.get("挡镖因果",s.VAR_KARMA_TAN))]
+	var pages:=[["同门","谭祥贵　"+tan+"\n顾嘉诚　"+gu]]
+	if f.has("七碗试药"):
+		var record:Dictionary=f["七碗试药"]
+		var marks:=[]
+		for dose in record.doses: marks.append({"full":"饮尽","half":"弃半","purge":"催吐"}[dose])
+		var powder:="解毒散用掉了，那张油纸还留着。" if record.used_powder else "顾给的解毒散还缝在衣角里，一直没舍得拆。"
+		pages.append(["七碗试药","　".join(marks)+"\n末夜体质 %d　药印 %d\n%s"%[record.body,record.mark,powder]])
+	if f.has("黑市引路"):
+		var trade:="唐铮给的半枚铜筹还在。过了这座亭子，舍不得花也没地方花了。"
+		if f.has("裂甲回信"):
+			trade=("一张拓片卷进空心镖壳，顺着竹筒滑进伤棚。" if f["裂甲回信"]=="空心镖壳" else "白苔一沾甲里子就转了黑。唐铮总算知道那七刀为什么不疼了。")+"\n两张试甲饭牌摘了下来。往后，他们去码头挣饭吃。"
+		elif s.bag.has("夜白苔"): trade="那撮夜白苔还在药囊里。往后再有人给我端汤，先拿它试一试。"
+		elif s.bag.has("空心镖壳"): trade="修伞摊换来的镖壳还有用。镖尾中空，恰好藏得下一封家书。"
+		pages.append(["三颗钉",trade])
+	var kit:=[]
+	for row in [["ITEM_POISON_MELT","化筋散"],["ITEM_POISON_YANG","纯阳烈火散"],["ITEM_MECH_NEEDLE","子母针"],["ITEM_CULT_TALISMAN","残缺火球符"]]:
+		if s[row[0]]: kit.append(row[1])
+	var pack:="延寿药在顾的旧盏里。" if T.living(s) else "延寿药还在我身上。"
+	pack+="试药簿和黑手套交给了顾。" if T.living(s) else "试药簿和黑手套投进了报事匣。"
+	if kit.size(): pack+="\n随身还剩　"+"、".join(kit)
+	pages.append(["出蜀行囊",pack+"\n《长春功》、暖阳宝玉和半枚山印都收进了储物袋。青羊渡的两张票据，我贴身带着。"])
+	var i:int=s.local.leaf
+	var choices:=[]
+	if i+1<pages.size(): choices.append(T.action("next_leaf","翻到下一页"))
+	choices.append(T.action("skip_credits","合上行记，继续赶路"))
+	if i>0: choices.append(T.action("prev_leaf","回看前一页"))
+	var v:=T.page(pages[i][0],"A","百毒谷行记　%d / %d"%[i+1,pages.size()],"三师弟",pages[i][1],choices,"晨")
+	v.map=1
 	return v
 
 static func _tea(l: Dictionary) -> Dictionary:
@@ -116,9 +161,10 @@ static func view(s: Dictionary) -> Dictionary:
 		"path": return _path(s)
 		"roll":
 			var v := T.page(l.gate,"A","凡人 · 唐门诡局","","三年学徒契，到此为止。\n谭祥贵　　顾嘉诚　　唐明伟\n出蜀的路，三师弟自己走。",
-				[T.action("credits","看完片尾"),T.action("skip_credits","跳过名单")],"晨")
+				[T.action("credits","翻看百毒谷行记"),T.action("skip_credits","继续赶路")],"晨")
 			v.map=1
 			return v
+		"journal": return _journal(s)
 		"tea": return _tea(l)
 		"skip_confirm":
 			var v := T.page("官道茶棚","A","","","略过这段檐下的相逢？",[T.action("stay","继续看"),T.action("skip_end","略过，结束旅程")],"晨")
@@ -248,7 +294,13 @@ static func apply(s: Dictionary, id: String) -> void:
 			if not alive: s.facts["延寿灵药归属"]="三师弟"
 			l.mode="roll"
 			s.note="晨雾合过两根亭柱。" if alive else "一、二、三。第四声脚步落在黑暗里。"
-		"credits","skip_credits":
+		"credits":
+			l.leaf=0
+			l.mode="journal"
+		"prev_leaf": l.leaf-=1
+		"next_leaf": l.leaf+=1
+		"skip_credits":
+			l.erase("leaf")
 			l.coda=0
 			l.mode="tea"
 		"tea0","tea1","tea2": l.coda+=1

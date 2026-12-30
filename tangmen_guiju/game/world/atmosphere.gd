@@ -27,6 +27,7 @@ func build(n: int,cam: Camera3D,lamps: Array) -> void:
     quad.size=Vector2(2.,2.)
     lens.shader=Lens
     lens.render_priority=-118
+    layer.layers=2
     layer.mesh=quad
     layer.material_override=lens
     layer.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -38,8 +39,8 @@ func build(n: int,cam: Camera3D,lamps: Array) -> void:
     sparkle=_glow(20)
     for light in lamps:
         var pos: Vector3=light.position
-        var glow:=_flare(pos+Vector3(0,.04,.39),2.78,glare)
-        var core:=_flare(pos+Vector3(0,.015,.42),.55,sparkle)
+        var glow:=_flare(pos+Vector3(0,.04,.39),4.65,glare)
+        var core:=_flare(pos+Vector3(0,.015,.42),.78,sparkle)
         halos.append(glow)
         jewels.append(core)
     var mesh:=MultiMesh.new()
@@ -57,6 +58,7 @@ func build(n: int,cam: Camera3D,lamps: Array) -> void:
         var q:=Vector3(rng.randf_range(-13.,13.),rng.randf_range(.15,4.45),rng.randf_range(-12.,10.))
         mesh.set_instance_transform(i,Transform3D(Basis.IDENTITY,q))
         mesh.set_instance_custom_data(i,Color(rng.randf(),rng.randf(),rng.randf(),rng.randf()))
+    dust.layers=2
     dust.multimesh=mesh
     dust.extra_cull_margin=12.
     dust.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -71,6 +73,7 @@ func _plane(piece: MeshInstance3D,mat: ShaderMaterial,size: float) -> void:
     mat.render_priority=-30 if size>50. else -28
     var plane:=PlaneMesh.new()
     plane.size=Vector2.ONE*size
+    piece.layers=2
     piece.mesh=plane
     piece.material_override=mat
     piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -119,10 +122,11 @@ func _set_ambience(fx: String,night: bool,soul: bool) -> void:
     elif active==6:light_tint=Color("ff6238")
     elif active==1:light_tint=Color("a5ed85")
     var haze_color:=Color(["447583","50985d","b4744d","409e94","336177","698f99","8e3945","6d9298"][active])
+    if not night: haze_color = Color("f4faf0")
     deep.set_shader_parameter("hue",haze_color)
     thin.set_shader_parameter("hue",haze_color)
-    deep.set_shader_parameter("density",.65 if number not in [2,4] else .34)
-    thin.set_shader_parameter("density",[.13,.38,.17,.29,.21,.26,.22,.19][active])
+    deep.set_shader_parameter("density",[.42,.11,.26,.08,.23,.36][number-1])
+    thin.set_shader_parameter("density",[.045,.24,.14,.22,.12,.14,.16,.08][active])
     sparks.set_shader_parameter("mode",active)
     sparks.set_shader_parameter("glow",Color(["edd979","9df27f","ff9c2d","82ffe8","ffdf6d","a4cbda","ff5933","e5e19a"][active]))
     motes_count=[82,192,201,276,102,680,172,106][active]
@@ -151,9 +155,10 @@ func tick(p: Vector3,wide: bool,night: bool,t: float,fx: String,flash: float) ->
         var core:=jewels[i]
         var near:=p.distance_squared_to(spot.position)<620. and not wide
         if number==6 and (spot.position.z<17.)!=soul:near=false
+        if number<=2 and not night and fx!="暮": near=false
         spot.visible=near
         core.visible=near
         if not near:continue
         var flicker:=.78+.068*sin(t*6.41+1.1*i)+.033*sin(t*11.2+1.7*i)
-        spot.modulate=Color(light_tint,flicker*.49)
+        spot.modulate=Color(light_tint,flicker*.57)
         core.modulate=Color(light_tint.lightened(.39),flicker*.99)

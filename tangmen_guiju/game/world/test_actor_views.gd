@@ -41,6 +41,16 @@ func _run() -> void:
         field.drive(Vector2(heading),.03,true)
         if field.facing.distance_to(Vector2(heading).normalized())>.001:fails+=1
     print("ISO=",person.iso_frames," CHECKED=",count," UNIQUE=",[seen_per_run[0].size(),seen_per_run[1].size(),seen_per_run[2].size()]," FOOT_ERROR_PX=",maximum," FAIL=",fails)
+    field.enter_map(2,"A")
+    field.set_stage("A",["谭祥贵","顾嘉诚","唐明伟"],"暮","")
+    var members:=field.stage.people.party
+    var xs: Array[float]=[field.point.x]
+    if members.size()!=3: fails+=1
+    for member in members:
+        for x in xs:
+            if absf(member.position.x-x)<1.37: fails+=1
+        xs.append(member.position.x)
+    print("VALLEY CAST ",xs," FAIL=",fails)
     field.free()
     await process_frame
     quit(1 if fails else 0)

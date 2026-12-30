@@ -23,7 +23,12 @@ func build(n: int, spec: Dictionary, world: Dictionary) -> void:
         for pos in b.outline: polygon.append(Vector2(pos[0],pos[1]))
         b.polygon = polygon
     index_shapes(world.floors,ground_bins)
-    index_shapes(world.solids,solid_bins)
+    if n==1: index_shapes([preload("res://world/grounds.gd").PASSAGE],ground_bins)
+    var walls: Array=world.solids
+    if n==1:
+        walls=walls.filter(func(w): return w.get("name","") not in ["入山幡杆","引路幡","木梆纹"])
+    index_shapes(walls,solid_bins)
+    index_shapes(preload("res://world/grounds.gd").footprints(n),solid_bins)
     body_height = world.player.height
     radius = world.player.radius
     max_step = world.player.step
@@ -40,6 +45,9 @@ func build(n: int, spec: Dictionary, world: Dictionary) -> void:
             for neighbor in [key-1,key-32]:
                 if graph.has_point(neighbor) and p.distance_to(positions[neighbor]) < 3.01:
                     graph.connect_points(key,neighbor)
+    if n==1:
+        # The guide favours the centre span. The eastern side path stays open.
+        graph.set_point_weight_scale(18*32+4,1.25)
     for link in spec.stairs:
         var a := cell_id(link[0])
         var b := cell_id(link[1])

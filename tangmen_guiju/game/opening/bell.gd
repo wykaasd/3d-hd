@@ -190,4 +190,7 @@ func act(s: Dictionary,q: Dictionary,id: String) -> void:
 			else: t.slots.append(int(id.right(1))-1)
 		"e.paper": q.phase="e.end"
 		"e.end":
-			if once(q,"N05"): s.next=true
+			if once(q,"N05"):
+				# 切幕会清空 q；七碗只作行记，不能带出试药属性或再服解毒散。
+				s.facts["七碗试药"]={"doses":q.doses.duplicate(),"body":q.body,"mark":q.mark,"used_powder":q.used_powder}
+				s.next=true

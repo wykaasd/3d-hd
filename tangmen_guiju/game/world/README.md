@@ -7,14 +7,29 @@
 |文件|用途|
 |---|---|
 |index.json、maps/01～06/blockout.glb、walk-data.json|六图联调版格网、地表及实体阻挡。原许可见 WorldBuilder-LICENSE.txt。|
-|kit/valley.glb、sets.json|按总控匹配的青溪初晓 main 版，从 7 份 GLB 提取 66 个具名网格，六图配置 409 组实例。原始节点及哈希在 [SOURCES.md](kit/SOURCES.md)，逐项装配位置在 [ASSEMBLY.md](kit/ASSEMBLY.md)。|
+|kit/valley.glb、sets.json|按总控匹配的青溪初晓 main 版，从 7 份 GLB 提取 66 个具名网格，六图配置 383 组实例。原始节点及哈希在 [SOURCES.md](kit/SOURCES.md)，逐项装配位置在 [ASSEMBLY.md](kit/ASSEMBLY.md)。|
 |extract_kit.py、assembly.py|离线拆件和装配表重建源。资源齐备时无需执行。|
 |terrain.gd、field.gd|多边形、坡面、8 点足圈、寻路、保存和恢复。|
 |stage.gd、people.gd|透视和正交相机、路标、剧情人物、闲人、八向朝向、步态和气泡。|
 |architecture.gd、understory.gd|原地替换、地表分块、木石材质、地基、崖岸、药草和船轮。|
+|grounds.gd、foothills.gd、stone_gate.gd、hermitage.gd|山门、崖顶旗、药院、院落碰撞、岸线和林下草木。|
+|cascade.gd、peaks.gd、foliage.gd、reflection.gd|瀑布与水雾、远山、枝叶实例与水面反射。|
 |look.gd、atmosphere.gd 与着色器|主光、灯位、薄雾、水面、雨、毒、魂火、血室、镜头景深和遮挡。|
 
 用户指定的人物包为 `yunxiu/cast`。主控负责提取和映射。本组优先调 `iso(who,heading,walking,running,step)`，方向为东正南正。64×64 原帧使用像素脚底 (32,58)，沿相机上轴对齐，旧接口回退至 animate 或 frame。美术脚本缺失时有独立调试用色块人物。
+
+## 山门和药院的取景依据
+
+参考 B 站《凡人风起天南》重制版正片。时间按含片头的单集播放器标记。模型用脚本生成，画面、原声和角色素材均未从动画导入。
+
+|正片位置|场景中可见的细节|游戏内查看|
+|---|---|---|
+|[第一话约 11 分 10 秒](https://www.bilibili.com/bangumi/play/ep733316?t=670)|竹林间四柱三间，侧檐较低，匾额内凹，下面挂短雕板。|01 A 的石柱、瓦垄与瓦当均有独立几何，匾额保留游戏的唐门名称。|
+|[第一话约 17 分 39 秒](https://www.bilibili.com/bangumi/play/ep733316?t=1059)|碎石崖顶、白底黑边长旗、远处云海。|01 L 的山顶视野和立旗。|
+|[第一话约 18 分 17 秒](https://www.bilibili.com/bangumi/play/ep733316?t=1097)|谷中瀑布从夕照转入夜色。|02 A 报签时为黄昏，过门落锁时入夜。|
+|[第二话约 2 分 02 秒至 2 分 08 秒](https://www.bilibili.com/bangumi/play/ep733317?t=122)|直瀑在后，竹林下方为灰瓦长屋，两间小屋面向空院，右侧为岩岸和水面。|02 A 看院落与瀑布，02 O 看格窗和晒架，02 F 走近瀑布。|
+
+动画没有给出建筑施工尺寸。开间、房深与相机距离按人物脚底和三米格网调整，延用本篇的任务地点、解谜和章节锁。山门补了两格通路。谷前院从步行网格中划出 16 格给三间房与东岸，旧位置被覆盖时由 terrain.restore 重新选取可落脚点。装配表只列 GLB 实例，程序化模型另由 foothills.gd 装配。
 
 ## 接口和存档
 
@@ -23,12 +38,12 @@
 - `drive(dir,dt,run)` 每帧调用。零方向继续自动行走，手动非零方向立即打断，暂停停止传入。额外的 `cancel_walk()` 可由主控主动清路。当前目的地为 `destination`，已停下时为空字符串。
 - `goto_point(letter)` 以当前真实足点接入格网。普通路径逐小步核对阻挡，跨层只沿梯坡。六图共 22 段实体坡梯。MAP_06 的 J、K 间为双向识海切换，悬空间隙不能步行穿越。第四幕远程识海页仅切换表演机位和人物，实际位置、交互点和存档不变。
 - `near(letter)` 要求距离不超过 2.75 米、高差不超过 0.78 米且直线可达。`position_data()`、`restore_position(pos)` 统一使用 Godot 的 [X,Y,Z]。地图源表 xyz 是 [X,Z,Y]，应使用格心公式或调用 terrain.target，不可直接交换两者。
-- `overview(enable)` 为北上俯览，青色菱形标玩家、金环标当前目标。日常镜头将胸腹附近定位在屏高约 41%，下方留给主控文本。
+- `overview(enable)` 为北上俯览，青色菱形标玩家、金环标当前目标。普通行走时角色位于屏高约 42%，在山门和谷口拉低视角。药院略从东侧拍摄，水面相机跟随主镜头的水平转角。
 - 导出保留 `*.json`、`*.txt`、所有 GLB 的 Godot 导入结果和本组着色器。以 GL Compatibility 为基准。
 
 ## 复测
 
-下列命令从「唐门诡局·游戏」目录执行，需先由主控完成资源导入。额外截图写到系统临时目录的 tangmen_world_views，不写入存档。图形测试须在有显示器的 OpenGL 会话中执行。
+下列命令从仓库的 tangmen_guiju/game 目录执行，需先由主控完成资源导入。额外截图写到系统临时目录的 tangmen_world_views，不写入存档。图形测试须在有显示器的 OpenGL 会话中执行。
 
 ```powershell
 $godot = 'godot'
@@ -54,4 +69,4 @@ python -B ./world/check_kit.py --list
 |05 药庐|A → B → D → E → F → G → H → I → L → K → J → N|双侧廊、夹柜、地窖、铜喉和血门。|
 |06 血室|A → B → C → D → F → J ⇄ K → N|两层祭坛、识海切换与回身，回到肉身后仍由章节控制进度。|
 
-局部棋盘坐标属于章节事件，地图地标是入口。场景层保留已验证的联调格网，隐蔽机关与阶段性通行资格由章节判定。
+局部棋盘坐标属于章节事件，地图地标是入口。地形测试覆盖调整后的格网，隐蔽机关与阶段性通行资格由章节判定。

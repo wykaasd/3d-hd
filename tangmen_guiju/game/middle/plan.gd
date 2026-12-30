@@ -144,6 +144,8 @@ func daytime_preview() -> void:
 	var row: Array = DAY[k]
 	var projected := day_projection(k)
 	var msg := str(row[4])+"\n"+day_tip(k) if not row[2].is_empty() else day_tip(k)
+	if k=="market" and s.facts.get("黑市引路",false) and not s.facts.has("裂甲回信"):
+		msg+="\n"+("带上半枚铜筹。取完货还能去西街换一件东西。" if amount("半枚铜筹")>0 else "取完货可以绕道鼓楼，看看唐铮钉在那儿的裂甲。")
 	if not signed_in() and k not in ["duty","sign"] and m.ap==1: msg += "\n本日无炉差。"
 	if k=="sign" and valid_sign(): msg += "\n旧签被覆盖，不能攒两张。"
 	intro(2,row[3],row[0]+" · 占 %d 昼格" % daytime_cost(k),msg,"本步 "+signed_value(row[1])+("，酉时 +4" if will_miss(k) else "")+"　提交才结账")

@@ -11,6 +11,7 @@ var foam := ShaderMaterial.new()
 var materials: ShaderMaterial
 var floor_y := -2.
 var buckets := {}
+var lantern_lights: Array[Vector3] = []
 var ground_mesh: MeshInstance3D
 
 class Patch:
@@ -31,6 +32,18 @@ class Patch:
     func panel(a: Vector3,b: Vector3,c: Vector3,d: Vector3,tint: Color,style: int,normal: Vector3=Vector3.ZERO) -> void:
         triangle(a,b,c,tint,style,normal)
         triangle(a,c,d,tint,style,normal)
+
+    func beam(p: Vector3,span: Vector3,tint: Color,style:=5) -> void:
+        var x := Vector3.RIGHT*span.x*.5
+        var y := Vector3.UP*span.y*.5
+        var z := Vector3.BACK*span.z*.5
+        for d in [-1.,1.]:
+            var v: Vector3 = p+y*d
+            panel(v-x-z,v+x-z,v+x+z,v-x+z,tint,style,Vector3.UP*d)
+            v = p+x*d
+            panel(v-y-z,v+y-z,v+y+z,v-y+z,tint,style,Vector3.RIGHT*d)
+            v = p+z*d
+            panel(v-y-x,v+y-x,v+y+x,v-y+x,tint,style,Vector3.BACK*d)
 
     func mesh() -> ArrayMesh:
         var structure := ArrayMesh.new()
@@ -88,6 +101,15 @@ func build(surface: Terrain,material: ShaderMaterial,data: Dictionary,dressing: 
             _rock(site+Vector3.UP*.07,1.68,.98)
             _tufts(site+Vector3(0,.12,.7),.99,15)
     _supports(dressing)
+    if land.number<=2: preload("res://world/foothills.gd").new().build(self)
+    if land.number==4:
+        var dock:=_patch(Vector3(2.6,2.4,32.))
+        dock.beam(Vector3(2.6,2.18,32.55),Vector3(5.95,.4,4.1),Color("a77b56"),1)
+        for x in [.1,2.6,5.1]:
+            for z in [31.,34.22]:
+                dock.beam(Vector3(x,.64,z),Vector3(.35,3.45,.35),Color("654536"))
+        for row in [[12.,28.,2.4,18.7],[24.,36.,2.4,29.8],[31.,62.,0.,46.8]]:
+            _festoon(row[0],row[1],row[2],row[3])
     for key in buckets:
         if buckets[key].vertices.is_empty(): continue
         var chunk:=MeshInstance3D.new()
@@ -98,6 +120,8 @@ func build(surface: Terrain,material: ShaderMaterial,data: Dictionary,dressing: 
     buckets.clear()
 
 func _rim(p: Vector3,d: Vector3) -> void:
+    if land.number==1 and p.x<20. and p.z>=48.: return
+    if land.number==2 and p.z>=33. and p.z<=51. and p.x>=30. and p.x<54.: return
     var q:=p+d*1.49
     var side:=d.cross(Vector3.UP)
     var top:=q-Vector3.UP*.12
@@ -210,3 +234,38 @@ func _supports(dressing: Array) -> void:
 
 func number_is_spectral(obj: Node3D) -> bool:
     return land.number==6 and obj.position.z<17.
+
+# The supporting poles stand outside the clear lane. Small gold collars and
+# hanging silk tassels break up the silhouette even at the overview scale.
+func _festoon(left: float,right: float,y: float,z: float) -> void:
+    var patch:=_patch(Vector3((left+right)*.5,y,z))
+    var timber:=Color("61392b")
+    for x in [left,right]:
+        var pole:=Vector3(x,y+2.17,z)
+        patch.beam(pole,Vector3(.125,4.34,.125),timber)
+        patch.beam(pole+Vector3.UP*2.1,Vector3(.23,.12,.23),Color("dcac60"),6)
+    var n:=ceili((right-left)/2.5)
+    var last:=Vector3(left,y+4.1,z)
+    for i in range(1,n*4+1):
+        var f:=float(i)/(n*4)
+        var p:=Vector3(lerpf(left,right,f),y+4.1-.62*sin(f*PI),z)
+        var dy:=Vector3.UP*.036
+        patch.panel(last,p,p+dy,last+dy,timber,5,Vector3.BACK)
+        if i%4==2:
+            _lantern(patch,p-Vector3.UP*.45,.93)
+            if i%12==6: lantern_lights.append(p+Vector3(0,-.46,.23))
+        last=p
+
+func _lantern(patch: Patch,p: Vector3,s: float) -> void:
+    for i in 8:
+        var a:=Vector3.RIGHT.rotated(Vector3.UP,PI*i/4.)
+        var b:=Vector3.RIGHT.rotated(Vector3.UP,PI*(i+1)/4.)
+        var normal:=(a+b).normalized()
+        var lamp:=Color("ff8333") if i%2 else Color("ed481c")
+        for side in [-1.,1.]:
+            var offset: Vector3=Vector3.UP*.30*side
+            patch.panel(p+a*.32*s,p+b*.32*s,p+(b*.21+offset)*s,p+(a*.21+offset)*s,lamp,10,normal)
+    for side in [-1.,1.]:
+        patch.beam(p+Vector3.UP*.33*side*s,Vector3(.34,.08,.34)*s,Color("bd8040"),6)
+    patch.beam(p-Vector3.UP*.54*s,Vector3(.067,.37,.067)*s,Color("be3621"))
+    patch.beam(p+Vector3.UP*.39*s,Vector3(.055,.22,.055)*s,Color("70422c"))

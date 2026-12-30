@@ -17,8 +17,8 @@ bool hidden_at(vec3 w, vec3 view_pos, vec3 player_view, vec2 px) {
     if(w.y<hero_at.y+.025 || view_pos.z<player_view.z-.12) {return false;}
     vec3 diff=view_pos-player_view*(view_pos.z/player_view.z);
     vec2 uv=diff.xy*clamp(player_view.z/view_pos.z,.8,4.);
-    float veil=1.0-smoothstep(.83,1.37,length(uv*vec2(.76,.57)));
-    float edge=1.0-smoothstep(2.7,5.0,length(uv*vec2(.85,.88)));
+    float veil=1.0-smoothstep(.81,1.09,length(uv*vec2(.88,.63)));
+    float edge=1.0-smoothstep(2.5,3.5,length(uv*vec2(.96,.96)));
     float farfade=smoothstep(3.,8.,view_pos.z-player_view.z)*edge;
-    return max(veil,farfade*.92)>stipple(px);
+    return max(veil,farfade)>stipple(px);
 }

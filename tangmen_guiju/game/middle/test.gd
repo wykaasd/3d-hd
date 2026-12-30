@@ -88,6 +88,7 @@ func early_tests() -> void:
 func _initialize() -> void:
 	early_tests()
 	if not invalid:infiltration_tests()
+	if not invalid:market_tests()
 	if not invalid:audit_tests()
 	if not invalid:rescue_tests()
 	if not invalid:craft_tests()
@@ -216,6 +217,34 @@ func dawn_shift(s:Dictionary,first:String,second:String="idle") -> bool:
 	if not play(s,Replay.day_start(s.local.day)+Replay.day_job(first)):return false
 	if s.local.ap>0:return play(s,Replay.day_job(second))
 	return true
+
+func market_tests() -> void:
+	var s:=ready()
+	if not play(s,Replay.day_start(3)+Replay.split_ids("herbs market accept begin street box collect")): return
+	if not blocked(s,"umbrella") or not blocked(s,"armor"): return
+	s.facts["黑市引路"]=true
+	s.bag["半枚铜筹"]=1
+	if not play(s,"armor later umbrella inside turn right right leave umbrella inside"):return
+	s=safe_copy(s)
+	if not play(s,"right right right right turn view0 back view1 back leave umbrella inside"):return
+	if not check(s.local.stall.phase=="m.stock" and s.bag["半枚铜筹"]==1,"stall reset on preview"):return
+	for i in 2:
+		var t:=safe_copy(s)
+		var name:String=["空心镖壳","夜白苔"][i]
+		if not play(t,"view%d buy view%d"%[i,i]) or not blocked(t,"buy"):return
+		if not play(t,"back leave armor"):return
+		if not check(t.bag[name]==1 and not t.bag.has("半枚铜筹") and t.facts["已兑"+name],"stall charge"):return
+		if not play(t,["letter soot rope back","moss paper nail back"][i]):return
+		if not check(t.bag.get(name)==1 and t.local.ap==2 and not t.bag.has("针坯"),"wrong clue or cancel charged"):return
+		if not play(t,["letter cloth","moss lining"][i]):return
+		t=safe_copy(t)
+		if not play(t,"answer finish") or not blocked(t,"armor"):return
+		if not check(t.facts["裂甲回信"]==name and not t.bag.has(name),"armor consequence"):return
+		if not play(t,"coach") or not blocked(t,"coach"):return
+		if not check(t.local.ap==0 and t.bag["针坯"]==1 and t.bag["照魄砂"]==1 and t.VAR_SUSPICION==24,"duplicate errand"):return
+		if not play(t,"sleep accept advance today herbs market accept begin street box collect umbrella inside view1"):return
+		if not blocked(t,"buy") or not play(t,"back leave") or not blocked(t,"armor"):return
+	print("Market: token, lock, both proofs, cancellation, save, day cost and re-entry OK")
 
 func audit_tests() -> void:
 	for start in [50,51,80,81]:

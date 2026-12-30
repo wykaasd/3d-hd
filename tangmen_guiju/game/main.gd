@@ -6,6 +6,7 @@ const Audio = preload("res://sound/ambient.gd")
 const Board = preload("res://ui/board.gd")
 const MAPS = ["百机坪","百毒谷前院","百毒谷后山","唐门外堡","药庐内室","月圆血室"]
 const SLOT = ["一","二","三"]
+const TRAIL_PAGE = 6
 var run
 var field
 var ink
@@ -47,7 +48,7 @@ var old_scene := ""
 var cfg := ConfigFile.new()
 var slot_to_write:=""
 var ledger_rows: Array = []
-var menu_offset:=0
+var trail_page:=0
 var last_confirm:=0
 var saved_sel:=0
 var saved_first:=0
@@ -126,8 +127,12 @@ func title():
 func refresh_slots():
 	slots.clear()
 	for which in ["auto","1","2","3"]:
-		var r=run.read_slot(which)
-		if not r.is_empty():slots[which]=r.data.name+"   "+str(r.date).substr(5,11)+("  备份" if r.backup else "")
+		refresh_slot(which)
+
+func refresh_slot(which:String):
+	var r=run.read_slot(which)
+	if not r.is_empty():slots[which]=r.data.name+"   "+str(r.date).substr(5,11)+("  备份" if r.backup else "")
+	else:slots.erase(which)
 
 func row(id:String,label:String,hint:String="",disabled:=false):
 	menu.append({"id":id,"label":label,"tip":hint,"disabled":disabled})
@@ -137,6 +142,8 @@ func show_menu(which:String):
 		saved_sel=focus
 		saved_first=first
 		overlay_origin="play"
+		auto_time=-1.
+		focused_board=false
 		if field:run.last_position=field.position_data()
 	if which in ["pause","title","dead","ending"]: overlay_origin=which
 	parent_page=mode
@@ -144,7 +151,6 @@ func show_menu(which:String):
 	menu=[]
 	first=0
 	sheet=0
-	menu_offset=0
 	focus=0
 	board.hide()
 	hover_tip=""
@@ -187,7 +193,7 @@ func show_menu(which:String):
 				row(("load:" if which=="records" else "write:")+id,"存档 "+SLOT[i],slots.get(id,"空白"),which=="records" and not slots.has(id))
 			row("back","返回")
 		"overwrite":
-			row("save","返回存档列表")
+			row("back","返回游戏" if overlay_origin=="play" else "返回存档列表")
 			row("really","覆盖存档 "+SLOT[int(slot_to_write)-1],slots.get(slot_to_write,""))
 		"dead":
 			if run.s.VAR_SUSPICION>=100:
@@ -201,11 +207,29 @@ func show_menu(which:String):
 			row("history","重读见闻")
 			row("title","返回题屏")
 		"chapters":
+			trail_page=0
 			if not run.retry.is_empty():row("retry","最近的节点",run.retry.name)
+			if not run.trail.is_empty():row("trail","历次节点","晨档与试炼　共 %d 处"%run.trail.size())
 			for k in run.markers.keys():
-				var label=run.markers[k].name
-				row("mark:"+k,k,label.get_slice(" · ",1))
+				# 「赴约」与第四幕开头是同一个落点。
+				if k=="赴约" and run.markers.has("第四幕"):continue
+				var label:String=run.markers[k].name
+				row("mark:"+k,"第四幕 · 赴约" if k=="第四幕" else k,label.trim_prefix(k+" · "))
 			row("back","返回")
+		"trail":
+			var n:int=run.trail.size()
+			var count=ceili(float(n)/TRAIL_PAGE)
+			var start=n-1-trail_page*TRAIL_PAGE
+			for i in range(start,maxi(-1,start-TRAIL_PAGE),-1):
+				var item=run.trail[i]
+				var act:String=item.name.get_slice(" · ",0)
+				var summary=act
+				if item.has("risk"):summary+="　疑心 %s / 100"%item.risk
+				row("past:"+str(i),item.name.trim_prefix(act+" · "),summary)
+			var page_tip="第 %d / %d 页"%[trail_page+1,count]
+			row("trailpage:-1","上一页","Q　较晚的节点",trail_page<=0)
+			row("trailpage:1","下一页","R　较早的节点",trail_page+1>=count)
+			row("back","返回节点列表",page_tip)
 		"help","ledger","history","details":
 			make_pages(which)
 			row("prev","上一页")
@@ -243,6 +267,7 @@ func start_screen(restore:bool=false):
 	if not field:
 		field=load("res://world/field.gd").new()
 		add_child(field)
+	field.low_motion=low_motion
 	if restore or change:
 		field.enter_map(page.map,page.get("spawn","A"))
 		if restore and run.last_position.size()==3:field.restore_position(run.last_position)
@@ -285,7 +310,13 @@ func keep_visible():
 	if focus>=first+limit():first=focus-limit()+1
 	first=clampi(first,0,maxi(0,(items.size() if mode=="play" else menu.size())-limit()))
 
+func focus_list():
+	if focused_board:board.clear_pointer()
+	focused_board=false
+	hover_tip=""
+
 func move_focus(by:int):
+	if mode=="play":focus_list()
 	var a=items if mode=="play" else menu
 	if a.is_empty():return
 	if mode=="play" and pager<ink.text_pages.size()-1:
@@ -297,12 +328,16 @@ func move_focus(by:int):
 	ink.queue_redraw()
 
 func scroll_choices(dir:int):
+	if mode=="trail":
+		command("trailpage:"+str(dir))
+		return
 	if mode in ["help","history","ledger","details"]:
 		command("prev" if dir<0 else "next")
 		return
 	var n=items.size() if mode=="play" else menu.size()
 	if n<=limit():move_focus(dir)
 	else:
+		focus_list()
 		first=clampi(first+dir*limit(),0,n-limit())
 		focus=first
 		audio.play("paper")
@@ -316,9 +351,32 @@ func flip_page(dir:int):
 func can_act(a:Dictionary)->bool:
 	return bool(run.v.remote) or field.near(str(a.get("at",run.v.at)))
 
+func current_target()->String:
+	if focus<items.size() and not items[focus].get("disabled",false):
+		return items[focus].get("at",run.v.at)
+	return run.v.at
+
+func can_route(at:String)->bool:
+	if mode!="play" or board_active or run.v.remote:return false
+	if not atlas[run.v.map-1].points.has(at):return false
+	return at==run.v.at or action_at(at)>=0
+
+func action_at(at:String)->int:
+	# 井边取巾、方凳验鞋等可并行的目标，抵达后应选中该处行动。
+	for offset in items.size():
+		var i=(focus+offset)%items.size()
+		if items[i].get("at",run.v.at)==at and not items[i].get("disabled",false):return i
+	return -1
+
 func travel(at:String):
-	if board_active or run.v.remote:return
+	if not can_route(at):return
+	var target_index=action_at(at)
+	if target_index>=0:
+		focus=target_index
+		keep_visible()
 	if field.near(at):
+		field.cancel_walk()
+		walking=""
 		status_message("已到"+point_label(at)+"，选择行动。",1.4)
 		return
 	if field.destination!=at:audio.play("open")
@@ -332,7 +390,7 @@ func point_label(at:String)->String:
 	return atlas[run.v.map-1].points.get(at,{}).get("label",at)
 
 func select_action(id:String):
-	if mode!="play":return
+	if mode!="play" or browse:return
 	if pager<ink.text_pages.size()-1:
 		flip_page(1)
 		return
@@ -385,7 +443,7 @@ func _input(e:InputEvent):
 		ink.hot=hit
 		if hit.begins_with("select:"):
 			focus=int(hit.get_slice(":",1))
-			focused_board=false
+			focus_list()
 		elif mode!="play":
 			for i in menu.size():
 				if menu[i].id==hit:focus=i
@@ -394,8 +452,8 @@ func _input(e:InputEvent):
 	if e is InputEventMouseButton:
 		if not e.pressed:return
 		if e.button_index==MOUSE_BUTTON_RIGHT:back()
-		elif e.button_index==MOUSE_BUTTON_WHEEL_UP:scroll_choices(-1)
-		elif e.button_index==MOUSE_BUTTON_WHEEL_DOWN:scroll_choices(1)
+		elif e.button_index==MOUSE_BUTTON_WHEEL_UP and not (mode=="play" and browse):scroll_choices(-1)
+		elif e.button_index==MOUSE_BUTTON_WHEEL_DOWN and not (mode=="play" and browse):scroll_choices(1)
 		elif e.button_index==MOUSE_BUTTON_LEFT:
 			var hit:String=ink.hit_at(e.position)
 			if hit!="":
@@ -419,6 +477,9 @@ func _input(e:InputEvent):
 			KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_E:confirm()
 			KEY_K:
 				if mode=="ledger" and run.s.get("facts",{}).has("看窑铁牌"):audio.play("knock")
+	elif browse:
+		if key==KEY_B:toggle_view()
+		elif key==KEY_G:travel(current_target())
 	elif key in [KEY_ENTER,KEY_KP_ENTER,KEY_E]:confirm()
 	elif key in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT,KEY_SPACE] or (board_active and key in [KEY_W,KEY_A,KEY_S,KEY_D]):
 		var direction={KEY_UP:"up",KEY_DOWN:"down",KEY_LEFT:"left",KEY_RIGHT:"right",KEY_SPACE:"wait",KEY_W:"up",KEY_S:"down",KEY_A:"left",KEY_D:"right"}[key]
@@ -427,10 +488,8 @@ func _input(e:InputEvent):
 		elif direction=="wait":confirm()
 		elif board_active and (key in [KEY_W,KEY_A,KEY_S,KEY_D] or Input.is_key_pressed(KEY_SHIFT)):
 			var delta={ "up":Vector2i.UP, "down":Vector2i.DOWN, "left":Vector2i.LEFT, "right":Vector2i.RIGHT }[direction]
-			focused_board=true
-			board.navigate(delta.x,delta.y)
+			focused_board=board.navigate(delta.x,delta.y)
 		else:
-			focused_board=false
 			move_focus(-1 if direction in ["up","left"] else 1)
 	elif key>=KEY_0 and key<=KEY_9:
 		var i=first+(key-KEY_1 if key!=KEY_0 else 9)
@@ -443,12 +502,11 @@ func _input(e:InputEvent):
 			KEY_I:show_menu("details")
 			KEY_F1:show_menu("help")
 			KEY_F5:command("write:1")
-			KEY_F9:
-				if not run.read_slot("1").is_empty():command("load:1")
+			KEY_F9:command("load:1")
 			KEY_Q,KEY_PAGEUP:scroll_choices(-1)
 			KEY_R,KEY_PAGEDOWN:scroll_choices(1)
 			KEY_P:flip_page(-1)
-			KEY_G:travel(run.v.at)
+			KEY_G:travel(current_target())
 			KEY_Z:move_focus(-1)
 			KEY_X:move_focus(1)
 	get_viewport().set_input_as_handled()
@@ -463,7 +521,12 @@ func _process(dt:float):
 	theatre=maxf(0.,theatre-dt)
 	if auto_time>0:
 		auto_time-=dt
-		if auto_time<=0 and pager==ink.text_pages.size()-1:confirm()
+		if auto_time<=0 and pager==ink.text_pages.size()-1:
+			# 茶棚片尾定时推进，鼠标悬停「略过」不等于选择略过。
+			for a in items:
+				if not a.get("disabled",false):
+					select_action(a.id)
+					break
 	if mode!="play" or board_active:return
 	var d=Vector2.ZERO
 	if not run.v.remote:
@@ -473,6 +536,9 @@ func _process(dt:float):
 			var stick=Vector2(Input.get_joy_axis(j,JOY_AXIS_LEFT_X),Input.get_joy_axis(j,JOY_AXIS_LEFT_Y))
 			if stick.length()>.20:d=stick
 	if d.length_squared()>.001:walking=""
+	# 只移动地标光圈，人物仍在剧情指定的位置。
+	var target=walking if walking!="" else current_target()
+	field.highlight(run.v.at if run.v.remote else target)
 	var prev=field.point
 	var sprint=Input.is_key_pressed(KEY_SHIFT)
 	field.drive(d,dt,sprint)
@@ -493,7 +559,7 @@ func _notification(code):
 	if code==NOTIFICATION_WM_CLOSE_REQUEST and not leaving:finish()
 	if code==NOTIFICATION_WM_WINDOW_FOCUS_OUT and mode=="play" and enabled and not qa_mode:show_menu("pause")
 
-func finish():
+func finish(exit_code:int=0):
 	leaving=true
 	if field and run.s.ending.is_empty() and run.fail_msg=="":
 		run.last_position=field.position_data()
@@ -502,7 +568,7 @@ func finish():
 	if music:music.queue_free()
 	if field:field.queue_free()
 	await get_tree().create_timer(.38).timeout
-	get_tree().quit()
+	get_tree().quit(exit_code)
 
 func make_pages(which:String):
 	ledger_rows=[]
@@ -517,11 +583,11 @@ func make_pages(which:String):
 			ledger_rows.append([prefix,a.label+("　"+a.tip if str(a.get("tip",""))!="" else "")])
 	elif which=="help":
 		ledger_rows=[
-			["寻路","WASD 移动，按住 Shift 跑步。点击带箭头的选项或按 E，沿路走到目标。到达后再次确认才会行动。按 B 俯看。"],
+			["寻路","WASD 移动，Shift 跑步。点带箭头的选项，或按 G 前往选中行动的地点。B 俯看，可点选高亮地标。B 或 Esc 返回，抵达后再按 E 确认。"],
 			["选择","用鼠标或数字键点选。↑ ↓ 选项，Enter 确认。滚轮或 Q / R 换组选项。长页先翻完对白再作选择。"],
 			["棋盘","点亮格或选指令。方向键按机关走格，空格等待一拍。战斗先选落点再出招。手柄方向键、A 确认、B 返回、X 等待。"],
 			["药簿","Tab 看物证和战备，L 重读见闻，I 查看当前所有行动的说明。按住 V 查看怀疑读数。51 起留意，81 起重查，任意一笔满百都会提前夺舍。"],
-			["存档","每次提交自动记录。Esc 可手动存档或退回节点，F5 写入第一格，F9 读取。自动记录与手动三格分开。"],
+			["存档","行动后自动记录。F5 写入第一格，F9 读取。Esc → 回到节点 → 历次节点可选清晨和试炼，回退会删去后续节点。要留住另一条路，请先手动存档。"],
 			["血夜","失手可从当前战斗阶段重试。按 P 查看上一页对白，难辨的行动可用鼠标悬停查看注释。F11 切换全屏。"]]
 	elif which=="history":
 		for i in range(run.entries.size()-1,-1,-1):ledger_rows.append(run.entries[i])
@@ -536,7 +602,7 @@ func make_pages(which:String):
 		var facts=[]
 		for k in s.facts:
 			var f=s.facts[k]
-			if f==false:continue
+			if f is bool and not f:continue
 			if f is Array or f is Dictionary: continue
 			facts.append(str(k)+(" · "+str(f) if f is String else ""))
 		ledger_rows.append(["物证","　".join(facts) if not facts.is_empty() else "尚无可核对的证词。"])
@@ -573,7 +639,10 @@ func back():
 				walking=""
 			else:show_menu("pause")
 		"pause":close_overlay()
-		"overwrite":show_menu("save")
+		"overwrite":
+			if overlay_origin=="play":close_overlay()
+			else:show_menu("save")
+		"trail":show_menu("chapters")
 		_:
 			if overlay_origin=="play":close_overlay()
 			else:show_menu(overlay_origin)
@@ -583,8 +652,9 @@ func status_message(line:String,duration:=2.4):
 	toast_time=duration
 
 func toggle_view():
-	if mode!="play" or board_active:return
+	if mode!="play" or board_active or run.v.remote:return
 	browse=not browse
+	ink.clear_hits()
 	field.overview(browse)
 	audio.play("paper")
 
@@ -606,27 +676,42 @@ func command(key:String):
 		"load":
 			if run.resume(arg):
 				start_screen(true)
-				status_message("已读入这段旧事")
+				status_message("主档不可用，已从备份恢复" if run.recovered.has(arg) else "已读入这段旧事")
 			else:status_message("这份记录暂时无法读取。")
 		"write":
+			if mode=="play":run.last_position=field.position_data()
+			refresh_slot(arg)
 			slot_to_write=arg
 			if slots.has(arg):show_menu("overwrite")
 			else:command("really")
 		"really":
 			var success=run.save(slot_to_write)
-			close_overlay()
+			if success and mode!="play":close_overlay()
 			status_message("已写入存档 "+SLOT[int(slot_to_write)-1] if success else "未能写入，请检查存档目录")
 			audio.play("paper")
-		"before","retry","mark":
-			var d=run.before if op=="before" else (run.retry if op=="retry" else run.markers.get(arg,{}))
+		"trailpage":
+			var page=clampi(trail_page+int(arg),0,ceili(float(run.trail.size())/TRAIL_PAGE)-1)
+			if page!=trail_page:
+				trail_page=page
+				show_menu("trail")
+		"before","retry","mark","past":
+			var d={}
+			match op:
+				"before":d=run.before
+				"retry":d=run.retry
+				"mark":d=run.markers.get(arg,{})
+				"past":d=run.past_node(int(arg))
 			if not d.is_empty():
 				run.retry_from(d)
 				start_screen(true)
-				status_message("回到 "+d.name)
+				if run.write_ok:status_message("回到 "+d.name)
+			else:status_message("这处节点暂时无法读取。")
 		"resume":close_overlay()
 		"back":back()
 		"warp":
-			if mode=="play":travel(str(run.v.at))
+			if mode=="play":travel(current_target())
+		"route":
+			if browse:travel(arg)
 		"book":show_menu("ledger")
 		"prev","next":
 			sheet=posmod(sheet+(1 if op=="next" else -1),maxi(1,ink.pages.size()))
@@ -642,6 +727,7 @@ func command(key:String):
 			elif op=="motion":low_motion=not low_motion
 			else:DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 			if "low_motion" in board:board.low_motion=low_motion
+			if field:field.low_motion=low_motion
 			audio.volume(0. if music.quiet else volume/10.)
 			prefs()
 			if mode=="settings":
@@ -649,9 +735,10 @@ func command(key:String):
 				show_menu("settings")
 				focus=i
 		"title":
-			if mode=="pause":run.save("auto")
-			title()
+			if mode=="pause" and not run.save("auto"):
+				status_message("自动存档失败，已保留当前进度。请检查存档目录。")
+			else:title()
 		"exit":finish()
 		_:show_menu(op)
-	if op not in ["action","select","exit","warp","prev","next","scroll","back","flip","bird","prevtext"]:audio.play("move")
+	if op not in ["action","select","exit","warp","route","prev","next","scroll","back","flip","bird","prevtext"]:audio.play("move")
 	ink.queue_redraw()

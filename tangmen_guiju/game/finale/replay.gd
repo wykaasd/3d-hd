@@ -83,6 +83,7 @@ static func choose(s: Dictionary, v: Dictionary, save_cage: bool=true, method: S
 		"rubbing": return "match" if l.angle==2 else "turn"
 		"ropes": return "rope%d"%l.signal_i
 		"checks": return "close" if l.checks.size()==3 else "tick%d"%l.checks.size()
+		"roll": return "skip_credits"
 		"path":
 			var w: Dictionary = l.walk
 			if T.living(s):

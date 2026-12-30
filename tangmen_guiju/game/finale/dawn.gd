@@ -60,6 +60,8 @@ static func _travel(s: Dictionary) -> Dictionary:
 	if l.mode=="bag" and l.carry: msg+=" 你背紧他，腾出一只手取包。"
 	if l.mode=="slip" and l.carry: msg="你把顾放在桌边坐稳。"+msg
 	if l.mode=="outer" and s.cage_saved: msg="外哨车夫扶稳车尾。你把顾的右腿固定好，推着运药车走上青石山道。"
+	if l.mode=="outer" and s.facts.has("裂甲回信"):
+		msg+="\n码头上，两个年轻人正跟着唐铮卸货。一个肩上还搭着那件旧甲，拆了藤条，改成了垫肩。"
 	var v := _scene(s,data[2],data[1],data[3],msg,[T.action("go_"+l.mode,label)],data[0],"晨" if data[0] in [1,2,4] else "雨")
 	v.remote = false
 	if l.mode in ["entry_05","entry_02","outer"]: v.spawn = data[1]

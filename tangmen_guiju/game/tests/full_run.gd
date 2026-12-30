@@ -95,6 +95,12 @@ func hit(id:String)->void:
 		saves+=1
 		if fail:return
 	while g.pager<g.ink.text_pages.size()-1:g.flip_page(1)
+	if id=="ledger" and not r.choice("shoe").is_empty():
+		g.command("bird")
+		g.command("route:I")
+		if g.items[g.focus].id!="shoe" or g.current_target()!="I" or r.s.turn!=old:error("WRONG ROUTE CHOICE")
+		g.command("route:B")
+		g.command("bird")
 	if not g.can_act(a):
 		g.select_action(id)
 		if r.s.turn!=old:error(["PREMATURE",scene]);return
@@ -112,7 +118,12 @@ func hit(id:String)->void:
 	if (stepno%25)==0:
 		var unknown:bool=r.commit("__illegal__",[])
 		if unknown or r.s.turn!=old:error("FORGED");return
-	g.select_action(id)
+	if id=="tea0":
+		# 即使光标留在「略过」，自动续播也只应推到下一页。
+		g.focus=1
+		g._process(4.)
+		if r.choice("tea1").is_empty():error("TEA AUTO SKIP")
+	else:g.select_action(id)
 	stepno+=1
 	if r.s.turn!=old+1 or g.mode=="dead":
 		error(["FAILED",id,v.title,r.fail_msg,r.s.note, r.s.VAR_SUSPICION])
@@ -137,6 +148,38 @@ func act_route(keys:Array):
 		hit(str(id))
 		previous=id
 
+func check_trail():
+	var dawns:=[]
+	var previous:=-1
+	var target:=-1
+	for i in r.trail.size():
+		var data=r.past_node(i)
+		if data.is_empty() or data.s.turn<=previous:
+			error(["BAD NODE",i])
+			return
+		previous=data.s.turn
+		if data.s.index==1 and data.s.local.phase=="dawn":
+			dawns.append(data.s.local.day)
+			if data.s.local.day==16:target=i
+	if dawns!=range(3,31) or target<0:
+		error(["CALENDAR",dawns])
+		return
+	g.show_menu("pause")
+	g.command("chapters")
+	g.command("trail")
+	while not g.menu.any(func(a):return a.id=="past:"+str(target)):
+		var old_page=g.trail_page
+		g.scroll_choices(1)
+		if old_page==g.trail_page:
+			error("PAST NODE UNREACHABLE")
+			return
+	g.command("past:"+str(target))
+	if g.mode!="play" or r.s.local.day!=16 or r.retry.s!=r.s or r.trail.size()!=target+1 or r.markers.has("赴约"):
+		error("PAST NODE REWIND")
+	g.show_menu("ledger")
+	if g.ink.pages.is_empty():error("EMPTY LEDGER")
+	g.back()
+
 func go(game):
 	g=game
 	r=g.run
@@ -160,6 +203,9 @@ func go(game):
 		var begin=stepno
 		g.command("fresh")
 		if "--middle" in os_args:
+			# 独测中篇从第零步开始，勿把占位序章也记成第零步的可用节点。
+			r.trail.clear()
+			r.markers.clear()
 			r.s.VAR_SUSPICION=20;r.s.VAR_KARMA_TAN=2;r.s.VAR_TRUST_GU=35
 			r.s.bag={"十两汇票存根":1};r.s.index=1;r.s.local={}
 			r.parts[1].apply(r.s,"_start");r.update_view();r.checkpoint(true)
@@ -192,6 +238,7 @@ func go(game):
 		print("END ",b," ",r.s.ending," ",stepno-begin," ",r.markers.keys())
 		g.command("mark:赴约")
 		if r.s.index!=2 or r.s.ending!="" or not r.s.ITEM_CULT_TALISMAN:error("REWIND")
+		check_trail()
 		g.command("mark:抉择")
 		if r.s.index!=1 or r.s.VAR_TRUST_GU!=35 or not r.choice("hide").has("label"):error("BRANCH REWIND")
 		if fail:break
@@ -202,4 +249,4 @@ func go(game):
 	file.store_string(JSON.stringify(result,"  "))
 	file.close()
 	r.testing=true
-	g.finish()
+	g.finish(1 if fail else 0)

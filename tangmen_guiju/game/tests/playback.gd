@@ -45,7 +45,7 @@ func go(h):
 				break
 		game.select_action(id)
 		n+=1
-		if n in [2,3,11,19,23,42,51,65,76]:
+		if n in [2,3,11,19,23,42,51,65,76] or id=="depart":
 			game.theatre=0.
 			game.toast_time=0.
 			await save_image("step%03d"%n)

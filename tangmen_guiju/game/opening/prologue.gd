@@ -6,12 +6,12 @@ func present(_s: Dictionary, q: Dictionary) -> Dictionary:
 	match q.phase:
 		"p.road":
 			return page(q,"A","青石山道",ME,
-				"钱袋翻了个底，只落下一文。娘在青羊渡替人挑水，三天前，连一担也提不起来了。\n山上三声木梆。石界上半张招帖让雨打透了。",
+				"钱袋翻了个底，只落下一文。娘在青羊渡替人挑水，三天前，连一担也提不起来了。\n山雨初歇，云里传来三声木梆。日头照着界碑，半张招帖还湿着。",
 				{"read":"掀开招帖","climb":"揣好路引，上山报名"},
 				{"goal":"验看招帖，或到山上报名","status":"最后一文","checkpoint":"序章 · 百机坪入蜀"})
 		"p.notice":
 			return page(q,"A","招徒榜","",
-				"「入选唐门，支给安家银。」下半张糊在青石上。抠开纸角，雨水淌过第二行小字。\n「落选者，回程盘缠自备。」",
+				"「入选唐门，支给安家银。」下半张糊在青石上。抠开湿透的纸角，底下还压着一行小字。\n「落选者，回程盘缠自备。」",
 				{"climb":"顺青石级去报名桌"},{"cue":"……","goal":"上百机坪交路引"})
 		"p.desk":
 			return page(q,"B","一张还没盖印的单子","",
@@ -67,7 +67,7 @@ func present(_s: Dictionary, q: Dictionary) -> Dictionary:
 				{"wear":"挑一件穿好，独自进林"},{"cue":"……"})
 		"p.flint":
 			return page(q,"E","机关竹林 · 一条折廊",ME,
-				"细雨落在竹板上。头一串脚印到前面就断了。贴着左手边的竹根，有半支断箭。",
+				"风一吹，竹叶上的水珠噼啪打在竹板上。头一串脚印到前面就断了。贴着左手边的竹根，有半支断箭。",
 				{"enter":"踏入折廊"},{"goal":"辨箭痕，用石子探路","status":"竹甲在身"})
 		"p.lime":
 			return page(q,"I","试场墙根","",
@@ -164,13 +164,13 @@ func present(_s: Dictionary, q: Dictionary) -> Dictionary:
 				"山里黑得快，跟紧我。过了这道门，试场就封了。",
 				{"depart":"随队入谷","back":"还想回头看一眼"},{"cast":[TAN,SHI],"goal":"确认离开百机坪"})
 		"p.valley":
-			return page(q,"A","夜入百毒谷","",
-				"铁门上的风灯照出个蝎尾似的钩。有人在里头问：「几号？跟谁的？」",
+			return page(q,"A","暮入百毒谷","",
+				"夕阳还照着屋脊。铁门上，风灯底下垂着个蝎尾似的钩。有人在里头问：「几号？跟谁的？」",
 				{"report":"二十七，唐师父新收的。"},{"cast":[TAN,GU,SHI],"goal":"隔着铁门报上签号"})
 		"p.sting":
 			return page(q,"A","灯下的乌尾蝎","",
 				"谭祥贵伸左手去掀枯藤，一只乌尾毒蝎落在他手背。尾钩抬起，嗒、嗒两下。那只手还攥着藤条。",
-				{"hand":"查看大师兄的手背"},{"cast":[TAN],"fx":"毒","cue":"！"})
+				{"hand":"查看大师兄的手背"},{"cast":[TAN],"cue":"！"})
 		"p.hand":
 			return page(q,"A","两点血",TAN,
 				"「哪只手？」\n你刚喊出『有蝎子』，他却抬起了右手。抓着藤条的左手上，明明多了两点血。",
@@ -178,7 +178,7 @@ func present(_s: Dictionary, q: Dictionary) -> Dictionary:
 		"p.dead":
 			return page(q,"A","先死的那个",ME,
 				"毒蝎翻了肚皮，八条腿蹬了两下，再也不动。大师兄只在裤腿上擦了擦手。\n怎么连哪只手挨了蛰都觉不出来？",
-				{"rise":"起身，让大师兄先过门"},{"cast":[TAN],"cue":"……","fx":"毒"})
+				{"rise":"起身，让大师兄先过门"},{"cast":[TAN],"cue":"……"})
 		"p.hurry":
 			return page(q,"A","又是你",GU,
 				"怎么又是你？土包子，蹲那儿数它几条腿呢？走快点成不成，难不成叫我顾嘉诚站风口里替你守一宿大门？",
@@ -313,7 +313,7 @@ func act(s: Dictionary, q: Dictionary, id: String) -> void:
 				q.phase="p.summit"
 			else:
 				q.map=2
-				q.watch="夜"
+				q.watch="黄昏"
 				q.phase="p.valley"
 		"p.valley": q.phase="p.sting"
 		"p.sting": q.phase="p.hand"
@@ -328,6 +328,7 @@ func act(s: Dictionary, q: Dictionary, id: String) -> void:
 			p["gate_y"]-=1
 			if p.gate_y==28:
 				once(q,"P06")
+				q.watch="夜"
 				q.phase="p.lock"
 		"p.lock":
 			if id=="lock":

@@ -17,6 +17,7 @@ var field
 var board
 var ink
 var wide:=false
+var board_active:=false
 var overflow:Dictionary={}
 var pages:=0
 
@@ -25,7 +26,8 @@ func large() -> bool:
 
 func audit_ui(run,v:Dictionary) -> void:
 	var visible:Array=run.visible_actions()
-	wide=v.has("board") or visible.size()>5 or str(v.get("status","")).length()>45 or (v.get("remote",false) and visible.size()>3)
+	board_active=v.has("board")
+	wide=board_active or visible.size()>5 or str(v.get("status","")).length()>45 or (v.get("remote",false) and visible.size()>3)
 	ink.set_text(v)
 	pages=maxi(pages,ink.text_pages.size())
 	if ink.stat.size()>(3 if wide else 1):overflow[v.status]="status"
@@ -84,10 +86,19 @@ func complete(branch:String,save_cage:bool) -> void:
 	var run:=Run.new()
 	run.testing=true
 	run.fresh()
-	if not through(run,First.new().route(START)):return
+	var start:=START.duplicate(true)
+	if branch=="B": start.fort="keep"
+	if not through(run,First.new().route(start)):return
 	var entry:=[run.s.VAR_SUSPICION,run.s.VAR_TRUST_GU,run.s.VAR_KARMA_TAN]
 	if not ensure(run.s.index==1 and entry==[20,35,2],"opening sent %s, wanted [20,35,2]"%str(entry)):return
-	if not through(run,Middle.route(branch)):return
+	var route:=Middle.route(branch)
+	if branch in ["A","B"]:
+		var coach:=route.find("coach")
+		if not ensure(coach>=0,"missing coach"):return
+		var side:="armor letter cloth answer finish" if branch=="A" else "umbrella inside right right right right right right turn view1 buy leave armor moss lining answer finish"
+		route=route.slice(0,coach)+Middle.split_ids(side)+route.slice(coach)
+	if not through(run,route):return
+	if not ensure(run.s.facts.has("七碗试药") and run.s.facts.get("裂甲回信","")=={"A":"空心镖壳","B":"夜白苔","C":""}[branch],"lost chapter history"):return
 	if not ensure(run.s.index==2 and run.v.act=="第四幕" and run.s.facts["中篇日账"].size()==28 and run.markers.has("抉择") and run.markers.has("赴约"),"missing transition or markers"):return
 	var snapshot:Dictionary=run.markers["抉择"]
 	if not ensure(snapshot.s.local.phase=="decision" and not snapshot.s.facts.has("二幕选边"),"fork recorded too late"):return
@@ -95,7 +106,16 @@ func complete(branch:String,save_cage:bool) -> void:
 	var receipt:Dictionary=run.s.facts["赴约"]
 	var inputs:Array=Last.actions(run.s,save_cage)
 	if not ensure(inputs.size()>0,"no final inputs"):return
-	if not through(run,inputs):return
+	var roll:=inputs.find("skip_credits")
+	if not ensure(roll>=0,"no credits in replay") or not through(run,inputs.slice(0,roll)):return
+	var bag:Dictionary=run.s.bag.duplicate(true)
+	if not through(run,["credits","next_leaf"]):return
+	if not ensure(run.v.title=="七碗试药" and "药印 5" in run.v.text,"lost dose history"):return
+	if not through(run,["next_leaf"]):return
+	if branch in ["A","B"] and not ensure(("镖壳" if branch=="A" else "白苔") in run.v.text,"missing armor ending"):return
+	if not through(run,["next_leaf"]):return
+	if not ensure(run.v.title=="出蜀行囊" and run.s.bag==bag,"ending inventory changed"):return
+	if not through(run,inputs.slice(roll)):return
 	var ending := "孤身苟道" if branch=="C" and not save_cage else "仙凡殊途"
 	if not ensure(run.s.ending==ending and run.s.cage_saved==(branch=="C" and save_cage),"unexpected ending "+run.s.ending):return
 	print("core / ",branch," ",receipt["顾"],", S/T/K ",receipt.S,"/",receipt.T,"/",receipt.K," → ",run.s.ending," (cage ",run.s.cage_saved,")")
@@ -116,6 +136,7 @@ func test_all() -> void:
 	if not fail:complete("C",false)
 	ink.free()
 	print("middle UI: max pages=",pages," overflows=",overflow.size()," ",overflow)
+	ensure(pages>0,"no dialogue pages measured")
 	ensure(overflow.is_empty(),"chapter UI text exceeded the host panel")
 	board.free()
 	field.free()

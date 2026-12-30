@@ -38,13 +38,15 @@ func inspect_view(s: Dictionary, id: String) -> bool:
 	if not require(original==JSON.stringify(s),phase+" view modified state"):
 		return false
 	seen[phase]=true
+	if phase=="p.valley" and not require(v.get("fx","")=="暮","arrival in evening light"): return false
+	if phase=="p.lock" and not require(v.get("fx","")=="夜","night after the gate closes"): return false
 	if not require(v.act in ["序章","第一幕"] and ANCHORS.has(v.map) and v.at.length()==1 and ANCHORS[v.map].contains(v.at),phase+" invalid map/at"):
 		return false
 	var names := {}
 	var hidden:=[]
 	var visible := 0
 	if not require(v.title!="" and v.goal!="" and v.text!="" and v.speaker in ["","唐明伟","三师弟","顾嘉诚","谭祥贵","残魂"],phase+" metadata "+str(v)): return false
-	if not require(v.get("fx","") in ["","毒","火","魂","夜","雨","血","晨"] and v.get("cue","") in ["","汗","！","怒","……","？"],phase+" cue/fx"): return false
+	if not require(v.get("fx","") in ["","毒","火","魂","夜","雨","血","晨","暮"] and v.get("cue","") in ["","汗","！","怒","……","？"],phase+" cue/fx"): return false
 	if not checkpoint.has(phase):
 		checkpoint[phase]=s.duplicate(true)
 	for action in v.actions:
@@ -139,6 +141,9 @@ func check_routes() -> void:
 		require(s.facts.get("黑市引路",false)==(f in ["shell","moss","keep"]),"fort unlock")
 		require(s.facts.has_all(["引铃砂废封","七封引铃砂","藏票","解寒守密","外堡公差已销","固本汤蚀釉","备饭三份","试铃已验","六罐一碗","诀后缺页","需后文","一影双声","缺右跟","子时循铃","第三层就够"]),"evidence chain")
 		require(s.local.fort.is_empty() and s.local.doses.size()==7 and s.local.level==3,"end cleanup")
+		var record:Dictionary=s.facts["七碗试药"]
+		require(record.doses==s.local.doses and record.mark==s.local.mark and record.body==s.local.body and record.used_powder==s.local.used_powder,"seven doses lost")
+		require(s.facts.has("伞骨对齿")==(f in ["shell","moss"]),"stall lock history")
 		require(s.VAR_TRUST_GU==35 and s.VAR_SUSPICION==5+10*(o.get("miss2",0)+o.get("miss4",0)),"correct route state")
 		print("Route ",o," ",path.size()," actions. Health ",s.local.body," mark ",s.local.mark," S/T/K=",s.VAR_SUSPICION,"/",s.VAR_TRUST_GU,"/",s.VAR_KARMA_TAN," bag ",s.bag)
 

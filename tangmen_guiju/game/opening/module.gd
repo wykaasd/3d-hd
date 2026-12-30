@@ -37,7 +37,7 @@ func apply(s: Dictionary, id: String) -> void:
 	if id == "_start":
 		if not s.local.has("phase"):
 			s.local = {
-				"day":0,"map":1,"phase":"p.road","watch":"山雨","done":{},
+				"day":0,"map":1,"phase":"p.road","watch":"初晴","done":{},
 				"body":5,"mark":0,"level":0,"recent":[],"today":{},"doses":[],
 				"pro":{}, "gu":{}, "fort":{}, "lantern":{}, "tan":{},
 			}

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled,unshaded,fog_disabled;
 uniform int map_id=1;
 uniform bool spirit=false;
+uniform bool night=false;
 varying vec2 pos;
 float noise_hash(vec2 p) {
     vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -23,9 +24,8 @@ void fragment(){
     float shard=cloud(p*vec2(.88,7.01)-t);
     float mist=cloud_a*.65+cloud_b*.35;
     vec3 color=mix(vec3(.023,.080,.112),vec3(.120,.27,.293),mist);
-    if(map_id==2 || map_id==4 || map_id==3){
-        color=mix(vec3(.020,.124,.165),vec3(.148,.346,.349),cloud_a*.45+ripple*.34+shard*.21);
-        color+=vec3(.082,.18,.159)*smoothstep(.75,.9,ripple)*step(.56,shard);
+    if(map_id==1 && !night){
+        color=mix(vec3(.39,.69,.76),vec3(.99,.998,.969),smoothstep(.19,.86,mist+.1*ripple));
     }
     if(map_id==5) {
         vec2 brick=fract(p*vec2(.62,1.3));

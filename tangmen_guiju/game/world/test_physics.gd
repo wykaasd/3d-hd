@@ -24,6 +24,15 @@ func _run() -> void:
         field.enter_map(n,"A")
         var soil:=field.terrain
         var station:=field.point
+        if n==1:
+            _check(not soil.place(Vector3(4.5,0.,52.5)).is_finite(),"stone pier")
+            var entrance:=soil.route(soil.target("A"),"B")
+            _check(entrance.has(Vector3(6.,0.,51.)) or entrance.has(Vector3(9.,0.,51.)),"central span")
+        if n==2:
+            for pos in [Vector3(36,0,45),Vector3(39,0,36),Vector3(51,0,36),Vector3(57,0,48)]:
+                _check(not soil.place(pos).is_finite(),"house or shore solid")
+                _check(soil.place(soil.restore(pos)).is_finite(),"legacy courtyard save")
+            _check(soil.travel(soil.target("A"),soil.target("O")),"courtyard approach")
         field.goto_point("!")
         _check(field.destination=="" and field.point==station,"unknown target")
         for key in soil.positions:

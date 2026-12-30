@@ -5,13 +5,14 @@ extends Node3D
 const Terrain = preload("res://world/terrain.gd")
 const Mineral = preload("res://world/mineral.gdshader")
 const Relief = preload("res://world/surface.gdshader")
-const Water = preload("res://world/water.gdshader")
+var coast: Texture2D
 var land: Terrain
 var live: Array = []
 var palette: Array[ShaderMaterial] = []
 var base := ShaderMaterial.new()
 var wood := ShaderMaterial.new()
 var pine := ShaderMaterial.new()
+var rustic := ShaderMaterial.new()
 var soul := ShaderMaterial.new()
 var installs := 0
 var blockers := 0
@@ -62,9 +63,11 @@ func build(soil: Terrain,white: Node3D,world: Dictionary) -> void:
     base.shader = Relief
     base.set_shader_parameter("map_id",land.number)
     for skin in [wood,pine,soul]: skin.shader = Mineral
+    rustic.shader=Mineral
+    rustic.set_shader_parameter("weathered",true)
     pine.set_shader_parameter("pine",true)
     soul.set_shader_parameter("spectral",true)
-    palette.assign([base,wood,pine,soul])
+    palette.assign([base,wood,pine,soul,rustic])
     for skin in palette: skin.set_shader_parameter("chamber",land.number==6)
     var plans: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/sets.json"))
     var plan: Dictionary = plans[str(land.number)]
@@ -75,6 +78,7 @@ func build(soil: Terrain,white: Node3D,world: Dictionary) -> void:
         for i in plan.hide: ignore[int(i)] = true
         _install(archive,plan.parts)
     _terrain(white,world,ignore,imported)
+    _shadow_map()
 
 func _install(archive: String,parts: Array) -> void:
     var library: Node3D = load(archive).instantiate()
@@ -92,6 +96,8 @@ func _install(archive: String,parts: Array) -> void:
         piece.set_meta("use",row[6])
         piece.mesh = meshes[key]
         piece.material_override = pine if key=="OldPine" else (soul if row[7]=="float" else wood)
+        if land.number<=2 and key in ["MaplePavilion","EastRotor","EastAxle","WestWindlass","Lamp","StoneLamp","Tablet"]:
+            piece.material_override=rustic
         var b := piece.mesh.get_aabb()
         var foot := Vector3(b.get_center().x,b.position.y,b.get_center().z)
         match str(row[8]):
@@ -109,6 +115,7 @@ func _install(archive: String,parts: Array) -> void:
         installs+=1
 
 func _terrain(white: Node3D,data: Dictionary,skip: Dictionary,imported: bool) -> void:
+    var stream:=preload("res://world/grounds.gd").STREAM
     var buckets := {}
     for piece in white.find_children("*","MeshInstance3D",true,false):
         var part: MeshInstance3D = piece
@@ -122,9 +129,13 @@ func _terrain(white: Node3D,data: Dictionary,skip: Dictionary,imported: bool) ->
             part.visible = false
             continue
         var spec: Dictionary = data.floors[idx] if floor_piece else data.solids[idx]
+        if land.number==2 and tag=="Floor" and spec.x>=stream.x and spec.z>=stream.z and spec.X<=stream.X and spec.Z<=stream.Z:
+            part.visible=false # The eastern lip of the court now ends at the stream.
+            continue
         var pigment := Color(str(spec.get("tint","897969")))
         if tag=="Water":
-            _water(part,pigment)
+            # Water is now a continuous plane, including beyond the old GLB shoreline.
+            part.visible = false
             continue
         var finish := _finish(tag,spec,pigment,idx)
         if tag=="Treads": pigment=pigment.lightened(.12)
@@ -150,10 +161,11 @@ func _terrain(white: Node3D,data: Dictionary,skip: Dictionary,imported: bool) ->
 func _finish(tag: String,spec: Dictionary,c: Color,idx: int) -> float:
     var label := str(spec.get("name",""))
     if tag=="Floor":
+        if land.number==1 and label in ["青石山道","旧辙回坡","南脊短径","退场石台","百机坪","退场道阶口"]: return 14.
+        if land.number==2 and spec.type=="land": return 14.
         if spec.type in ["deck","bridge","stairs"]:
             if "踏板" in label: return 3.
             return 1.
-        if land.number==1 and ("百机坪" in label or "山道" in label): return 0.
         if land.number==2 and c.g>c.r and c.g>c.b+.055: return 2.
         if land.number==3 and "渗药" in label: return 2.
         if land.number==4 and ("L1" in label or "L3" in label): return 1.
@@ -168,17 +180,29 @@ func _finish(tag: String,spec: Dictionary,c: Color,idx: int) -> float:
     if c.r>c.b*1.22 or "柜" in label or "案" in label: return 5.
     return 9.
 
-func _water(piece: MeshInstance3D,pigment: Color) -> void:
-    var surface := ShaderMaterial.new()
-    surface.shader = Water
-    var mid := pigment.lerp(Color("1e656c"),.37)
-    if land.number==3: mid = Color("27534c")
-    surface.set_shader_parameter("mid",mid)
-    surface.set_shader_parameter("deep",mid.darkened(.41))
-    surface.set_shader_parameter("shallows",mid.lightened(.22))
-    surface.set_shader_parameter("edge_foam",.36)
-    surface.set_shader_parameter("ripple_speed",.68)
-    piece.material_override=surface
+# Four texels per metre. R is the distance band at the shoreline, G the
+# contact shade below props. Neither changes with camera angle or draw order.
+func _shadow_map() -> void:
+    var mask := Image.create(512,384,false,Image.FORMAT_RG8)
+    mask.fill(Color.BLACK)
+    for r in range(5,-1,-1):
+        for pos in land.positions.values():
+            var corner := Vector2i(roundi(pos.x*4.)+58,roundi(pos.z*4.)+58)
+            mask.fill_rect(Rect2i(corner,Vector2i(12,12)).grow(r),Color(1.-r*.17,0.,0.))
+    for r in range(4,-1,-1):
+        for part in installed:
+            var bounds: AABB = part.global_transform * part.mesh.get_aabb()
+            var middle := bounds.get_center()
+            var extent := Vector2(bounds.size.x,bounds.size.z)*.33
+            if part.material_override==pine:
+                middle = part.position
+                extent = Vector2.ONE*.52
+            if bounds.size.y<.16 or part.name.ends_with('_Barge'): continue
+            var top_left := (Vector2(middle.x,middle.z)+Vector2(16.,16.)-extent)*4.
+            var rect := Rect2i(Vector2i(top_left),Vector2i((extent*8.).ceil())).grow(r)
+            mask.fill_rect(rect,Color(1.,1.-r*.212,0.))
+    coast = ImageTexture.create_from_image(mask)
+    base.set_shader_parameter("coast",coast)
 
 func tick(p: Vector3,wide: bool,night: bool,wet: bool,t: float) -> void:
     for mat in palette:
@@ -207,10 +231,8 @@ func tick(p: Vector3,wide: bool,night: bool,wet: bool,t: float) -> void:
 
 func _inscription(part: MeshInstance3D,key: String,description: String) -> void:
     var places := {
-        "MountainGate": ["唐  门" if "正门" in description else ("百 机 坪" if land.number==1 else "归  途"),Vector3(0,4.36,2.21),.014],
+        "MountainGate": ["唐  门" if "正门" in description or "山门" in description else ("百 机 坪" if land.number==1 else "归  途"),Vector3(0,4.36,2.21),.014],
         "WestForge": ["百 毒 窑",Vector3(0,4.10,3.20),.0105],
-        "Kitchen": ["药  庐",Vector3(0,2.596,2.054),.00545],
-        "Infirmary": ["丹  房",Vector3(0,2.596,2.054),.00545],
         "RegisterBoard": ["应 试 簿",Vector3(0,.321,.20),.0038],
         "AncestralHall": ["武  堂",Vector3(0,3.67,2.19),.0112],
     }

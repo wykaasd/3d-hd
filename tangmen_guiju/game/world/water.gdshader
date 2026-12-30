@@ -1,15 +1,12 @@
 shader_type spatial;
-render_mode cull_disabled, specular_disabled, diffuse_lambert;
-// Map UV.x to shallow water (1) / deep water (0). Opaque, no screen/depth read needed.
-uniform vec4 deep : source_color = vec4(.025,.32,.44,1.);
-uniform vec4 mid : source_color = vec4(.046,.65,.69,1.);
-uniform vec4 shallows : source_color = vec4(.46,.84,.73,1.);
-uniform vec4 sunlit : source_color = vec4(.94,1.,.93,1.);
-uniform float pixels_m : hint_range(2.,120.) = 28.;
-uniform float ripple_speed : hint_range(0.,4.) = 1.;
-uniform float edge_foam : hint_range(0.,1.) = .46;
-uniform float reflect_strength : hint_range(0.,1.) = 0.;
-uniform sampler2D mirror : source_color, filter_linear,repeat_disable;
+render_mode cull_disabled, unshaded, fog_disabled;
+// The scene and terrain masks use one continuous water level per map.
+uniform sampler2D mirror : source_color, filter_linear, repeat_disable;
+uniform sampler2D coast : filter_linear, repeat_disable;
+uniform bool backwater=false;
+uniform bool wide=false;
+uniform bool valley=false;
+uniform bool night=false;
 varying vec2 xz;
 float hash(vec2 p){
     vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -23,29 +20,28 @@ float n2(vec2 p){
 }
 void vertex(){xz=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;}
 void fragment(){
-    vec2 p=floor(xz*pixels_m+.5)/pixels_m;
-    float t=TIME*ripple_speed;
-    float drift=n2(p*vec2(.65,2.7)+vec2(-t*.24,.2*t));
-    float glint=n2(p*vec2(1.85,13.7)+vec2(.31*t,drift*1.2-t*.68));
-    float fine=n2(p*vec2(1.32,5.11)+vec2(-.34*t,.17*t));
-    float depth=UV.x+.14*(drift-.52)+.11*(n2(p*.8)-.5)+.045*(fine-.5);
-    vec3 col=mix(deep.rgb,mid.rgb,smoothstep(.03,.86,depth));
-    col=mix(col,shallows.rgb,smoothstep(.7,1.015,depth));
-    col*=.91+.16*drift+.11*fine+.08*glint;
-    if(reflect_strength>.001){
-        vec2 uv=vec2(SCREEN_UV.x,1.-SCREEN_UV.y)+vec2((glint-.5)*.019,(fine+glint-1.)*.027);
-        vec3 refl=texture(mirror,uv).rgb;
-        float w=reflect_strength*clamp(.7+fine*.49-.45*smoothstep(.86,1.,depth),0.,1.);
-        col=mix(col,refl*vec3(.68,.87,.95),w);
+    vec2 p=floor(xz*17.)/17.;
+    float t=TIME*.58;
+    float swell=n2(p*vec2(.65,2.7)+vec2(-t*.24,.2*t));
+    float glint=n2(p*vec2(1.85,12.7)+vec2(.31*t,swell*1.2-t*.68));
+    float fine=n2(p*vec2(.93,5.11)+vec2(-.34*t,.17*t));
+    vec2 wave=vec2(glint-.5,fine+swell-1.);
+    vec2 uv=(p+vec2(16.)+.17*wave)/vec2(128.,96.);
+    float edge=texture(coast,uv).r;
+    vec3 deep=night?vec3(.029,.088,.173):vec3(.058,.417,.53);
+    vec3 light=night?vec3(.111,.286,.35):vec3(.49,.85,.78);
+    if(valley && !night){ deep=vec3(.104,.28,.31); light=vec3(.45,.67,.54); }
+    if(backwater && night) light=vec3(.17,.36,.305);
+    vec3 col=mix(deep,light,.42*n2(p*.23)+.29*fine+.29*swell);
+    if(!wide){
+        vec2 tex=vec2(SCREEN_UV.x,1.-SCREEN_UV.y)+wave*vec2(.012,.029);
+        vec3 refl=texture(mirror,tex).rgb;
+        col=mix(col,refl*vec3(.8,.88,.92),.38+.115*swell);
     }
-    float crest=smoothstep(.72,.94,glint)*smoothstep(.32,.73,fine+drift*.31);
-    float beach=1.-smoothstep(.007,.018,abs(UV.x+.01*drift+.019*sin(t*1.31+p.x*.62)-.978));
-    float lines=smoothstep(.82,.89,glint)*smoothstep(.52,.75,fine);
-    float spark=step(.91,glint)*smoothstep(.4,.85,sin(t*1.5+p.y));
-    float caustic=1.-smoothstep(.0,.065,abs(drift*.66+fine*.34-.52));
-    col*=1.+.23*caustic*smoothstep(.62,.88,UV.x);
-    col=mix(col,sunlit.rgb,min(.87,crest*.25+beach*edge_foam*(.35+fine)+lines*.34));
+    col*=1.-.3*edge;
+    float foam=smoothstep(.12,.65,edge)*(1.-smoothstep(.70,.99,edge))*(.22+.78*glint);
+    float glitter=smoothstep(.75,.94,glint)*smoothstep(.45,.7,fine);
+    col+=vec3(.34,.75,.68)*(foam*.48+.16*smoothstep(.78,.89,swell));
+    col+=vec3(1.,.91,.68)*glitter*(night?.29:(valley?.42:.66));
     ALBEDO=col;
-    EMISSION=col*.19+sunlit.rgb*(spark*.86+lines*.28+beach*edge_foam*.13);
-    ROUGHNESS=.72;
 }

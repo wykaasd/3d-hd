@@ -130,13 +130,22 @@ func perform(at: Vector3,cast: Array,symbol: String) -> void:
     cue.visible = pulse>0.
 
 func _slot(origin: Vector3,occupied: Array[Vector3]) -> Vector3:
-    for distance in [2.25,1.75,3.1,4.25]:
+    # At the lower camera angle, the rear speaker and the hero can have
+    # identical screen X. Prefer lateral places before a second rank.
+    for sideways in [true,false]:
+        var chosen:=_party_slot(origin,occupied,sideways)
+        if chosen.is_finite(): return chosen
+    return Vector3.INF
+
+func _party_slot(origin: Vector3,occupied: Array[Vector3],sideways: bool) -> Vector3:
+    for distance in [2.25,1.75,3.1,3.7,4.25]:
         for angle in [35.,145.,90.,0.,180.,315.,225.,270.,65.,115.]:
             var step := Vector2.RIGHT.rotated(deg_to_rad(-angle))*float(distance)
             var q := land.place(origin+Vector3(step.x,0,step.y))
             if not q.is_finite(): continue
             var ok := true
             for p in occupied:
+                if sideways and absf(p.x-q.x)<1.37: ok=false
                 if Vector2(p.x-q.x,(p.z-q.z)*.74).length()<1.47: ok = false
             if ok: return q
     return Vector3.INF

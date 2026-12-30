@@ -20,6 +20,7 @@ var miles := 0.0
 var walk_time := 0.0
 var running := false
 var portal_time := 0.0
+var low_motion := false
 var _crew: Array = []
 var _fx := ""
 var _cue := ""
@@ -81,6 +82,10 @@ func set_stage(target: String, cast: Array, fx: String, cue: String) -> void:
         elif prior_cut: stage.reset(point)
         stage.perform(focus,_crew,_fx,_cue)
         _show(0.)
+
+func highlight(target: String) -> void:
+    if stage and stage.target!=target and terrain.anchors.has(target):
+        stage.highlight(target)
 
 func _cancel() -> void:
     way.clear()
@@ -183,6 +188,7 @@ func overview(enable: bool) -> void:
 
 func _show(dt: float) -> void:
     if stage:
+        stage.reduced = low_motion
         if _tableau and not wide:
             stage.follow(terrain.target(focus),Vector2.UP,false,miles,false,dt,false)
         else: stage.follow(point,facing,walk_time>0.,miles,wide,dt,running)

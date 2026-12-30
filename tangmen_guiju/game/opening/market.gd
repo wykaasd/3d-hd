@@ -112,6 +112,11 @@ static func left(s: Dictionary, index: int) -> int:
 static func can_trade(s: Dictionary, index: int) -> bool:
 	return s.facts.get("黑市引路",false) and s.bag.get("半枚铜筹",0)>0 and left(s,index)==1
 
+## 重访沿用第一次进街的锁、匣与交易规则；只在当次外堡行程里保留拨到一半的齿位。
+static func revisit(s: Dictionary) -> Dictionary:
+	var opened: bool=s.facts.get("伞骨对齿",false) or s.facts.has("已兑空心镖壳") or s.facts.has("已兑夜白苔")
+	return {"phase":"m.stall","map":4,"watch":"午后","day":0,"fort":{"tooth":1,"opened":opened}}
+
 func _stock(s: Dictionary,q: Dictionary) -> Dictionary:
 	var count: int=s.bag.get("半枚铜筹",0)
 	var v:=page(q,"D","伞腹两只匣","","修伞人「唐铮的朋友，验货随意。给一筹，取一件。铜筹在你手里，生意就永远在。」\n两只匣都能先看。",{},
@@ -273,6 +278,7 @@ func act(s: Dictionary,q: Dictionary,id: String) -> void:
 			if id=="turn":
 				if f.tooth==7:
 					f["opened"]=true
+					s.facts["伞骨对齿"]=true
 					q.phase="m.stock"
 					s.note="嗒。断齿进了槽，伞腹透出一点橙光。"
 				else: s.note="空响。断齿还没卡进第七道刻痕。"

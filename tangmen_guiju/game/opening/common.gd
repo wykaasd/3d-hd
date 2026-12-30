@@ -29,10 +29,12 @@ func page(q: Dictionary, anchor: String, title: String, who: String, text: Strin
 	if not v.has("fx"):
 		if q.watch == "夜":
 			v.fx = "夜"
+		elif q.watch == "黄昏":
+			v.fx = "暮"
 		elif q.watch == "清晨":
 			v.fx = "晨"
 		elif q.map == 1:
-			v.fx = "雨"
+			v.fx = "晨"
 	if q.day > 0:
 		var prefix := "第%s日 · %s" % [DIG[q.day], q.watch]
 		v.status = prefix + ("　" + v.status if not v.status.is_empty() else "")

@@ -1,0 +1,59 @@
+shader_type spatial;
+render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
+varying vec3 spot;
+varying float up;
+uniform bool gorge = false;
+
+float grain(vec2 p){
+    vec3 v=fract(p.xyx*vec3(.1031,.1373,.0973));
+    v+=dot(v,v.yzx+27.19);
+    return fract((v.x+v.z)*v.y);
+}
+float haze(vec2 p){
+    vec2 q=floor(p), f=fract(p);
+    f=f*f*(3.-2.*f);
+    return mix(mix(grain(q),grain(q+vec2(1.,0.)),f.x),
+               mix(grain(q+vec2(0.,1.)),grain(q+1.),f.x),f.y);
+}
+void vertex(){
+    spot=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+    up=NORMAL.y;
+}
+void fragment(){
+    vec2 p=floor((spot.xz+spot.y*vec2(.38,1.23))*20.);
+    float small=grain(p);
+    float clump=grain(floor(p*.22));
+    float band=sin(spot.x*1.6+spot.y*13.+.9*clump+small*.45);
+    float moss=step(.91,.59*up+.48*clump+.28*small+.13*sin(spot.x*3.));
+    vec3 rock=COLOR.rgb*(.75+.16*small+.17*clump+.055*band);
+    vec3 green=mix(vec3(.16,.35,.22),vec3(.68,.78,.28),clump*.42+up*.36+small*.22);
+    vec3 tint=UV.x>.5?COLOR.rgb:mix(rock,green,moss*.77);
+    if(gorge && UV.x>2.){
+        vec2 leaf=floor((UV-vec2(4.,0.))*13.)/13.;
+        float small_leaf=grain(leaf*17.);
+        float fleck=grain(floor(leaf*7.));
+        if(dot(leaf,leaf)+.28*small_leaf+.41*fleck>1.20) discard;
+        float tuft=.38*leaf.y+.42*fleck+.35*small_leaf;
+        tint=mix(COLOR.rgb*vec3(.36,.51,.62),COLOR.rgb*vec3(1.37,1.21,.92),clamp(tuft,0.,1.));
+    }else if(gorge){
+        vec2 q=floor(vec2(spot.x+.33*spot.z,spot.y)*13.)/13.;
+        float drift=haze(q*vec2(.58,.18));
+        float grainy=haze(q*vec2(2.2,.73));
+        float joints=fract(q.x*.64+drift*.68+q.y*.19+.16*grainy);
+        float shelf=fract(q.y*.37-q.x*.11+drift*.42+grainy*.12+small*.03);
+        float cut=(1.-smoothstep(.0,.06,joints))*smoothstep(.34,.73,drift);
+        float lip=(1.-smoothstep(.0,.066,shelf))*smoothstep(.26,.64,grainy);
+        float shade=.58+.35*drift+.22*grainy+.1*small-.45*cut-.32*lip;
+        tint=COLOR.rgb*(shade+.12*step(.94,joints)+.073*step(.95,shelf));
+        float lichen=smoothstep(.60,.86,drift+.16*small-.4*grainy+.36*up);
+        tint=mix(tint,vec3(.24,.32,.16),.44*lichen+.25*moss*max(0.,up));
+        // Dark damp ledges and deeper joints keep the pale cliff distinct
+        // from the whitewater through the valley's bright atmospheric haze.
+        tint*=mix(.72,.91,smoothstep(2.0,4.3,spot.y));
+        tint*=mix(1.,.52,smoothstep(33.,74.,-VERTEX.z));
+    }
+    ALBEDO=tint;
+    EMISSION=tint*(UV.x>.5?.18:(gorge?.10:.049));
+    SPECULAR=.16;
+    ROUGHNESS=mix(.44,.91,max(moss,step(.5,UV.x)));
+}

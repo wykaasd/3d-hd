@@ -6,11 +6,12 @@ signal hovered(tip: String)
 
 const INK := Color("#102726")
 const BRASS := Color("#edcf94")
-const JADE := Color("#82c4af")
+const JADE := Color("#9bdfc6")
 const VERMILION := Color("#dc6952")
 const PAPER := Color("#f7e8c2")
-const MUTED := Color("#8aaea6")
+const MUTED := Color("#a2bfb5")
 const EDGE := Color("#557d70")
+const VALLEY := preload("res://art/moon.png")
 const VOID := Vector2i(-1, -1)
 
 var _main := SystemFont.new()
@@ -21,6 +22,8 @@ var _letters := false
 var _tiles := {}
 var _pins := {}
 var _links := {}
+var _by_action := {}
+var _preview := ""
 var _usable: Array[Vector2i] = []
 var _hero := VOID
 var _focus := VOID
@@ -35,6 +38,11 @@ var _footer := 0.0
 var _small := 18
 var _has_danger := false
 var _layout_valid := false
+var daylight := true:
+	set(value):
+		if value == daylight: return
+		daylight = value
+		queue_redraw()
 var low_motion := false:
 	set(value):
 		low_motion = value
@@ -59,15 +67,17 @@ func _init() -> void:
 		_cast = load("res://art/actors.gd")
 	resized.connect(_layout)
 	mouse_exited.connect(_leave)
-	visibility_changed.connect(_clear_pointer)
+	visibility_changed.connect(clear_pointer)
 
 func present(data: Dictionary, actions: Array) -> void:
 	var old_dims := _dims
 	var old_origin := _first
-	_clear_pointer()
+	clear_pointer()
 	_tiles.clear()
 	_pins.clear()
 	_links.clear()
+	_by_action.clear()
+	_preview = ""
 	_usable.clear()
 	_hero = VOID
 	_has_danger = false
@@ -106,6 +116,9 @@ func present(data: Dictionary, actions: Array) -> void:
 	for q in _links:
 		if not _links[q].get("disabled",false):
 			_usable.append(q)
+			var id: String = _links[q].id
+			if not _by_action.has(id): _by_action[id] = []
+			_by_action[id].append(q)
 	if data.has("origin") and data.origin.size() >= 2:
 		_first = Vector2i(int(data.origin[0]),int(data.origin[1]))
 	elif not found_origin:
@@ -176,10 +189,23 @@ func _uses_letter_coords() -> bool:
 			return true
 	return false
 
-func _clear_pointer() -> void:
+func clear_pointer() -> void:
 	_down = VOID
 	_from_keys = false
 	_select(VOID)
+
+## 右栏预览只描边，绝不抢走棋盘的键盘焦点或触发点击。
+func preview_action(id: String) -> void:
+	if id == _preview: return
+	_preview = id
+	queue_redraw()
+
+func action_coord(id: String) -> String:
+	var cells: Array = _by_action.get(id,[])
+	return _coord(cells[0]) if cells.size()==1 else ""
+
+func has_choices() -> bool:
+	return not _usable.is_empty()
 
 func _leave() -> void:
 	if not _from_keys: _select(VOID)
@@ -475,7 +501,7 @@ func _draw_tile(p: Vector2i) -> void:
 	var t := str(pin.get("text", "" if ch in [".","#","~"] else ch))
 	var light := Color.from_string(str(pin.get("color","")),PAPER)
 	var active := p == _focus
-	var fill := Color("#203f3d") if (p.x+p.y)%2 else Color("#234441")
+	var fill := Color("#324c48") if (p.x+p.y)%2 else Color("#37524e")
 	if _battle in [1,2,4]:
 		var top := p.y+_first.y < 13
 		var stone := Color("#3a4644") if top else Color("#293638")
@@ -484,8 +510,8 @@ func _draw_tile(p: Vector2i) -> void:
 	elif _battle==3:
 		fill = Color("#183b42") if (p.x+p.y)%2 else Color("#1a4047")
 	if wall: fill = Color("#152c2e")
-	if usable: fill = Color("#28665c")
-	if risk: fill = Color("#66312b")
+	if usable: fill = Color("#216957")
+	if risk: fill = Color("#722e27")
 	var selected := active and usable
 	if selected:
 		fill = Color("#bd9b56") if _down==p else BRASS
@@ -494,6 +520,9 @@ func _draw_tile(p: Vector2i) -> void:
 		fill = fill.lightened(0.06)
 	elif _focus != VOID and (p.x==_focus.x or p.y==_focus.y):
 		fill = fill.lerp(PAPER,0.06)
+	if not (selected or wall or risk):
+		var bias := ((p.x*17+p.y*37)%5)*.014
+		fill=fill.lerp(Color("#8da692"),bias)
 	draw_rect(box,fill)
 	var w := clampf(unit/36,1,3)
 	if wall:
@@ -506,8 +535,9 @@ func _draw_tile(p: Vector2i) -> void:
 			_diamond(center,unit*0.115,VERMILION)
 			_diamond(center,unit*0.06,fill)
 	else:
-		draw_line(box.position,box.position+Vector2(box.size.x,0),Color(0.68,0.96,0.86,0.1),w)
-		draw_line(box.end,box.end-Vector2(box.size.x,0),Color(0.02,0.08,0.07,0.3),w)
+		draw_line(box.position,box.position+Vector2(box.size.x,0),Color(0.92,0.99,0.78,0.28),w+0.65)
+		draw_line(box.position,box.position+Vector2(0,box.size.y),Color(0.8,0.93,0.83,0.15),w)
+		draw_line(box.end,box.end-Vector2(box.size.x,0),Color(0.02,0.08,0.07,0.42),w+1.15)
 		if unit>54 and t.is_empty() and not usable:
 			_diamond(center,3,Color("#3a5952"))
 	if unit>65.0 and not (wall or risk):
@@ -540,30 +570,31 @@ func _draw_tile(p: Vector2i) -> void:
 	if t in ["·","."] or (usable and t.is_empty()):
 		_diamond(center,clampf(unit*0.12,2,6),(INK if selected and not risk else Color("#caefd7")) if usable else light)
 	elif not t.is_empty():
-		var fs := clampi(roundi(unit*(0.57 if piece else 0.65)),10,68)
-		_type(t,center,fs,light,box.size.x-3.0,true,unit>49 and t.length()==1)
+		var fs := clampi(roundi(unit*(0.57 if piece else 0.65)),10,56 if t.length()==1 else 44)
+		_type(t,center,fs,light,box.size.x*0.88,true,unit>49 and t.length()==1)
 	if active:
 		draw_rect(box.grow(0.25),Color("#ffd36f") if usable else MUTED,false,2.0)
 		if usable:
 			_brackets(box.grow(0.5),unit*0.27,3.0,Color("#fff9dd"))
 
 func _draw_footer() -> void:
+	var accent := Color("#70431f") if daylight else BRASS
 	var spot := Vector2(27,_footer+20)
-	draw_line(Vector2(24,_footer),Vector2(size.x-24,_footer),Color("#42594f"),1)
+	draw_line(Vector2(24,_footer),Vector2(size.x-24,_footer),Color("#a08c5a"),1)
 	var left := 30.0
 	if not _usable.is_empty():
 		var swatch := Rect2(Vector2(left,spot.y-7),Vector2(15,15))
 		draw_rect(swatch,Color("#28665c"))
 		draw_rect(swatch,JADE,false,1)
 		_diamond(swatch.get_center(),3.5,JADE)
-		_type("可选",Vector2(left+24,spot.y),16,JADE,42,false)
+		_type("可选",Vector2(left+24,spot.y),16,Color("#175447") if daylight else JADE,42,false)
 		left += 80
 	if _has_danger:
 		var swatch := Rect2(Vector2(left,spot.y-7),Vector2(15,15))
 		draw_rect(swatch,Color("#66312b"))
 		_cuts(swatch,VERMILION)
 		draw_rect(swatch,VERMILION,false,1)
-		_type("危险",Vector2(left+24,spot.y),16,Color("#eb9380"),42,false)
+		_type("危险",Vector2(left+24,spot.y),16,Color("#952e1e") if daylight else Color("#eb9380"),42,false)
 		left += 80
 	if _focus != VOID:
 		var info := _coord(_focus)
@@ -578,32 +609,39 @@ func _draw_footer() -> void:
 			info += "　" + str(_pins[_focus].get("text",""))
 		elif _tiles[_focus] == "#": info += "　不可通行"
 		elif _tiles[_focus] == "~": info += "　危险"
-		_type(info,Vector2(left,spot.y),17,BRASS,size.x-left-28,false)
+		_type(info,Vector2(left,spot.y),17,accent,size.x-left-28,false)
 	elif _hero != VOID:
-		_type("我方　"+_coord(_hero),Vector2(left,spot.y),16,BRASS,size.x-left-28,false)
+		_type("我方　"+_coord(_hero),Vector2(left,spot.y),16,accent,size.x-left-28,false)
 	elif _usable.is_empty() and not _has_danger:
-		_type("方位", Vector2(left,spot.y),16,BRASS,90,false)
+		_type("方位", Vector2(left,spot.y),16,accent,90,false)
 	var y := _footer+40+_small*0.5
 	for line in _legend_lines:
-		_type(line,Vector2(29,y),_small,PAPER,size.x-56,false)
+		_type(line,Vector2(29,y),_small,INK if daylight else PAPER,size.x-56,false)
 		y += _small+7
 
 func _draw() -> void:
 	if not _layout_valid: return
 	var outer := Rect2(Vector2.ZERO,size)
-	draw_rect(outer,Color("#0c211ff5"))
-	draw_rect(outer.grow(-5),Color("#425d50"),false,1)
+	draw_rect(outer,Color("#faf6e7f6") if daylight else Color("#163144ef"))
+	draw_rect(outer.grow(-5),Color("#96845f"),false,1.25,true)
+	if not _battle:
+		# The left slope of the title painting has no characters or lettering.
+		var cloth := Rect2(6,6,size.x-12,_footer-6)
+		var region := Rect2(Vector2.ZERO,cloth.size*VALLEY.get_width()*.48/cloth.size.x)
+		draw_texture_rect_region(VALLEY,cloth,region,Color("#a4eabb37") if daylight else Color("#bdeacb54"))
 	_corners()
 	if _battle: _stage_ink()
 	var tick := clampi(roundi(minf(_step.x,_step.y)*0.48),10,16)
+	var label := Color("#21463a") if daylight else MUTED
+	var highlight := Color("#9b3819") if daylight else BRASS
 	for col in _dims.x:
 		var tip := Vector2(_plot.position.x+(col+0.5)*_step.x,_plot.position.y-13)
 		var hot := col == _focus.x
-		_type(_column(col),tip,tick,BRASS if hot else MUTED,_step.x)
+		_type(_column(col),tip,tick,highlight if hot else label,_step.x)
 	for row in _dims.y:
 		var tip := Vector2(_plot.position.x-17,_plot.position.y+(row+0.5)*_step.y)
 		var hot := row == _focus.y
-		_type(str(row+_first.y),tip,tick,BRASS if hot else MUTED,27)
+		_type(str(row+_first.y),tip,tick,highlight if hot else label,27)
 	# 空格留空，河面、断层与不可走的实体墙用不同轮廓表达。
 	for p in _tiles:
 		if p != _focus: _draw_tile(p)
@@ -611,4 +649,8 @@ func _draw() -> void:
 	if minf(_step.x,_step.y)>=26:
 		for p in _figures:
 			_draw_figure(p,Rect2(_plot.position+Vector2(p)*_step,_step).grow(-1))
+	if _focus == VOID:
+		for q in _by_action.get(_preview,[]):
+			var cell := Rect2(_plot.position+Vector2(q)*_step,_step).grow(-1)
+			_brackets(cell, minf(_step.x,_step.y)*0.3, 3, BRASS)
 	_draw_footer()

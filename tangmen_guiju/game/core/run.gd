@@ -12,12 +12,14 @@ var v := {}
 var before := {}
 var retry := {}
 var markers := {}
+var trail := []
 var entries := []
 var marks := []
 var last_position := []
 var fail_msg := ""
 var root := "user://saves/"
 var write_ok := true
+var recovered := {}
 var testing := false
 
 func _init():
@@ -33,6 +35,7 @@ func fresh() -> void:
 	before = {}
 	retry = {}
 	markers = {}
+	trail = []
 	fail_msg = ""
 	last_position = []
 	parts[0].apply(s,"_start")
@@ -88,6 +91,10 @@ func commit(id:String, pos:Array=[]) -> bool:
 		if marks.size()>3:marks.pop_front()
 	if s.VAR_SUSPICION>=100 or s.get("failed","")!="":
 		fail_msg="提前夺舍" if s.VAR_SUSPICION>=100 else str(s.failed)
+		if s.VAR_SUSPICION>=100:
+			# 漏卯与当步行动可以分两笔结算，优先显示章节实际记下的风险来源。
+			var costs=s.facts.get("提前夺舍·最后三笔",s.local.get("recent",[]))
+			if not costs.is_empty():marks=costs.duplicate()
 		return true
 	if s.note!="":add_line("记",s.note)
 	if s.next and s.index<2:
@@ -105,7 +112,8 @@ func commit(id:String, pos:Array=[]) -> bool:
 	return true
 
 func snap()->Dictionary:
-	return {"s":s.duplicate(true),"pos":last_position.duplicate(),"log":entries.duplicate(true),"marks":marks.duplicate(),"name":v.get("act","") + " · " + v.get("title","")}
+	var label = "终局 · "+s.ending if s.ending!="" else v.get("act","") + " · " + v.get("title","")
+	return {"s":s.duplicate(true),"pos":last_position.duplicate(),"log":entries.duplicate(true),"marks":marks.duplicate(),"name":label}
 func rewind(data:Dictionary) -> bool:
 	if data.is_empty():return false
 	var d=data.duplicate(true)
@@ -121,28 +129,42 @@ func rewind(data:Dictionary) -> bool:
 func checkpoint(new_act:bool):
 	if v.is_empty():return
 	var stamp = str(v.get("checkpoint",""))
-	if new_act:markers[v.act]=snap()
 	if stamp!="" and stamp!=s.get("last_checkpoint",""):
 		s.last_checkpoint=stamp
 		retry=snap()
-		retry.name=v.act+" · "+stamp
+		retry.name=stamp if stamp.begins_with(v.act+" · ") else v.act+" · "+stamp
+		# 旧晨档不随新行动变化。只封存一次，避免每走一格重新序列化几十份见闻。
+		var raw=var_to_bytes(retry)
+		trail.append({
+			"name":retry.name,"turn":s.turn,"risk":s.VAR_SUSPICION,
+			"size":raw.size(),"bytes":raw.compress(FileAccess.COMPRESSION_ZSTD)
+		})
 	elif new_act:
 		retry=snap()
+	if new_act:markers[v.act]=snap()
 	# 锁定第二幕答复前的岔路，以及进入月圆血室的快照。
-	if v.act=="第二幕" and not markers.has("抉择"):
-		for a in v.actions:
-			if "隐瞒" in a.label or "不告诉" in a.label or "口述" in a.label:
-				markers["抉择"]=snap()
-				break
+	if v.act=="第二幕" and not markers.has("抉择") and not choice("tell").is_empty() and not choice("hide").is_empty():
+		markers["抉择"]=snap()
 	if new_act and v.act=="第四幕":markers["赴约"]=snap()
 	save("auto")
 
+func past_node(index:int)->Dictionary:
+	if index<0 or index>=trail.size():return {}
+	var item=trail[index]
+	var bytes:PackedByteArray=item.bytes.decompress(item.size,FileAccess.COMPRESSION_ZSTD)
+	if bytes.size()!=item.size:return {}
+	var data=bytes_to_var(bytes)
+	if not _valid_snap(data) or data.s.turn!=item.turn:return {}
+	return data
+
 func retry_from(data:Dictionary):
+	# 满百后改选上一步，仍可回当天清晨。主动选旧节点则以该处为新起点。
+	var undo=not fail_msg.is_empty() and data==before
 	if rewind(data):
-		if v.get("act","")!="第四幕" or str(v.get("checkpoint",""))!="":retry=snap()
+		if not undo or retry.is_empty() or retry.s.turn>s.turn:retry=data.duplicate(true)
 		for k in markers.keys():
 			if markers[k].s.turn>s.turn:markers.erase(k)
-		if retry.get("s",{}).get("turn",0)>s.turn:retry=snap()
+		while not trail.is_empty() and trail.back().turn>s.turn:trail.pop_back()
 		save("auto")
 
 func save(slot:String)->bool:
@@ -151,7 +173,7 @@ func save(slot:String)->bool:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(root))
 	var name=root+slot+".sav"
 	var tmp=name+".writing"
-	var rec={"version":VERSION,"data":snap(),"retry":retry,"markers":markers,"before":before,"date":Time.get_datetime_string_from_system(false,true)}
+	var rec={"version":VERSION,"data":snap(),"retry":retry,"markers":markers,"before":before,"trail":trail,"date":Time.get_datetime_string_from_system(false,true)}
 	var f=FileAccess.open(tmp,FileAccess.WRITE)
 	if f==null:
 		write_ok=false
@@ -163,11 +185,39 @@ func save(slot:String)->bool:
 	if ok:
 		var dir=DirAccess.open(root)
 		if dir.file_exists(slot+".sav"):
-			if dir.file_exists(slot+".bak"):dir.remove(slot+".bak")
-			ok=dir.rename(slot+".sav",slot+".bak")==OK
+			if recovered.has(slot):
+				# 主档损坏时，不能用损坏的文件覆盖仅存的备份。
+				ok=dir.remove(slot+".sav")==OK
+			else:
+				if dir.file_exists(slot+".bak"):dir.remove(slot+".bak")
+				ok=dir.rename(slot+".sav",slot+".bak")==OK
 		if ok:ok=dir.rename(slot+".sav.writing",slot+".sav")==OK
+	if ok:recovered.erase(slot)
 	write_ok=ok
 	return ok
+
+func _valid_snap(d)->bool:
+	if not d is Dictionary or not d.has_all(["s","pos","marks","log","name"]):return false
+	if not d.name is String or not d.pos is Array or d.pos.size() not in [0,3] or not d.marks is Array or not d.log is Array:return false
+	var state=d.s
+	if not state is Dictionary or not state.has_all(["index","local","bag","facts","turn","ending","note","VAR_SUSPICION","VAR_TRUST_GU","VAR_KARMA_TAN","FLAG_ROUTE_ALLY","rescued","cage_saved"]):return false
+	if not state.index is int or state.index not in [0,1,2] or not state.turn is int or not state.ending is String:return false
+	if not state.local is Dictionary or not state.bag is Dictionary or not state.facts is Dictionary or not state.has_all(KIT.keys()):return false
+	return state.local.has(["phase","part","mode"][state.index])
+
+func _valid_record(rec)->bool:
+	if not rec is Dictionary or rec.get("version",0)!=VERSION or not rec.has_all(["data","before","markers","retry","date"]):return false
+	if not _valid_snap(rec.data) or not _valid_snap(rec.retry) or not rec.markers is Dictionary:return false
+	if not rec.before is Dictionary or not rec.before.is_empty() and not _valid_snap(rec.before):return false
+	for key in rec.markers:
+		if not key is String or not _valid_snap(rec.markers[key]):return false
+	# 原版 v1 只有最近的节点，可直接延续，新晨档从下一处开始积累。
+	if not rec.get("trail",[]) is Array:return false
+	for item in rec.get("trail",[]):
+		if not item is Dictionary or not item.has_all(["turn","name","size","bytes"]):return false
+		if not item.turn is int or not item.name is String or not item.bytes is PackedByteArray:return false
+		if not item.size is int or item.size<1 or item.size>16000000:return false
+	return true
 
 func read_slot(slot:String)->Dictionary:
 	for ext in [".sav",".bak"]:
@@ -175,14 +225,15 @@ func read_slot(slot:String)->Dictionary:
 		if not FileAccess.file_exists(path):continue
 		var f=FileAccess.open(path,FileAccess.READ)
 		if f==null:continue
-		if f.get_length()<8 or f.get_length()>16000000:continue
+		if f.get_length()<8 or f.get_length()>16000000 or f.get_32()!=f.get_length()-4:continue
+		f.seek(0)
 		var rec=f.get_var(false)
 		f.close()
-		if typeof(rec)==TYPE_DICTIONARY and rec.get("version",0)==VERSION and rec.has_all(["data","before","markers","retry","date"]):
-			var d=rec.data
-			if d is Dictionary and d.has_all(["s","pos","marks","log","name"]) and d.s is Dictionary and d.s.has_all(["index","bag","local","facts","turn","ending"]) and int(d.s.index) in [0,1,2]:
-				rec.backup=ext==".bak"
-				return rec
+		if _valid_record(rec):
+			rec.backup=ext==".bak"
+			if rec.backup:recovered[slot]=true
+			else:recovered.erase(slot)
+			return rec
 	return {}
 
 func resume(slot:String)->bool:
@@ -192,4 +243,5 @@ func resume(slot:String)->bool:
 	before=rec.before
 	retry=rec.retry
 	markers=rec.markers
+	trail=rec.get("trail",[])
 	return true

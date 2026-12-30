@@ -1,5 +1,6 @@
 extends "ledger.gd"
 ## 昼格。日常差事首次手作，此后可按已学的摆法重做，仍需到岗且逐日扣 AP。
+const Market = preload("res://opening/market.gd")
 const HANDS = {
 	"duty":["门柱有一道长刻痕。把炉口转到同一刻度，再把木签交给师父。",["转到短刻","转到长刻"],"2"],
 	"sign":["转到和门柱相同的长刻。把木签压在炉口下，报今夜续炉。",["转到短刻","转到长刻"],"2"],
@@ -15,6 +16,44 @@ const HANDS = {
 func familiar() -> bool:
 	if m.which in ["duty","sign"]: return m.did.has("duty") or m.did.has("sign")
 	return m.did.has(m.which)
+
+func market_options() -> void:
+	intro(4,"A","外堡 · 回谷车","针坯和照魄砂已经捆在车辕上。车夫正给骡子喂最后一把豆饼。","搭车回谷，酉时漏卯 +4",false)
+	add("coach","带货上车","上车才结算公差，扣两昼格。")
+	if not s.facts.get("黑市引路",false): return
+	add("umbrella","西街 · 再访修伞摊","余筹 %d。可查两匣余货，不另扣时辰。"%amount("半枚铜筹"),"D")
+	if s.facts.has("裂甲回信"): return
+	v.text+="\n鼓楼上，那副钉死的裂甲又挂出了「三十刀合格」的红纸。"
+	add("armor","鼓楼 · 看看那副裂甲","有空心镖壳或夜白苔就能帮上忙。","J")
+
+func armor_view() -> void:
+	match m.phase:
+		"armor":
+			intro(4,"J","三颗钉","唐铮钉的甲还在。第七刀劈开的口子糊平了，三颗钉子都让人刷了新漆。试甲的告示下，添了两个陌生的名字。","先看仔细，动手前都能收回")
+			if amount("空心镖壳")>0: add("letter","给试甲人递封信","把七道刀印拓在纸上，卷进镖尾。")
+			if amount("夜白苔")>0: add("moss","用夜白苔验甲","沾上阴毒药气，白苔会变黑。")
+			add("later","先回车边","还可以去西街找修伞人。")
+		"letter":
+			intro(4,"J","檐下的传签筒","三根竹筒都从鼓楼通往街下，字牌让雨泡烂了。隔壁药行的童子说，伤棚刚派人送来一篓沾着止血散的旧布。","把裂甲拓片送进伤棚")
+			add("soot","朝沾着煤灰的那根听听")
+			add("cloth","投进缠着药布的那根","确认送信，交出空心镖壳。")
+			add("rope","顺着湿麻绳往下看")
+			add("back","先把镖壳收回来")
+		"moss":
+			intro(4,"J","藤缝里的白霜","唐铮当日连挨七刀都没喊疼。你掀开甲里，贴肉的旧藤上结着一层白霜。新糊的红纸还泛着潮。","查清哪一层动过药")
+			add("paper","擦一擦新贴的红纸")
+			add("nail","擦一擦新漆的钉头")
+			add("lining","把苔压在旧藤白霜上","确认取样，耗去一份夜白苔。")
+			add("back","先把白苔收好")
+		"answer":
+			var letter:bool=m.proof=="空心镖壳"
+			intro(4,"G","伤棚 · 两张饭牌","唐铮正拿一只空镖壳敲桌沿。「小兄弟，画这七刀的人，连我那三颗歪钉子都画进去了。」" if letter else "唐铮从你手里接过那撮黑苔，又取一条旧甲里子来比。布头还粘着同样的白霜。「怪不得，脱了甲我才晓得疼。」","去伤棚找唐铮",false)
+			v.cast=["唐铮"]
+			add("answer","问那两个新来的可还在")
+		"reply":
+			intro(4,"G","伤棚 · 两张饭牌","他俩把甲往木桩上一套，第七刀，刀尖进了木头。\n这回有二十双眼睛瞧着。瞧见门口那两张饭牌没有？明儿起，他俩跟我去码头扛包。")
+			talk("唐铮")
+			add("finish","替他把两张饭牌从墙上摘下来")
 
 func render() -> Dictionary:
 	var k := str(m.which)
@@ -72,9 +111,13 @@ func render() -> Dictionary:
 		"window":
 			intro(4,"N","南街 · 货窗","货票上写着两件东西。一匣空针坯，一份能照出魂影的砂。","换得针坯与照魄砂各一",false)
 			add("collect","递票取货")
-		"coach":
-			intro(4,"A","最后一趟回谷车","车夫已经在抽鞭子了。货齐，回去赶不上交差了。","酉时漏卯，怀疑 +4",false)
-			add("coach","带货上车")
+		"coach": market_options()
+		"umbrella":
+			v=Market.new().present(s,m.stall)
+			v.act="第三幕"
+			v.goal=v.status if v.status!="" else "验货后可回车边"
+			v.remote=true
+		"armor","letter","moss","answer","reply": armor_view()
 	footer()
 	return v
 
@@ -128,4 +171,33 @@ func play(key: String) -> void:
 		"street": go("box")
 		"box": go("window")
 		"window": go("coach")
-		"coach": day_done(k)
+		"coach":
+			if key=="umbrella":
+				if not m.has("stall"): m.stall=Market.revisit(s)
+				go("umbrella")
+			elif key=="armor": go("armor")
+			else:
+				m.erase("stall")
+				day_done(k)
+		"umbrella":
+			if key=="leave":
+				m.stall.phase="m.stall"
+				go("coach")
+			else: Market.new().act(s,m.stall,key)
+		"armor": go("coach" if key=="later" else key)
+		"letter","moss":
+			if key=="back": go("armor")
+			elif key in ["cloth","lining"]:
+				m.proof="空心镖壳" if key=="cloth" else "夜白苔"
+				item(m.proof,-1)
+				note("竹筒里一声轻响，镖壳滑下楼去。" if key=="cloth" else "白苔从根到尖乌了一片，连白霜一起裹好。")
+				go("answer")
+			else:
+				note({"soot":"筒里传来打铁声，下面是铁铺。","rope":"顺绳望去，水边有人正往船上搬货。",
+					"paper":"苔尖只有红纸的颜色。试试贴身那一面。","nail":"钉头的漆是新刷的。要找当日贴过肉的地方。"}[key])
+		"answer": go("reply")
+		"reply":
+			s.facts["裂甲回信"]=m.proof
+			m.journal.append("替试甲人送信" if m.proof=="空心镖壳" else "验出甲里药霜")
+			m.erase("proof")
+			go("coach")

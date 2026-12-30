@@ -217,7 +217,7 @@ func fog_view(q: Dictionary,p: Dictionary) -> Dictionary:
 		"白竹墩两头是干的。铜舌敲过，廊心连喷三拍，又停三拍。先走或等，再看落脚那一拍有没有雾。",
 		{},{"goal":"过三格雾带，%s" % ("回到东岸" if p.home else "去亭里看弩孔"),
 		"status":"此刻 %d　下一拍 %d · %s" % [phase,(phase+1)%6,"喷雾" if (phase+1)%6<3 else "停雾"],
-		"fx":"毒" if phase<3 else "雨"})
+		"fx":"毒" if phase<3 else "晨"})
 	grid(v,["亭.~~~.岸"],"0、1、2 喷雾　3、4、5 停雾　两头竹墩可等",[20,5])
 	for i in range(21,26):
 		var op:=""

@@ -1,6 +1,7 @@
 extends RefCounted
 ## 常驻人物使用云岫独立版 cast 中的八向图集。单帧 64×64，脚底锚点 (32,58)。
 ## 方向由东、南分量给出。站立固定第 2 列（从 0 开始），走、跑使用全部八帧。
+const HeroFace = preload("res://art/hero_face.gd")
 const WIDTH := 64
 const HEIGHT := 64
 const SOLE := 58
@@ -100,6 +101,7 @@ static func iso(who: String, heading: Vector2, walking: bool, running: bool, ste
 			var page := _sheet(str(SHEETS[role])+suffix)
 			if not page: return null
 			img = page.get_region(Rect2i(col*WIDTH,row*HEIGHT,WIDTH,HEIGHT))
+			if role == HERO: HeroFace.paint(img,row,use_run)
 		_cache[key] = ImageTexture.create_from_image(img)
 	return _cache[key]
 

@@ -10,6 +10,8 @@ var special := 0
 var idle := 0
 var legacy := 0
 var foot := {}
+var faces := {}
+var face_count := 0
 var checks := Image.create_empty(8*66,ROLES.size()*66,false,Image.FORMAT_RGBA8)
 
 func verify(ok:bool, why:String) -> void:
@@ -63,7 +65,7 @@ func _init() -> void:
 	verify(Actors.frame("谭祥贵（铁骨毒傀）",0,0)==Actors.frame("铁骨毒傀",0,0),"傀儡别名错误")
 	verify(Actors.iso("三师弟",Vector2.ZERO,false,false,5)==Actors.frame("玩家",0,0),"静止零向量")
 	verify(Actors.SHEETS[1]=="XX011" and Actors.SHEETS[2]=="XX007" and Actors.SHEETS[3]=="XX041","名册错误")
-	print("演员 ",ROLES.size()," 原图帧 ",frames," 站姿 ",idle," 特殊敌人 ",special," 四向兼容 ",legacy," 脚底行 ",foot," 问题 ",failed," 耗时 ",(Time.get_ticks_usec()-start)/1000," ms")
+	print("演员 ",ROLES.size()," 原图帧 ",frames," 站姿 ",idle," 特殊敌人 ",special," 四向兼容 ",legacy," 脚底行 ",foot," 脸部 ",face_count," 问题 ",failed," 耗时 ",(Time.get_ticks_usec()-start)/1000," ms")
 	if "--sheet" in OS.get_cmdline_user_args():
 		checks.resize(checks.get_width()*2,checks.get_height()*2,Image.INTERPOLATE_NEAREST)
 		checks.save_png("res://sheet8.png")
@@ -92,11 +94,42 @@ func test_page(alias:String, code:String, run:bool) -> void:
 			verify(last_y==58 or (run and last_y==56),ctx+" 脚底异常 "+str(last_y))
 			verify(actual!=null and actual.get_size()==Vector2(64,64),ctx+"空帧")
 			verify(box.size.y>=42 and box.position.y>0 and box.end.y<64,ctx+"边界 "+str(box))
-			verify(actual.get_image().get_data()==ref.get_data(),ctx+"像素不一致")
+			var shown := actual.get_image()
+			if code.begins_with("ahe_village_") and dir in [0,1,2,6,7]:
+				test_face(ref,shown,dir,run,ctx)
+			else:
+				verify(shown.get_data()==ref.get_data(),ctx+"像素不一致")
 			verify(actual==Actors.iso(alias,head.normalized(),true,run,col+8),ctx+"重复缓存")
 			if col==2 and not run:
 				verify(Actors.iso(alias,head,false,false,7)==actual,ctx+"静止列错误")
 				idle+=1
-			names[hash(ref.get_data())]=true
+			names[hash(shown.get_data())]=true
 			frames+=1
 		verify(names.size()>=4,code+" 行走帧不足")
+
+func test_face(ref:Image, shown:Image, dir:int, run:bool, ctx:String) -> void:
+	# 对齐发髻后比较眉眼和下巴，走、跑、左右镜像均应相同。
+	var turn := mini(dir,8-dir)
+	var top := ref.get_used_rect().position.y
+	var shift := int(run and turn!=0)
+	var box := Rect2i(24+2*turn+shift,top+8,[17,14,13][turn],[15,12,12][turn])
+	if dir>4:
+		ref.flip_x()
+		shown.flip_x()
+	var core:Rect2i = [Rect2i(28,14,9,8),Rect2i(31,12,8,8),Rect2i(33,12,6,8)][turn]
+	core.position+=Vector2i(shift,top)
+	var sample := shown.get_region(core).get_data()
+	if not faces.has(turn): faces[turn]=sample
+	verify(sample==faces[turn] and sample!=ref.get_region(core).get_data(),ctx+"眼睛或下颌漂移")
+	if dir==0:
+		var last := 64
+		for y in [18,19,20]:
+			var width := shown.get_region(Rect2i(23,top+y,19,1)).get_used_rect().size.x
+			verify(width<last,ctx+"下颌未收窄")
+			last=width
+		verify(shown.get_pixel(32,top+21).g8>155,ctx+"下巴被衣领截断")
+	# 将脸部换回原格后，发髻、衣服、手脚等区域必须逐像素一致。
+	var check := shown.duplicate() as Image
+	check.blit_rect(ref,box,box.position)
+	verify(check.get_data()==ref.get_data(),ctx+"脸部范围外有改动")
+	face_count+=1

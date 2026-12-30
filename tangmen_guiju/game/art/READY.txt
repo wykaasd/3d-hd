@@ -1,0 +1,1 @@
+art/cast8 已就绪，来源 yunxiu/cast。actors.gd 提供静态方法 iso(who:String, heading:Vector2, walking:bool, running:bool, step:int) -> Texture2D。heading.x 向东，heading.y 向南。64×64，脚底 (32,58)。静止帧是第 2 列（从 0 计）。三师弟 ahe_village 步行与奔跑两套，唐明伟 XX011、谭祥贵 XX007、顾嘉诚 XX041。

@@ -1,0 +1,230 @@
+extends Node3D
+
+# Recompose the original modelling kit by named mesh. Its city transforms,
+# collision and scripts are intentionally absent from the runtime scene.
+const Terrain = preload("res://world/terrain.gd")
+const Mineral = preload("res://world/mineral.gdshader")
+const Relief = preload("res://world/surface.gdshader")
+const Water = preload("res://world/water.gdshader")
+var land: Terrain
+var live: Array = []
+var palette: Array[ShaderMaterial] = []
+var base := ShaderMaterial.new()
+var wood := ShaderMaterial.new()
+var pine := ShaderMaterial.new()
+var soul := ShaderMaterial.new()
+var installs := 0
+var blockers := 0
+var static_batches := 0
+var installed: Array[MeshInstance3D] = []
+var toggles: Array = []
+var inscriptions: Array[Label3D] = []
+var previous_plane := -1
+
+class Batch:
+    var points := PackedVector3Array()
+    var normals := PackedVector3Array()
+    var tint := PackedColorArray()
+    var style := PackedVector2Array()
+    var indices := PackedInt32Array()
+
+    func accept(part: MeshInstance3D, pigment: Color, finish: float) -> void:
+        var transform := part.global_transform
+        var arrays := part.mesh.surface_get_arrays(0)
+        var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+        var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+        var seen := points.size()
+        var tag := Vector2(finish,1.)
+        for i in vertices.size():
+            points.append(transform*vertices[i])
+            normals.append((transform.basis*norms[i]).normalized())
+            tint.append(pigment)
+            style.append(tag)
+        if arrays[Mesh.ARRAY_INDEX] == null:
+            for i in vertices.size(): indices.append(seen+i)
+        else:
+            for idx in arrays[Mesh.ARRAY_INDEX]: indices.append(seen+idx)
+
+    func bake() -> ArrayMesh:
+        var model := ArrayMesh.new()
+        var arrays := []
+        arrays.resize(Mesh.ARRAY_MAX)
+        arrays[Mesh.ARRAY_VERTEX] = points
+        arrays[Mesh.ARRAY_NORMAL] = normals
+        arrays[Mesh.ARRAY_COLOR] = tint
+        arrays[Mesh.ARRAY_TEX_UV] = style
+        arrays[Mesh.ARRAY_INDEX] = indices
+        model.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+        return model
+
+func build(soil: Terrain,white: Node3D,world: Dictionary) -> void:
+    land = soil
+    base.shader = Relief
+    base.set_shader_parameter("map_id",land.number)
+    for skin in [wood,pine,soul]: skin.shader = Mineral
+    pine.set_shader_parameter("pine",true)
+    soul.set_shader_parameter("spectral",true)
+    palette.assign([base,wood,pine,soul])
+    for skin in palette: skin.set_shader_parameter("chamber",land.number==6)
+    var plans: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/sets.json"))
+    var plan: Dictionary = plans[str(land.number)]
+    var archive := "res://world/kit/valley.glb"
+    var imported := ResourceLoader.exists(archive)
+    var ignore := {}
+    if imported:
+        for i in plan.hide: ignore[int(i)] = true
+        _install(archive,plan.parts)
+    _terrain(white,world,ignore,imported)
+
+func _install(archive: String,parts: Array) -> void:
+    var library: Node3D = load(archive).instantiate()
+    var meshes := {}
+    for child in library.find_children("*","MeshInstance3D",true,false):
+        meshes[String(child.name)] = child.mesh
+    library.free()
+    for row in parts:
+        var key: String = row[0]
+        if not meshes.has(key):
+            push_error("Missing modelling kit mesh %s"%key)
+            continue
+        var piece := MeshInstance3D.new()
+        piece.name = "Kit_%03d_%s"%[installs,key]
+        piece.set_meta("use",row[6])
+        piece.mesh = meshes[key]
+        piece.material_override = pine if key=="OldPine" else (soul if row[7]=="float" else wood)
+        var b := piece.mesh.get_aabb()
+        var foot := Vector3(b.get_center().x,b.position.y,b.get_center().z)
+        match str(row[8]):
+            "stem","local","pivot": foot=Vector3.ZERO
+        var size := Vector3(row[4][0],row[4][1],row[4][2])
+        var rotation_y := deg_to_rad(float(row[5]))
+        var matrix := Basis(Vector3.UP,rotation_y)*Basis.from_scale(size)
+        var at := Vector3(row[1],row[3],row[2])
+        piece.transform = Transform3D(matrix,at-matrix*foot)
+        add_child(piece)
+        installed.append(piece)
+        _inscription(piece,key,str(row[6]))
+        if land.number==6: toggles.append([piece,at.z<17.])
+        if row[7]!="": live.append([piece,row[7],piece.transform])
+        installs+=1
+
+func _terrain(white: Node3D,data: Dictionary,skip: Dictionary,imported: bool) -> void:
+    var buckets := {}
+    for piece in white.find_children("*","MeshInstance3D",true,false):
+        var part: MeshInstance3D = piece
+        var tag := String(piece.name).get_slice("_",0)
+        var idx := int(String(piece.name).get_slice("_",1))
+        var floor_piece := tag=="Floor" or tag=="Treads"
+        if tag in ["Post","Light"]:
+            if imported: piece.visible = false
+            continue
+        if not floor_piece and skip.has(idx):
+            part.visible = false
+            continue
+        var spec: Dictionary = data.floors[idx] if floor_piece else data.solids[idx]
+        var pigment := Color(str(spec.get("tint","897969")))
+        if tag=="Water":
+            _water(part,pigment)
+            continue
+        var finish := _finish(tag,spec,pigment,idx)
+        if tag=="Treads": pigment=pigment.lightened(.12)
+        if floor_piece and finish==0. and pigment.r>.73:
+            pigment=pigment.lerp(Color("798880") if land.number!=4 else Color("9c9282"),.45)
+        if floor_piece and finish==1. and pigment.b>.56:
+            pigment=pigment.lerp(Color("925d40"),.63)
+        if land.number>=5 and floor_piece: pigment=pigment.darkened(.13)
+        var bounds: AABB = part.global_transform*part.get_aabb()
+        var location := bounds.get_center()
+        var key := Vector2i(floori(location.x/13.),floori(location.z/13.))
+        if not buckets.has(key): buckets[key]=Batch.new()
+        buckets[key].accept(part,pigment,finish)
+        part.visible=false
+    for cell in buckets:
+        var mesh := MeshInstance3D.new()
+        mesh.name = "Terrain_%d_%d"%[cell.x,cell.y]
+        mesh.mesh = buckets[cell].bake()
+        mesh.material_override = base
+        add_child(mesh)
+    static_batches = buckets.size()
+
+func _finish(tag: String,spec: Dictionary,c: Color,idx: int) -> float:
+    var label := str(spec.get("name",""))
+    if tag=="Floor":
+        if spec.type in ["deck","bridge","stairs"]:
+            if "踏板" in label: return 3.
+            return 1.
+        if land.number==1 and ("百机坪" in label or "山道" in label): return 0.
+        if land.number==2 and c.g>c.r and c.g>c.b+.055: return 2.
+        if land.number==3 and "渗药" in label: return 2.
+        if land.number==4 and ("L1" in label or "L3" in label): return 1.
+        if land.number==5 and ("阁板" in label or "门厅" in label): return 1.
+        if land.number==6 and c.r>c.g*1.82: return 8.
+        return 0.
+    if tag=="Treads": return 1.
+    if "叶" in label or "竹" in label or "苗" in label: return 7.
+    if "魂火" in label or "荧纹" in label or "朱书" in label or "量骨纹" in label or "炉芯" in label or "目珠" in label: return 8.
+    if "铜" in label or "金" in label or "钉" in label or "铁" in label: return 6.
+    if "岩" in label or "坡" in label or "岭" in label or "溪" in label or (land.number==3 and idx in range(272,280)): return 4.
+    if c.r>c.b*1.22 or "柜" in label or "案" in label: return 5.
+    return 9.
+
+func _water(piece: MeshInstance3D,pigment: Color) -> void:
+    var surface := ShaderMaterial.new()
+    surface.shader = Water
+    var mid := pigment.lerp(Color("1e656c"),.37)
+    if land.number==3: mid = Color("27534c")
+    surface.set_shader_parameter("mid",mid)
+    surface.set_shader_parameter("deep",mid.darkened(.41))
+    surface.set_shader_parameter("shallows",mid.lightened(.22))
+    surface.set_shader_parameter("edge_foam",.36)
+    surface.set_shader_parameter("ripple_speed",.68)
+    piece.material_override=surface
+
+func tick(p: Vector3,wide: bool,night: bool,wet: bool,t: float) -> void:
+    for mat in palette:
+        mat.set_shader_parameter("hero_at",p)
+        mat.set_shader_parameter("atlas",wide)
+        mat.set_shader_parameter("spirit",land.number==6 and p.z<17.)
+        mat.set_shader_parameter("dark",night)
+        mat.set_shader_parameter("rain",1. if wet else 0.)
+    var plane:=2 if wide else (1 if p.z<17. else 0)
+    if land.number==6 and previous_plane!=plane:
+        for toggle in toggles: toggle[0].visible = wide or toggle[1]==(plane==1)
+        previous_plane=plane
+    for sign_tag in inscriptions:
+        sign_tag.visible = not wide and (sign_tag.global_position.z<=p.z+1. and sign_tag.global_position.distance_to(p)<24.)
+    for anim in live:
+        var piece: MeshInstance3D=anim[0]
+        var xf: Transform3D = anim[2]
+        match str(anim[1]):
+            "wheel": xf.basis = Basis(Vector3.BACK,t*.35)*xf.basis
+            "boat":
+                xf.origin.y+=sin(t*1.32+xf.origin.x)*.076
+                xf.basis=Basis(Vector3.RIGHT,sin(t*1.24+xf.origin.x)*.021)*xf.basis
+            "float": xf.origin.y+=sin(1.57*t+xf.origin.z)*.21
+        piece.transform=xf
+
+
+func _inscription(part: MeshInstance3D,key: String,description: String) -> void:
+    var places := {
+        "MountainGate": ["唐  门" if "正门" in description else ("百 机 坪" if land.number==1 else "归  途"),Vector3(0,4.36,2.21),.014],
+        "WestForge": ["百 毒 窑",Vector3(0,4.10,3.20),.0105],
+        "Kitchen": ["药  庐",Vector3(0,2.596,2.054),.00545],
+        "Infirmary": ["丹  房",Vector3(0,2.596,2.054),.00545],
+        "RegisterBoard": ["应 试 簿",Vector3(0,.321,.20),.0038],
+        "AncestralHall": ["武  堂",Vector3(0,3.67,2.19),.0112],
+    }
+    if not places.has(key): return
+    var choice: Array=places[key]
+    var tag:=Label3D.new()
+    tag.text=choice[0]
+    tag.position=choice[1]
+    tag.font_size=58
+    tag.pixel_size=choice[2]
+    tag.outline_size=3
+    tag.outline_modulate=Color("45241b")
+    tag.modulate=Color("ffd684")
+    tag.shaded=false
+    tag.render_priority=2
+    part.add_child(tag)
+    inscriptions.append(tag)

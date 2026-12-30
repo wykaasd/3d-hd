@@ -1,0 +1,4 @@
+关卡组已收版，可直接整合。六张 blockout.glb 与 kit/valley.glb 均已有主工程导入标记，本轮无需新增模型。导出保留 *.json、*.txt、GLB 导入结果与着色器依赖。
+入口 res://world/field.gd，八项接口及 cancel_walk()、destination、point 均已落实。读取主控 res://art/actors.gd 的 iso() 与用户指定的 yunxiu/cast 角色帧。建筑按总控匹配的青溪初晓 main 版拆件，7 个源包、66 个具名部件、409 组实装。
+收版回归通过。1,094 条有向点对，1,602 个格心，2,601 条实体边，1,129 项阻断，22 段坡梯、88 次半坡恢复、84 次手动中断，192 次八向人物取帧，脚底误差 0 px。OpenGL 3.3 出图 84/84，角色镜头参考高度 41.3%。四组 Godot 标准错误均为空。装配三角面静态通道交叠 0。
+详见 world/README.md、world/TEST_RESULTS.md、world/kit/SOURCES.md、world/kit/ASSEMBLY.md。第四幕远程识海演出只切换画面，实际存档位置仍属主控。旧发布目录未修改。

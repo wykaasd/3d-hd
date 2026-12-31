@@ -50,8 +50,8 @@ func _press(id:String) -> void:
     _check(false,"button missing "+id)
 
 func _capture(name_:String) -> void:
-    if folder.is_empty():return
     await _frames()
+    if folder.is_empty():return
     await RenderingServer.frame_post_draw
     var img:=root.get_texture().get_image()
     _check(img.save_png(folder.path_join(name_+".png"))==OK,"write "+name_)
@@ -76,6 +76,18 @@ func _run() -> void:
     await _press("chart")
     _check(g.roads.chart and g.roads.point=="N","choose training yard")
     await _capture("places")
+    _check(g.field.stage.whole and g.field.stage.chart,"live aerial")
+    for a in g.field.world.anchors:
+        var marker:Vector3=g.field.world.positions[g.field.world.anchors[a]]
+        _check(g.field.stage.cam.unproject_position(marker).distance_to(g.roads._project(marker))<.3,"projection "+a)
+    await _key(KEY_H)
+    _check(g.roads.panorama and not g.field.stage.chart,"full view")
+    await _capture("panorama")
+    await _key(KEY_M)
+    _check(is_equal_approx(g.field.stage.pitch,55.),"angle")
+    await _capture("tilt")
+    await _key(KEY_H)
+    _check(g.roads.chart and not g.roads.panorama,"restore markers")
     await _press("go")
     _check(g.tour.leg=="N","local itinerary")
     await _arrive(1,"N")
@@ -101,7 +113,7 @@ func _run() -> void:
     await _press("map:2")
     await _press("point:O")
     await _press("go")
-    _check(g.tour.leg=="L" and g.tour.goal_map==2,"mouse route")
+    _check(g.tour.leg=="O" and g.tour.goal_map==2,"mouse route")
     await _capture("enroute")
     await _arrive(2,"O")
     _check(g.current_target()=="O","local pin after crossing")
@@ -126,6 +138,14 @@ func _run() -> void:
     var turn:int=g.run.s.turn
     var act:String=g.run.v.title
     var saved:Array=g.field.position_data()
+    # A chapter can already name the destination district while the
+    # player is still on the approach. Draw the full journey in the inset.
+    g.field.restore_position([81.,2.4,-10.5])
+    g.field.goto_point("A")
+    await _capture("story_bridge")
+    _check(g.ink.journey_mini!=null and g.field.world.lane_name(g.field.point)=="入谷长桥","story bridge inset")
+    g.field.restore_position(saved)
+    await _frames()
     await _press("world")
     await _key(KEY_6)
     await _capture("world")
@@ -142,13 +162,34 @@ func _run() -> void:
     _check(not g.tour.active and g.run.s.turn==turn and g.run.v.title==act,"returned to story")
     await _key(KEY_F9)
     _check(g.field.map_number==6 and g.field.near("B") and g.tour.active,"resume exploration")
-    g.field.restore_position([45.,0.,60.])
-    await _frames()
+    # Write the actual game slot halfway down a stair bridge. Walk away,
+    # restore it, then leave on foot. No save may snap to an entrance.
+    _check(g.tour.go(1,"L"),"start at upper bridgehead")
+    await _arrive(1,"L")
+    for i in 33:g.tour.drive(Vector2.UP,1./30.,true)
+    var midpoint:Vector3=g.field.point
+    _check(g.field.world.lane_name(midpoint)=="入谷长桥","reached midpoint")
+    await _key(KEY_B)
+    _check(g.roads.chart and not g.browse,"show full map on bridge")
+    await _key(KEY_B)
+    _check(not g.roads.chart,"close full map")
+    await _key(KEY_F5)
+    _check(g.mode=="overwrite","overwrite prompt")
+    await _key(KEY_DOWN)
+    await _key(KEY_ENTER)
+    for i in 36:g.tour.drive(Vector2.UP,1./30.,true)
+    _check(g.field.map_number==2,"leave bridge")
+    await _key(KEY_F9)
+    _check(g.mode=="play" and g.tour.active and g.field.point.distance_to(midpoint)<.001,"load midpoint")
+    _check(g.tour.go(6,"A"),"reroute from bridge")
+    await _arrive(6,"A")
     await _capture("gate_prompt")
     await _key(KEY_F)
-    _check(g.field.map_number==5 and g.field.near("N"),"back through vault gate")
+    _check(g.field.map_number==6 and g.tour.goal_map==5,"F begins a walk")
+    await _arrive(5,"N")
     await _press("gate")
-    _check(g.field.map_number==6 and g.field.near("A"),"return by mouse")
+    _check(g.field.map_number==5 and g.tour.goal_map==6,"mouse begins a walk")
+    await _arrive(6,"A")
     await _key(KEY_G)
     await _arrive(1,"A")
     await _press("select:0")

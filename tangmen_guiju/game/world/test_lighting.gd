@@ -62,7 +62,7 @@ func _shadow() -> void:
         var name:=String(prop.name).get_slice("_",2)
         if name not in ["StoneLamp","Garden","Cargo"]: continue
         var bounds:AABB=prop.global_transform*prop.get_aabb()
-        var foot:=bounds.get_center()
+        var foot:=bounds.get_center()-look.position
         var xy:=Vector2i((Vector2(foot.x,foot.z)+Contacts.ORIGIN)*Contacts.SCALE)
         var level:=clampi(roundi(bounds.position.y/2.4),0,2)
         _check(mask.get_pixelv(xy)[level]>.37,"Missing floor contact for "+name)
@@ -126,12 +126,12 @@ func _lantern() -> void:
     look.sun.shadow_caster_mask=1
     var source: OmniLight3D
     for lamp in look.lamps:
-        if lamp.position.distance_to(field.point)<2. and lamp.visible:
+        if lamp.global_position.distance_to(field.point)<2. and lamp.visible:
             source=lamp
         else: lamp.hide()
     _check(source!=null,"No lamp near the sand room")
     if not source: return
-    var target:=source.position+Vector3(1.36,field.point.y-source.position.y,.1)
+    var target:=source.global_position+Vector3(1.36,field.point.y-source.position.y,.1)
     var wall:=MeshInstance3D.new()
     var box:=BoxMesh.new()
     box.size=Vector3(.08,1.12,1.2)
@@ -139,7 +139,7 @@ func _lantern() -> void:
     wall.layers=8
     wall.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
     field.stage.add_child(wall)
-    wall.position=source.position.lerp(target,.5)
+    wall.position=source.global_position.lerp(target,.5)
     var original_mask:=source.shadow_caster_mask
     source.shadow_caster_mask|=8
     wall.hide()
@@ -151,14 +151,17 @@ func _lantern() -> void:
     print("LANTERN floor=",snappedf(open,.001)," blocked=",snappedf(blocked,.001))
     _check(open>.22 and blocked<open*.96,"Lamp leaked through a solid blocker")
 
-func _room_test(overview: bool,spirit: bool) -> void:
+func _room_test() -> void:
+    # The upper and lower floor now share a physical stair. All their
+    # geometry must still exist on both sides during a crossing.
     var sets:={}
-    for batch in field.stage.look.buildings.toggles:
-        var node:MeshInstance3D=batch[0]
+    for node in field.stage.look.find_children("*","MeshInstance3D",true,false):
         var kind:=String(node.name).get_slice("_",0)
-        if not sets.has(kind): sets[kind]=0
-        sets[kind]|=2 if batch[1] else 1
-        _check(node.visible==(overview or batch[1]==spirit),"Wrong chamber visibility for "+node.name)
+        if kind not in ["Terrain","Banks","Kit"]:continue
+        var bounds:AABB=node.global_transform*node.get_aabb()
+        var z:=bounds.get_center().z-field.offset().z
+        sets[kind]=int(sets.get(kind,0)) | (2 if z<17. else 1)
+        _check(node.is_visible_in_tree(),"Missing chamber geometry "+node.name)
     for kind in ["Terrain","Banks","Kit"]:
         _check(sets.get(kind,0)==3,"Incomplete room batches for "+kind)
 
@@ -174,14 +177,36 @@ func _lamp_check(n: int, at: String,fx: String) -> void:
         falloff[snappedf(light.omni_attenuation,.01)]=true
         _check(light.shadow_enabled and light.shadow_caster_mask==1,"Missing interior shadow")
         _check(light.omni_shadow_mode==OmniLight3D.SHADOW_CUBE,"Compatibility requires cube shadows")
-        if n==6: _check((light.position.z<17.)==(at=="N"),"Light crossed the chamber threshold")
+        if n==6: _check(light.global_position.distance_to(field.point)<=19.5,"Distant lamp did not fade")
     _check(visible>0 and falloff.size()>=mini(visible,2),"Interior light distribution")
     if n==6:
-        _room_test(false,at=="N")
+        _room_test()
         _check((look.actor_wash.r>look.actor_wash.b)==(at=="J"),"Chamber colour did not switch")
     field.overview(true)
     for light in look.lamps: _check(not light.visible,"Overview still draws a local light")
-    if n==6: _room_test(true,at=="N")
+    if n==6: _room_test()
+
+# Same walk in both directions, from the sunlit herb yard into the
+# shaded ridge. A one-frame change to the river is visible from the bridge.
+func _ridge_light() -> void:
+    var tour:=preload("res://world/journey.gd").new()
+    field.enter_map(2,"C")
+    tour.bind(field)
+    var stage:=field.stage
+    var water:=stage.districts[1].river.surface
+    var midway:=false
+    for trip in [[3,"A"],[2,"C"]]:
+        _check(tour.go(trip[0],trip[1]),"start ridge walk")
+        for i in 160:
+            var before:=stage.dusk
+            tour.drive(Vector2.ZERO,1./30.,false)
+            _check(absf(stage.dusk-before)<.08,"sudden exposure change")
+            _check(is_equal_approx(water.get_shader_parameter("night"),stage.dusk),"water out of phase")
+            if stage.dusk>.25 and stage.dusk<.75:midway=true
+            if tour.leg.is_empty() and i>115:break
+        _check(field.near(trip[1]) and field.map_number==trip[0],"ridge destination")
+        _check(stage.dusk>.96 if trip[0]==3 else stage.dusk<.04,"exposure did not settle")
+    _check(midway,"no intermediate exposure")
 
 func _run() -> void:
     if DisplayServer.get_name()=="headless":
@@ -194,6 +219,7 @@ func _run() -> void:
     _lamp_check(5,"F","夜")
     _lamp_check(6,"J","血")
     _lamp_check(6,"N","魂")
+    _ridge_light()
     print("LIGHTING checks=",checks," FAIL=",failures)
     field.free()
     await process_frame

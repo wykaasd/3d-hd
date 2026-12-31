@@ -30,13 +30,13 @@ const POSTS := {
         ["guard","门房守卫",21.,21.,4.8,-1,"西廊的钟响三声，院里就要换一拨人。"],
         ["idle","考官",31.46,34.17,2.4,1,"验签一人一过。要看演武，走西边那条石阶也成。"],
         ["guard","守卫",84.1,3.,4.8,-1,"进了窄门就是百毒谷，谷里的药草可别乱碰。"],
-        ["idle","驿卒",78.9,20.86,4.8,1,"外堡的船靠在系舟石边，去那边的脚夫都在我这里领牌。"],
+        ["idle","驿卒",78.9,20.86,4.8,1,"往东上驿道，穿过松林就是药庐。西去外堡得从报名处那边走。"],
         ["idle","教头",51.,16.6,4.8,1,"收住肩，气沉下去。剑锋还没到，脚底得先站稳。"],
         ["idle","兵器匠",63.28,18.,4.8,-1,"刀枪归架先擦净。半点水锈，明早就得重磨。"],
         ["idle","鸣钟执事",38.95,11.92,4.8,-1,"每日一遍长钟，三遍短钟。新弟子总数着数着就乱了。"]
     ],
     2:[
-        ["guard","谷门守卫",43.24,58.35,0.0,1,"回山门走接引栅门。西去铁门有车，能捎你一程。"],
+        ["guard","谷门守卫",43.24,58.35,0.0,1,"回山门走接引栅门。沿溪往西过水桥，就是外堡。"],
         ["guard","谷门守卫",46.8,58.35,0.0,-1,"循水往北到晒架，再往上是问诊桌。"],
         ["herbs","采药师",40.09,39.14,0.0,1,"翻药也要看天色。叶背还潮，就别急着往筐里收。"],
         ["herbs","药师",51.92,44.31,0.0,1,"闻得出这味辛香么？叶尖卷起来，才算晒透。"],
@@ -73,11 +73,11 @@ const POSTS := {
 const WALKS := {
     1:[["巡山卫士","B","Q","讲武楼下是报名桌。想去演武院，往东上西廊。"],
         ["巡山卫士","E","I","石桥南面是回坡，院门就在北面的宽阶上。"],
-        ["青衣信使","H","K","驿柜通外堡。若赶着去百毒谷，从驿柜继续往北。"]],
+        ["青衣信使","H","K","驿柜东边的山道通药庐。若赶着去百毒谷，从驿柜继续往北。"]],
     2:[["青衣信使","A","O","信送到了。晒架边的药师正等着收药。"],
         ["药行伙计","F","N","刚从晒场过来，这批草药要送到田边小炉去。"],
         ["巡谷卫士","J","C","守完后山，换我去谷门当值。"]],
-    3:[["巡山卫士","B","N","卸炭小门能搭货船去外堡。桥上慢些。"]],
+    3:[["巡山卫士","B","N","卸炭小门外是西峰石径。下山去外堡，过了松林别错过廊桥。"]],
     4:[["巡街卫士","F","G","过了武堂岔口，听见刀剑声就到了。"],
         ["货郎","M","N","赶集走南街，寻船往东南。"]],
     5:[["记账吏","A","B","药庐里多机关，别把自己绕进墙角。"]]
@@ -149,3 +149,83 @@ func advance(land:Terrain,dt:float) -> void:
             to+=step
             break
         to+=step
+
+# Keep the centre of long spans free for a player walking through the
+# gates. Curve back to the midpoint at turns and use the original tread
+# wherever the shoulder lacks a walkable approach.
+func _take_side(realm) -> void:
+    var centre:Array[Vector3]=way.duplicate()
+    for i in range(1,way.size()-1):
+        var p:=centre[i]
+        if realm.lane_name(p).is_empty():continue
+        var a:=centre[i-1]-p
+        var b:=centre[i+1]-p
+        var side:=Vector3.ZERO
+        if absf(a.x)+absf(b.x)<.001:side=Vector3.RIGHT
+        elif absf(a.z)+absf(b.z)<.001:side=Vector3.BACK
+        else:continue
+        var q:Vector3=realm.place(p+side*.91)
+        if q.is_finite() and realm.travel(way[i-1],q) and realm.travel(q,way[i+1]):
+            way[i]=q
+
+# Long patrols use the very same roads as the hero. Start them at staggered
+# points so there is traffic on the spans even on a fresh playthrough.
+static func couriers(realm) -> Array:
+    var list:=[]
+    for run in [
+        [1,"L",2,"A","巡山卫士","桥下水急。进谷后靠左走，别踩着晒药的竹匾。"],
+        [2,"C",3,"A","药行伙计","挑着这两筐药上栈道，最怕山风追着人跑。"],
+        [4,"L",2,"B","货郎","进城趁早，南街的胡饼一出炉就卖完了。"],
+        [1,"K",5,"A","青衣信使","经东廊去药庐，到了岔路口往东走。"],
+        [4,"K",1,"B","巡街卫士","松风古道弯多，贴着石灯走就不会迷路。"],
+        [3,"N",4,"H","巡山卫士","西峰上这条石径，天晴时能望见半个外堡。"],
+        [2,"D",5,"A","药行伙计","过月门沿山脊往东，石阶底下能闻到药香。"],
+        [5,"N",6,"A","守卫","石廊尽头就是血室，别随便去碰墙上的机关。"]]:
+        var duty:=new()
+        duty.job="walk"
+        duty.who=run[4]
+        duty.line=run[5]
+        duty.way.append(realm.address(run[0],run[1]))
+        duty.way.append_array(realm.route_to(duty.way[0],run[2],run[3]))
+        duty._take_side(realm)
+        var start:=clampi(int(duty.way.size()*(.34+.08*(list.size()%4))),0,duty.way.size()-2)
+        duty.pos=duty.way[start]
+        duty.to=start+1
+        duty.phase=.23*list.size()
+        list.append(duty)
+    return list
+
+static func courts(realm) -> Array:
+    var list:=[]
+    const GUARD:="沿着中阶上去，殿前莫要喧哗。东边小径能下到西岭。"
+    const TRAIN:="站稳再出掌。祖师台上风大，最能试出下盘的功夫。"
+    const REST:="亭边的松子落下来，隔着一片荷塘也听得清清楚楚。"
+    for pair in [
+        ["guard","守卫",-25.4,-164.6,12.,GUARD],["guard","守卫",-16.6,-164.6,12.,GUARD],
+        ["guard","门房守卫",-25.7,-125.4,7.2,GUARD],["guard","门房守卫",-16.3,-125.4,7.2,GUARD],
+        ["idle","教头",-30.,-153.,12.,"掌心朝里，手肘再沉半寸。总有人只顾着剑尖，忘了自己身后的空门。"],
+        ["idle","候试生",-37.2,-150.,12.,"我是从山门那头一路走上来的。数到第三百级石阶，就忘了该数多少了。"],
+        ["idle","青衣信使",158.,28.,4.8,"这条荷塘曲桥通驿道。去山门的话就往西走。"],
+        ["herbs","采药师",-36.,-3.,2.4,"这山里头，松根底下的茯苓最好。"],
+        ["idle","候试生",-43.,1.,2.4,REST],["idle","药行伙计",166.,27.,4.8,REST],
+        ["guard","守卫",43.,-124.,2.4,"向西是上院，往东就是后山。守着这口钟，一早一晚各敲三下。"]]:
+        var duty:=new()
+        duty.job=pair[0]
+        duty.who=pair[1]
+        duty.pos=realm.place(Vector3(pair[2],pair[4],pair[3]))
+        duty.mirror=pair[2]>-21.
+        duty.phase=list.size()*.34
+        duty.line=pair[5]
+        list.append(duty)
+    for x in [-35.,-32.,-10.,-7.]:
+        for z in [-161.,-156.,-150.]:
+            var disciple:=new()
+            disciple.who="武堂弟子"
+            disciple.job="drill"
+            disciple.pos=realm.place(Vector3(x,12.,z))
+            disciple.mirror=x in [-32.,-7.]
+            disciple.phase=.23*list.size()
+            disciple.dye=list.size()%3
+            disciple.line=TRAIN
+            list.append(disciple)
+    return list

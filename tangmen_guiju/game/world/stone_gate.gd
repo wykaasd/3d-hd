@@ -46,6 +46,7 @@ static func build(bank, at: Vector3, scale_factor: float, inscribed: bool) -> vo
         letters.no_depth_test = false
         letters.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         bank.add_child(letters)
+        bank.buildings.inscriptions.append(letters)
 
 static func _column(p, x: float, width: float, top: float) -> void:
     # The front courses project beyond the square shafts toward the path.

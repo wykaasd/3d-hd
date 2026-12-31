@@ -38,7 +38,10 @@ var goals:=[]
 var stat:=[]
 var rain:Array=[]
 var art_left:=0
+const Layout=preload("res://world/layout.gd")
+var journey_mini:ImageTexture
 var map_rows:Array=[]
+var map_stairs:Array=[]
 var map_number:=0
 var scroll_view:SubViewport
 const Passages=preload("res://world/passages.gd")
@@ -199,6 +202,7 @@ func face(i:int,r:Rect2,tint:=Color.WHITE):
 func _draw():
 	if not host:return
 	hits=[]
+	if host.roads and host.roads.chart:return
 	var m=host.mode
 	palette=NIGHT if m in ["title","dead","ending"] or (m=="play" and not daylight) else DAY
 	if m in ["title","dead","ending"]:draw_title(m)
@@ -344,6 +348,7 @@ func prepare_map(v:Dictionary):
 	if map_number==v.map:return
 	map_number=v.map
 	map_rows.clear()
+	map_stairs=ScrollMap.stair_links(host.atlas[v.map-1],v.map)
 	var grid=host.atlas[v.map-1].grid
 	for y in grid.size():
 		var x=0
@@ -353,40 +358,75 @@ func prepare_map(v:Dictionary):
 			while x<grid[y].size() and int(grid[y][x])==level:x+=1
 			if level>0:map_rows.append([start*7,y*7,(x-start)*7,level])
 
+func _realm_pixel(p:Vector3)->Vector2:
+	# One texture pixel per walkable 3 m tile, centred on the same grid
+	# as the live atlas. Include the thin ramps and bridge approaches.
+	return (Vector2(p.x,p.z)-Layout.BOUNDS.position)/3.+Vector2(.5,.5)
+
+func _realm_silhouette()->ImageTexture:
+	if journey_mini:return journey_mini
+	var size:=Vector2i(Layout.BOUNDS.size/3.)+Vector2i.ONE
+	var image:=Image.create_empty(size.x,size.y,false,Image.FORMAT_RGBA8)
+	image.fill(Color("142f33"))
+	var world=host.field.world
+	for tile in world.cells:
+		var p:Vector3=world.positions[world.cells[tile]]
+		var ink:=Color("98ae89") if world.roads.has(tile) else Color("487b69").lerp(Color("a9c6ac"),clampf(p.y/13.,0.,1.))
+		image.set_pixelv(Vector2i(_realm_pixel(p)),ink)
+	journey_mini=ImageTexture.create_from_image(image)
+	return journey_mini
+
 func draw_mini(v:Dictionary):
-	prepare_map(v)
-	var m=host.atlas[v.map-1]
+	var field=host.field
 	var x=1310
 	var y=81
 	var l=x+16
 	var t=y+13
 	var origin=Vector2(l,t)
 	var selected=host.walking if host.walking!="" else host.current_target()
-	var colors=[Color.TRANSPARENT,Color("286259"),Color("548374"),Color("b08a46")]
+	var loc:Vector2
+	var aim:Vector2
+	var line:=PackedVector2Array()
+	var lane:String=field.world.lane_name(field.point)
+	var enroute:bool=not lane.is_empty() or field.world.district(field.point)!=v.map
 	panel(x,y,256,210)
-	for row in map_rows:
-		box(l+row[0],t+row[1],row[2],7,colors[row[3]])
-		rule(l+row[0],t+row[1],row[2],Color("d1dfaa21"))
-	for stairs in m.stairs:
-		var a=origin+map_cell(stairs[0])
-		var b=origin+map_cell(stairs[1])
-		draw_line(a,b,Color("372c1e"),5)
-		draw_dashed_line(a,b,BRASS,4,1.75,true)
-	for k in m.points:
-		if k==selected:continue
-		var mark=origin+map_cell(m.points[k].cell)
-		diamond(mark.x,mark.y,3.6,Color("193635"))
-		if host.can_route(k):diamond(mark.x,mark.y,3.5,Color("9affdf"))
-		else:diamond(mark.x,mark.y,2.15,CREAM)
-	var player=host.field.point
-	var loc=origin+Vector2(player.x/3.+.5,player.z/3.+.5)*7.
-	if not host.field.way.is_empty():
-		var line=PackedVector2Array([loc])
-		for waypoint in host.field.way:
+	if enroute:
+		var map_texture:=_realm_silhouette()
+		var ratio:=Vector2(224.,154.)/map_texture.get_size()
+		draw_texture_rect(map_texture,Rect2(origin,Vector2(224.,154.)),false)
+		loc=origin+_realm_pixel(field.point)*ratio
+		aim=origin+_realm_pixel(field.address(selected,v.map))*ratio
+		line.append(loc)
+		for pos in field.way:line.append(origin+_realm_pixel(pos)*ratio)
+	else:
+		prepare_map(v)
+		var m=host.atlas[v.map-1]
+		var colors=[Color.TRANSPARENT,Color("286259"),Color("548374"),Color("b08a46")]
+		for row in map_rows:
+			box(l+row[0],t+row[1],row[2],7,colors[row[3]])
+			rule(l+row[0],t+row[1],row[2],Color("d1dfaa21"))
+		for stairs in map_stairs:
+			var a=origin+map_cell(stairs[0])
+			var b=origin+map_cell(stairs[1])
+			draw_line(a,b,Color("372c1e"),5)
+			draw_dashed_line(a,b,BRASS,4,1.75,true)
+		for k in m.points:
+			if k==selected:continue
+			var mark=origin+map_cell(m.points[k].cell)
+			diamond(mark.x,mark.y,3.6,Color("193635"))
+			if host.can_route(k):diamond(mark.x,mark.y,3.5,Color("9affdf"))
+			else:diamond(mark.x,mark.y,2.15,CREAM)
+		var player:Vector3=field.local_point()
+		loc=origin+(Vector2(player.x/3.+.5,player.z/3.+.5)*7.).clamp(Vector2.ZERO,Vector2(224.,154.))
+		aim=origin+map_cell(m.points[selected].cell)
+		line.append(loc)
+		for global_point in field.way:
+			var waypoint=global_point-field.offset()
+			if waypoint.x < -1. or waypoint.z < -1. or waypoint.x>94. or waypoint.z>67.:break
 			line.append(origin+Vector2(waypoint.x/3.+.5,waypoint.z/3.+.5)*7.)
+	if line.size()>1:
 		draw_polyline(line,Color("32301e"),4,true)
 		draw_polyline(line,BRASS,2,true)
-	var aim=origin+map_cell(m.points[selected].cell)
 	diamond(aim.x,aim.y,10,Color("372c1e"))
 	diamond(aim.x,aim.y,8,BRASS)
 	draw_circle(loc,5.9,Color("0a252d"),true,-1,true)
@@ -394,11 +434,11 @@ func draw_mini(v:Dictionary):
 	rule(l,y+172,224,palette.edge)
 	diamond(l+8,y+190,7,palette.title)
 	diamond(l+8,y+190,5,BRASS)
-	word(l+22,y+197,host.point_label(selected),18,palette.title,149)
-	word(l+169,y+197,"G 寻路" if host.walking=="" else "在途",17,palette.jade,55,null,HORIZONTAL_ALIGNMENT_RIGHT)
-	hit(Rect2(x,y,256,210),"warp")
+	word(l+22,y+197,lane if not lane.is_empty() else host.point_label(selected),18,palette.title,149)
+	word(l+169,y+197,"N 全图" if enroute else ("G 寻路" if host.walking=="" else "在途"),17,palette.jade,55,null,HORIZONTAL_ALIGNMENT_RIGHT)
+	hit(Rect2(x,y,256,210),"world" if enroute else "warp")
 
-# 卷轴底图只在换图时烘一次。两种视图共用下方的实时地标、可达性和命令。
+# 卷轴底图只在切换地界时绘制一次。两种视图共用下方的实时地标、可达性和命令。
 func prepare_overview() -> void:
 	if not scroll_view:
 		scroll_view=SubViewport.new()
@@ -409,18 +449,21 @@ func prepare_overview() -> void:
 		scroll_map=ScrollMap.new()
 		scroll_map.scale=Vector2.ONE*1.5
 		scroll_view.add_child(scroll_map)
-	scroll_map.prepare(host.field.terrain)
+	scroll_map.prepare(host.field.terrain,host.field.world)
 
 func map_position(p:Vector3) -> Vector2:
 	if host.live_map:
-		return host.field.stage.cam.unproject_position(p+Vector3.UP*.76)
+		return host.field.stage.cam.unproject_position(p+host.field.offset()+Vector3.UP*.76)
 	return scroll_map.project(p)
 
 func _draw_stations(points:Dictionary,target:String,exits:Dictionary):
 	var field=host.field
-	var here:=map_position(field.point)
+	var here:=map_position(field.local_point())
 	var journey=PackedVector2Array([here])
-	for waypoint in field.way:journey.append(map_position(waypoint))
+	for waypoint in field.way:
+		var local=waypoint-field.offset()
+		if local.x < -1. or local.z < -1. or local.x>94. or local.z>67.:break
+		journey.append(map_position(local))
 	if journey.size()>1:
 		draw_polyline(journey,Color("163732"),7.,true)
 		draw_polyline(journey,BRASS,3.35,true)
@@ -497,8 +540,7 @@ func draw_overview(v:Dictionary):
 	rule(60,125,1166,palette.edge)
 	badge(892,61,"mapstyle","M  卷轴图" if host.live_map else "M  实景俯看",160)
 	badge(1070,61,"bird","B  返回近景",155)
-	var exits:={}
-	for door in Passages.exits(v.map):exits[door.gate]=Passages.label(door)
+	var exits:=Passages.signposts(v.map)
 	_draw_stations(points,target,exits)
 	panel(1293,25,281,850,palette.paper)
 	word(1315,74,"地　标",30,palette.title,150,serif)
@@ -539,7 +581,7 @@ func draw_overview(v:Dictionary):
 	rule(60,808,1166,palette.edge)
 	diamond(77,835,7,vermilion)
 	word(96,842,info,21,palette.title,420)
-	word(531,842,"N 跨图寻路　　B / Esc 返回" if host.tour.active else "WASD 移动　　G 前往目标　　B / Esc 返回",20,palette.text,690,null,HORIZONTAL_ALIGNMENT_RIGHT)
+	word(531,842,"N 宗门全图　　B / Esc 返回" if host.tour.active else "WASD 移动　　G 前往目标　　B / Esc 返回",20,palette.text,690,null,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func draw_goal(v:Dictionary):
 	var goal=str(v.get("goal","")) if v.get("goal","")!="" else str(v.title)
@@ -577,7 +619,7 @@ func draw_goal(v:Dictionary):
 func draw_play():
 	if host.tour.talking:return
 	if host.tour.active:
-		if host.browse:draw_overview({"map":host.field.map_number,"goal":"点选本地图的任意地标","title":"游历"})
+		if host.browse:draw_overview({"map":host.field.map_number,"goal":"点选院内地标","title":"游历"})
 		return
 	var v=host.run.v
 	if host.browse:

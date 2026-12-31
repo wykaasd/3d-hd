@@ -27,12 +27,10 @@ func _walk_to(goal:int,letter:String) -> void:
     while tour.leg!="" and count<1800:
         count+=1
         var old:=field.point
-        var old_map:=field.map_number
         tour.drive(Vector2.ZERO,.16,false)
-        if old_map==field.map_number:
-            check(old.distance_to(field.point)<5. or field.map_number==6,"warp inside "+str(old_map))
-    check(field.map_number==goal and field.point.is_equal_approx(field.terrain.target(letter)),"walk to "+str(goal)+letter)
-    check(tour.roads.is_empty() and tour.leg.is_empty() and field.way.is_empty(),"completed route")
+        check(old.distance_to(field.point)<3.5,"jump "+str(old)+" to "+str(field.point))
+    check(field.map_number==goal and field.point.is_equal_approx(field.address(letter,goal)),"walk to "+str(goal)+letter)
+    check(tour.leg.is_empty() and field.way.is_empty(),"completed route")
 
 func _population(region:int) -> void:
     var land:=field.terrain
@@ -84,38 +82,17 @@ func _run() -> void:
         for road in Roads.exits(i):
             field.enter_map(i,road.gate)
             tour.bind(field)
-            check(tour.pass_gate(),"threshold "+road.name)
-            check(field.map_number==road.map and field.near(road.entry),"pair "+road.name)
-            for n in 5:tour.drive(Vector2.ZERO,.2,false)
-            check(field.map_number==road.map,"threshold bounce")
-            check(tour.pass_gate() and field.map_number==i and field.near(road.gate),"reverse "+road.name)
-            if road.direction!=Vector2.ZERO:
-                # Held input across the load must not send us straight back.
-                for repeat in 4:tour.drive(road.direction,.1,true)
-                check(field.map_number==i,"no bounce while held")
-                tour.drive(Vector2.ZERO,.05,false)
-                tour.drive(road.direction,.16,true)
-                tour.drive(road.direction,.16,true)
-                check(field.map_number==road.map,"walk through "+str(i)+road.gate)
-                # Start directly on the approach and keep moving past the
-                # threshold. Both high frame rates and capped long frames
-                # must cross exactly once, including same-facing doors.
-                for span in [1./120.,1./60.,1./30.,.1,.2]:
-                    for sprint in [false,true]:
-                        field.enter_map(i,road.gate)
-                        tour.bind(field)
-                        var changes:=0
-                        for frame in ceili(1.4/span):
-                            var before:=field.map_number
-                            tour.drive(road.direction,span,sprint)
-                            if field.map_number!=before:changes+=1
-                        check(changes==1 and field.map_number==road.map,"held "+str(i)+road.gate+" "+str(span))
-            else:
-                for direction in [Vector2.LEFT,Vector2.UP,Vector2.RIGHT,Vector2.DOWN]:
-                    field.enter_map(i,road.gate)
-                    tour.bind(field)
-                    for frame in 18:tour.drive(direction,1./30.,false)
-                    check(field.map_number==i,"boat requires boarding "+str(i)+road.gate)
+            var start:=field.point
+            var graph:=field.world.graph
+            var signpost:=Roads.nearby(field)
+            check(Roads.signposts(i).get(road.gate)==Roads.label(signpost),"default sign "+road.name)
+            var primary:bool=signpost.map==road.map and signpost.entry==road.entry
+            check(tour.pass_gate() if primary else tour.go(road.map,road.entry),"depart "+road.name)
+            check(field.point==start and not field.way.is_empty(),"no jump on F "+road.name)
+            _walk_to(road.map,road.entry)
+            check(field.world.graph==graph,"graph replaced "+road.name)
+            check(tour.go(i,road.gate),"turn back "+road.name)
+            _walk_to(i,road.gate)
             crossings+=1
         for n in range(1,7):
             if i==n:continue
@@ -146,22 +123,46 @@ func _run() -> void:
     check(tour.pass_gate(),"return threshold")
     _walk_to(6,"J")
     _postures()
+    _manual()
+    for duty:Duty in Duty.courts(field.world):
+        people+=1
+        check(duty.pos.is_finite() and field.world.place(duty.pos).is_finite(),"court "+duty.who)
+        check(not duty.line.is_empty(),"court dialogue")
+    for duty:Duty in Duty.couriers(field.world):
+        people+=1
+        for i in range(1,duty.way.size()):
+            var a:=duty.way[i-1]
+            var b:=duty.way[i]
+            check(field.world.travel(a,b) and field.world.travel(b,a),"patrol edge "+str(a))
+            if field.world.lane_name(b)=="入谷长桥":check(absf(b.x-81.)>.85,"bridge patrol leaves room")
+        walkers+=1
+        var reversed:=false
+        for j in 2150:
+            var before:=duty.pos
+            duty.advance(field.world,.135)
+            var delta:=duty.pos-before
+            check(Vector2(delta.x,delta.z).length()<.3 and absf(delta.y)<.35,"courier jump "+str(before))
+            check(field.world.place(duty.pos).is_finite(),"courier floor "+str(duty.pos))
+            if duty.step<0:reversed=true
+            if reversed and duty.step>0:break
+        check(reversed and duty.step>0,"courier turnaround "+duty.who)
     print("JOURNEYS routes=",routes," thresholds=",crossings," posts=",people," patrols=",walkers," checks=",checked," FAIL=",failed)
     field.free()
     quit(1 if failed else 0)
 
 # For an exhaustive pass run six jobs, one per origin region (-- --from=1).
-# Each trip reloads the real terrain, including every intermediate map.
+# Each trip starts at the named location and walks every intermediate cell.
 func _all_departures(area:int) -> void:
     if area<1 or area>6:
         quit(2)
         return
     field.enter_map(area,"A")
-    for a in field.index.maps[area-1].points:
+    for a in field.world.landmarks(area):
         for region in range(1,7):
-            if region==area:continue
-            for b in field.index.maps[region-1].points:
+            for b in field.world.landmarks(region):
+                if area==region and (a==b or (field.index.maps[area-1].points.has(a) and field.index.maps[region-1].points.has(b))):continue
                 field.enter_map(area,a)
+                check(field.near(a),"spawn "+str(area)+a)
                 tour.bind(field)
                 var id:String=str(area)+a+" → "+str(region)+b
                 check(tour.go(region,b),"start "+id)
@@ -169,10 +170,54 @@ func _all_departures(area:int) -> void:
                     if tour.leg.is_empty():break
                     tour.drive(Vector2.ZERO,.16,false)
                 check(field.map_number==region and tour.leg.is_empty() and field.way.is_empty() and
-                    field.point.is_equal_approx(field.terrain.target(b)),"arrive "+id)
+                    field.point.is_equal_approx(field.address(b,region)),"arrive "+id)
                 routes+=1
             await process_frame
         print("MAP ",area,a," cumulative ",routes," errors ",failed)
     print("INTERMAP origin=",area," routes=",routes," FAIL=",failed)
     field.free()
     quit(1 if failed else 0)
+
+
+func _manual() -> void:
+    var level:=field.world
+    check(level.errors==0 and level.roads.size()>=300,"road construction")
+    for lane in level.Layout.LANES:
+        for backwards in [false,true]:
+            var run:Array=lane.slice(2)
+            if backwards:run.reverse()
+            var start:=field.world.district(run[0])
+            field.enter_map(start if start else 1,"A")
+            field.point=run[0]
+            tour.bind(field)
+            var region:=field.map_number
+            for i in range(1,run.size()):
+                var delta:Vector3=run[i]-run[i-1]
+                var flat:=Vector2(delta.x,delta.z)
+                var dir:=flat.normalized()
+                var left:=flat.length()
+                var frame:=0
+                while left>.0001:
+                    var speed:=field.RUN if backwards else field.WALK
+                    var dt:=minf(left/speed,[.016,.1,.2,1./120.,.033][frame%5])
+                    var p:=field.point
+                    tour.drive(dir,dt,backwards)
+                    var step:=field.point-p
+                    check(Vector2(step.x,step.z).length()<=speed*dt+.0003,"displacement "+str(lane[0]))
+                    left-=speed*dt
+                    frame+=1
+                check(field.point.distance_to(run[i])<.006,"manual "+str(lane[0])+" "+str(field.point)+" → "+str(run[i]))
+            var end:=field.world.district(run[-1])
+            if end:check(field.map_number==end,"address "+str(region)+" → "+str(end))
+    for start in [1,2]:
+        field.enter_map(start,"L" if start==1 else "A")
+        tour.bind(field,start,field.focus)
+        var direction:=Vector2.UP if start==1 else Vector2.DOWN
+        for frame in 33:tour.drive(direction,1./30.,true)
+        var midway:=field.point
+        check(tour.active and field.world.lane_name(midway)=="入谷长桥","hold direction")
+        var saved:=tour.snapshot()
+        field.enter_map(6,"A")
+        check(tour.restore(saved) and field.point.distance_to(midway)<.0001,"restore mid-bridge")
+        for frame in 36:tour.drive(direction,1./30.,true)
+        check(field.map_number==3-start,"no trigger or bounce")

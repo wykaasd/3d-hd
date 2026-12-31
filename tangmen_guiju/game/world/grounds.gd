@@ -32,6 +32,7 @@ const STREAM := {"x":55.5,"X":61.5,"z":43.5,"Z":49.5,"y":-1.5,"top":.08}
 
 # GLB 按原始下标引用碰撞数据。保留原数据顺序，渲染与碰撞一起撤掉旧门架。
 static func retired(number: int, index: int, shape: Dictionary) -> bool:
+    if preload("res://world/layout.gd").opened(number,index,shape):return true
     if number==1: return preload("res://world/court.gd").open_lane(shape) or shape.get("name","") in ["入山幡杆","引路幡","木梆纹"]
     if number==2 and shape.get("name","") in ["药庐柱","药庐额","药庐檐"]:return true
     return number==3 and index>=324 and index<=329

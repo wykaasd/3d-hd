@@ -16,8 +16,7 @@ func build(banks, data: Dictionary) -> void:
             _mountainside()
         2:
             _reeds()
-            _back_pass()
-            _valley_gate()
+            _west_bank()
         3: _gorge(data)
         4: _pier()
         5,6: _gallery()
@@ -66,7 +65,7 @@ func _bed(at: Vector3) -> void:
 # 山道沿竹林渐收，伸到摄影机近端下方；两侧林地再跨八米落到云海。
 func _approach() -> void:
     var last := PackedVector3Array()
-    for row in range(24):
+    for row in range(16):
         var z := 46.50 + 1.92*row
         var shift := 1.62*sin((z-64.)*.17)
         var current := PackedVector3Array()
@@ -76,7 +75,9 @@ func _approach() -> void:
             var w := smoothstep(4.15,6.,a)
             x += w*(rng.randf_range(.2,3.35)+2.2)*signf(col)
             var y:float = -.004-w*(bank.floor_y*-1.+rng.randf_range(.34,1.2))
-            if row>=16: y -= pow((row-15.)/8.,2)*6.2
+            if row>=11:
+                y-=pow((row-10.)/5.,2)*3.2+smoothstep(10.,14.,row)*.65*absf(sin(.7*col))
+            if row>7 and absf(x-6.)<1.64:y-=.21
             if row==0: y -= .16
             current.append(Vector3(x,y,z+rng.randf_range(-.66,.66)*w))
         if row>0:
@@ -133,48 +134,13 @@ func _reeds() -> void:
             bank._rock(p,size,size*.88)
             bank._tufts(p,size*1.46,13)
 
-# 月门后是折向山里的古道，门外部分是衬景，传送和行走边界留在门槛。
-func _back_pass() -> void:
-    var patch=bank._patch(Vector3(45.,2.4,1.))
-    var stone:=Color("848773")
-    for step in 13:
-        var at:=Vector3(45.+.92*smoothstep(3.,12.,step),2.3+.15*step,1.31-.53*step)
-        patch.beam(at,Vector3(2.95,.41,.59),stone.lightened(.09*rng.randf()),4)
-    for i in 15:
-        var edge:=float(i%2)*2.-1.
-        var x:=45.25+edge*rng.randf_range(2.63,4.21)
-        var z:=1.52-.91*floori(i*.5)
-        var level:=3.14 if edge<0. else 2.56
-        var at:=Vector3(x,level+.14*i+rng.randf_range(-.36,.93),z)
-        bank._rock(at,1.45,1.46)
-        bank._tufts(at,rng.randf_range(.65,1.37),14)
-    for i in 7:
-        var at:=Vector3(47.5+i*.77,rng.randf_range(1.28,3.12),5.3+rng.randf_range(-.52,.47))
-        bank._rock(at,1.48,1.42)
-        bank._tufts(at,.92,11)
-
-# 西坡绕出一截横跨溪流的旧木桥，桥头铁栅落在原可走边界以外。
-func _valley_gate() -> void:
-    var patch=bank._patch(Vector3(0.,0.,36.))
-    for j in 20:
-        var at:=Vector3(1.27-j*.51,-.12,36.)
-        patch.beam(at,Vector3(.504,.23,2.75),Color("896447"),1)
-        if j%4:continue
-        for side in [-1.,1.]:
-            var post:=at+Vector3(0.,0.,1.38*side)
-            patch.beam(post,Vector3(.23,1.87,.21),Color("50362d"))
-            patch.beam(post+Vector3.UP*.93,Vector3(.28,.11,.26),Color("977441"),6)
-    for side in [-1.,1.]:
-        patch.beam(Vector3(-3.6,.68,36.+1.38*side),Vector3(10.38,.13,.15),Color("714b37"))
-    for k in 6:
-        patch.beam(Vector3(1.47,1.65,34.98+k*.41),Vector3(.095,3.29,.094),Color("393334"),6)
-    for h in [.38,2.81]:
-        patch.beam(Vector3(1.47,h,36.),Vector3(.15,.15,2.5),Color("855a3b"),6)
+# The shared bridge and staircase occupy the former scenic thresholds.
+func _west_bank() -> void:
     # 高低岸石逐层接入林地，给 2B 和 2G 的侧视角保留一弯水面。
     for i in 42:
         var z:=12.+i*.94
         var x:float=-6.5+2.8*sin(z*.29)+rng.randf_range(-.93,.93)
-        if absf(z-36.)<3.:x-=3.8
+        if absf(z-36.)<3.:continue
         var lip:=Vector3(x,rng.randf_range(.54,3.44),z)
         var size:=rng.randf_range(1.44,2.83)
         bank._rock(lip,size,2.47)

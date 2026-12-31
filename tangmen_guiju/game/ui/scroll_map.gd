@@ -1,6 +1,7 @@
 extends Node2D
-## 根据实地图的格网、楼层、坡梯和地标绘制底图。只在换图时绘制一次。
+## 根据实地图的格网、楼层、坡梯和地标绘制底图。进入院落时绘制一次。
 ## 脚印、角色和可交互印记由 ink.gd 在同一坐标系逐帧绘制。
+const Realm = preload("res://world/realm.gd")
 const Terrain = preload("res://world/terrain.gd")
 const Ground = preload("res://ui/scroll_ground.gdshader")
 const INK := Color("193c38")
@@ -16,6 +17,7 @@ const ROUTES := {
     6:["ABEFJG","CH","CF","GDI","JKLMN"],
 }
 var level: Terrain
+var floor_nodes:Dictionary
 var rng := RandomNumberGenerator.new()
 var backing := ColorRect.new()
 var pigment := ShaderMaterial.new()
@@ -38,13 +40,21 @@ func _ready() -> void:
 func project(world: Vector3) -> Vector2:
     return origin+Vector2(world.x,world.z)*cell/3.
 
-func prepare(terrain: Terrain) -> void:
+# The inner stair joins two parts of one district on the world grid.
+# Both insets should show it even though it is outside the original floor.
+static func stair_links(info:Dictionary,n:int) -> Array:
+    var links:Array=info.stairs.duplicate()
+    if n==6:links.append([info.points.J.cell,info.points.K.cell])
+    return links
+
+func prepare(terrain:Terrain,world:Realm) -> void:
     if region==terrain.number: return
     level=terrain
     region=terrain.number
+    floor_nodes=level.positions.duplicate()
     var lower := Vector2.INF
     var upper := -Vector2.INF
-    for node in level.positions.values():
+    for node in floor_nodes.values():
         var grid:=Vector2(node.x,node.z)/3.
         lower=lower.min(grid)
         upper=upper.max(grid)
@@ -57,21 +67,33 @@ func prepare(terrain: Terrain) -> void:
     var highway:={}
     for letters in ROUTES[region]:
         for i in range(1,letters.length()):
-            var ids:=level.graph.get_id_path(level.anchors[letters[i-1]],level.anchors[letters[i]])
+            var a:String=letters[i-1]
+            var b:String=letters[i]
+            var ids:=level.graph.get_id_path(level.anchors[a],level.anchors[b])
+            if ids.is_empty():
+                var offset:=world.Layout.origin(region)
+                var shared:=world.graph.get_id_path(world.anchors[str(region)+a],world.anchors[str(region)+b])
+                for node in shared:
+                    var pos:Vector3=world.positions[node]-offset
+                    var tile:=world.grid(pos)
+                    if not Rect2i(0,0,32,22).has_point(tile):continue
+                    var k:=tile.y*32+tile.x
+                    ids.append(k)
+                    floor_nodes[k]=pos
             var line := PackedVector2Array()
             for j in ids.size():
                 var id:=ids[j]
                 highway[id]=true
-                var at:Vector3=level.positions[id]
-                if j>0 and at.distance_to(level.positions[ids[j-1]])>4.:
+                var at:Vector3=floor_nodes[id]
+                if j>0 and at.distance_to(floor_nodes[ids[j-1]])>4.:
                     if line.size()>1:roads.append(line)
                     line.clear()
                 line.append(project(at))
             if line.size()>1:roads.append(line)
     _smooth_roads()
     var mask:=Image.create_empty(32,22,false,Image.FORMAT_RG8)
-    for id in level.positions:
-        var p:Vector3=level.positions[id]
+    for id in floor_nodes:
+        var p:Vector3=floor_nodes[id]
         mask.set_pixel(id%32,int(id/32),Color(clampf((p.y+2.4)/7.2,.3,1.),float(highway.has(id)),0.))
     # 主屋与偏房占地在寻路网里是留空的，不应被绘成水池。
     if region==2:
@@ -115,11 +137,11 @@ func _open(p:Vector2,r:float) -> bool:
     var span:=ceili(r/cell.y+.5)
     for y in range(maxi(0,roundi(at.y)-span),mini(22,roundi(at.y)+span+1)):
         for x in range(maxi(0,roundi(at.x)-span),mini(32,roundi(at.x)+span+1)):
-            if level.positions.has(y*32+x) and p.distance_to(origin+Vector2(x,y)*cell)<r+cell.x*.57: return false
+            if floor_nodes.has(y*32+x) and p.distance_to(origin+Vector2(x,y)*cell)<r+cell.x*.57: return false
     return true
 
 func _ranges() -> void:
-    # 远山仅落在留白处，保持层间道路、水道和识海断口可辨。
+    # 远山仅落在留白处，保持层间道路、水道和照心阶可辨。
     for i in 119:
         var p:=Vector2(rng.randf_range(43.,1232.),rng.randf_range(184.,825.))
         if not _open(p,54.): continue
@@ -157,10 +179,10 @@ func _peak(p:Vector2,h:float,alpha:float) -> void:
         _wash(v+Vector2(rng.randf_range(-5.,6.),.0),rng.randf_range(2.,6.),2.3,Color(pine,alpha*.8),8)
 
 func _coast() -> void:
-    for k in level.positions:
-        var p:=project(level.positions[k])
+    for k in floor_nodes:
+        var p:=project(floor_nodes[k])
         for e in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.DOWN,Vector2i.UP]:
-            if level.positions.has(k+e.x+32*e.y):continue
+            if floor_nodes.has(k+e.x+32*e.y):continue
             var out:=Vector2(e)
             for i in 3:
                 var at:=p+out*cell*.53+out.orthogonal()*rng.randf_range(-.42,.42)*cell
@@ -213,10 +235,9 @@ func _roads() -> void:
         for line in roads:
             var weight:float=[9.5,7.0,2.2][pass_id]
             draw_polyline(line,[Color("83624161"),Color("f4ddab"),Color("fff1c0")][pass_id],weight,true)
-    for s in level.info.stairs:
-        var a:=project(level.positions[level.cell_id(s[0])])
-        var b:=project(level.positions[level.cell_id(s[1])])
-        if region==6 and a.distance_to(b)>cell.y*2.:continue
+    for s in stair_links(level.info,region):
+        var a:=project(floor_nodes[level.cell_id(s[0])])
+        var b:=project(floor_nodes[level.cell_id(s[1])])
         var tangent:=(b-a).normalized().orthogonal()
         draw_line(a,b,Color("785935"),14.,true)
         draw_line(a,b,Color("edcb8b"),10.,true)

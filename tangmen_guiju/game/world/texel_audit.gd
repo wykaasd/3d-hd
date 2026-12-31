@@ -12,12 +12,11 @@ const TOLERANCE := .10
 # diffuse UVs. Check their actual coordinate source and metric transform.
 enum { IMAGE, CARD, OBJECT, PLANE, WORLD }
 const PROJECTIONS := {
-    "surface": [WORLD, "world_pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;", "texel_point(world_pos);"],
+    "surface": [WORLD, "world_pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;", "texel_point(world_pos-district_origin);"],
     "mineral": [OBJECT, "local_m=VERTEX*scale_m;", "texel_point(local_m);"],
     "foliage": [CARD, "texel_uv(UV*card_size_m);"],
     "water": [PLANE, "xz=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;", "texel_uv(xz);"],
-    "basin": [PLANE, "pos=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;", "texel_uv(pos);"],
-    "peaks": [WORLD, "world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;", "texel_point(world);"],
+    "hillside": [WORLD, "place=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;", "texel_point(place);"],
     "cascade": [WORLD, "resting=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;", "texel_flow(resting,UV);"],
     "cascade_stone": [WORLD, "spot=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;", "texel_point(spot);", "texel_flow(spot,UV);"],
     "cascade_spray": [WORLD, "world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;", "texel_flow(world,UV);"]
@@ -50,39 +49,34 @@ func _run() -> void:
     _fixtures()
     if DisplayServer.get_name()!="headless": await _chart()
     var spec: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://world/index.json"))
+    var network:=preload("res://world/realm.gd").new()
+    network.assemble(spec)
+    var stage:=Stage.new()
+    root.add_child(stage)
+    stage.setup(network)
     for number in range(1,7):
-        # Field suppresses the renderer on a headless host. Build the same
-        # complete stage here so CI still visits the kit and every leaf card.
-        var folder:="res://world/maps/%02d/"%number
-        var data: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(folder+"walk-data.json"))
-        var terrain:=Terrain.new()
-        terrain.build(number,spec.maps[number-1],data)
-        var stage:=Stage.new()
-        root.add_child(stage)
-        stage.setup(terrain,folder,data)
-        var seen:=0
-        for obj: MeshInstance3D in stage.find_children("*","MeshInstance3D",true,false):
-            # The source geometries are hidden after they are batched. All
-            # their live replacements below are audited, including both planes.
-            if stage.geometry.is_ancestor_of(obj) and not obj.visible: continue
-            if not obj.mesh: continue
-            for i in obj.mesh.get_surface_count():
-                _surface(obj, obj.mesh,i,obj.get_active_material(i))
-            seen+=1
-        for group: MultiMeshInstance3D in stage.find_children("*","MultiMeshInstance3D",true,false):
-            var mesh:=group.multimesh.mesh
-            for i in mesh.get_surface_count():
-                var mat:=group.material_override if group.material_override else mesh.surface_get_material(i)
-                _surface(group,mesh,i,mat)
-        for actor: Sprite3D in stage.find_children("Actor","Sprite3D",true,false):
-            check(actor.texture_filter==BaseMaterial3D.TEXTURE_FILTER_NEAREST,"actor filtering")
-            var mat:=actor.material_override as ShaderMaterial
-            check(mat and "filter_nearest" in mat.shader.code and mat.get_shader_parameter("frame")==actor.texture,"lighting frame/filter")
-            _measure("Actor",1./(actor.pixel_size*sqrt(actor.global_basis.x.length()*actor.global_basis.y.length())))
-            counts.actor=counts.get("actor",0)+1
-        check(seen>0 and stage.look.buildings.installs>0,"empty map "+str(number))
-        print("TEXEL map ",number," meshes ",seen," errors ",failed)
-        stage.free()
+        stage.select_region(number)
+        check(stage.look.buildings.installs>0,"empty district "+str(number))
+    var seen:=0
+    for obj: MeshInstance3D in stage.find_children("*","MeshInstance3D",true,false):
+        if not obj.mesh: continue
+        for i in obj.mesh.get_surface_count():
+            _surface(obj, obj.mesh,i,obj.get_active_material(i))
+        seen+=1
+    for group: MultiMeshInstance3D in stage.find_children("*","MultiMeshInstance3D",true,false):
+        var mesh:=group.multimesh.mesh
+        for i in mesh.get_surface_count():
+            var mat:=group.material_override if group.material_override else mesh.surface_get_material(i)
+            _surface(group,mesh,i,mat)
+    for actor: Sprite3D in stage.find_children("Actor","Sprite3D",true,false):
+        check(actor.texture_filter==BaseMaterial3D.TEXTURE_FILTER_NEAREST,"actor filtering")
+        var mat:=actor.material_override as ShaderMaterial
+        check(mat and "filter_nearest" in mat.shader.code and mat.get_shader_parameter("frame")==actor.texture,"lighting frame/filter")
+        _measure("Actor",1./(actor.pixel_size*sqrt(actor.global_basis.x.length()*actor.global_basis.y.length())))
+        counts.actor=counts.get("actor",0)+1
+    check(seen>0,"empty realm")
+    print("TEXEL districts ",stage.districts.size()," meshes ",seen," errors ",failed)
+    stage.free()
     for key in PROJECTIONS:
         check(counts.get(key,0)>0,"unexercised "+key)
     check(counts.get("actor",0)>=6,"actors missing")
@@ -112,7 +106,10 @@ func _surface(node: GeometryInstance3D,mesh: Mesh,index: int,mat: Material) -> v
         mode=contract[0]
         if not shaders.has(key):
             var code:String=mat.shader.code.replace(" ","").replace("\n","")
-            check("res://world/texels.gdshaderinc" in code and "filter_linear" not in code,key+" grid/filter")
+            # Only the two continuous occlusion masks interpolate. The
+            # painted albedo still samples on the nearest texel.
+            var paint_code:=code.replace("sampler2Dcanopy:filter_linear","").replace("sampler2Dshoreline:filter_linear","")
+            check("res://world/texels.gdshaderinc" in code and "filter_linear" not in paint_code,key+" grid/filter")
             for i in range(1,contract.size()):
                 check(contract[i] in code,key+" missing "+contract[i])
             if mode in [OBJECT,CARD]:

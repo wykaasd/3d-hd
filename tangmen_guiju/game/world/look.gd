@@ -5,13 +5,16 @@ const Architecture = preload("res://world/architecture.gd")
 const Understory = preload("res://world/understory.gd")
 const Air = preload("res://world/atmosphere.gd")
 var air := Air.new()
-var peaks := preload("res://world/peaks.gd").new()
 var falls := preload("res://world/cascade.gd").new()
 var banks := Understory.new()
 var foliage := preload("res://world/foliage.gd").new()
 var buildings := Architecture.new()
 var land: Terrain
-var sun := DirectionalLight3D.new()
+var sun:DirectionalLight3D
+var key_energy:=1.
+var key_color:=Color.WHITE
+var key_angle:=Vector3.ZERO
+var shadow_opacity:=.87
 var camera: Camera3D
 var env := Environment.new()
 var lamps: Array[OmniLight3D] = []
@@ -23,37 +26,28 @@ var wave := OmniLight3D.new()
 const Reflection = preload("res://world/reflection.gd")
 var river: Reflection
 
-func build(terrain: Terrain,geo: Node3D,data: Dictionary,cam: Camera3D) -> void:
+func build(terrain: Terrain,geo: Node3D,data: Dictionary,cam: Camera3D,key_light: DirectionalLight3D) -> void:
     land = terrain
     camera = cam
+    sun = key_light
     add_child(buildings)
     buildings.build(land,geo,data)
     add_child(banks)
     banks.build(buildings,data)
     buildings.contacts.upload(buildings.base)
-    add_child(peaks)
     add_child(falls)
-    if land.number<=4: peaks.build(land.number)
     falls.build(land,data)
+    if land.number in [2,3]:buildings.palette.append(falls.stone_material)
     add_child(foliage)
     if land.number<=4:
         foliage.plant(land,buildings.installed,buildings.bamboo_tips)
         buildings.palette.append(foliage.material)
-    camera.environment = env
     env.background_mode = Environment.BG_COLOR
     env.background_color = Color("163239")
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     env.fog_enabled = true
     env.fog_mode = Environment.FOG_MODE_DEPTH
     env.fog_density = .86
-    add_child(sun)
-    sun.rotation_degrees = Vector3(-38.,-47.,0.)
-    sun.shadow_enabled = true
-    sun.directional_shadow_max_distance = 68.
-    sun.shadow_opacity = .90
-    sun.shadow_blur = 1.25
-    sun.shadow_bias = .055
-    sun.shadow_normal_bias = .43
     var sources: Array = data.lights.duplicate()
     for p in banks.lantern_lights:
         sources.append({"x":p.x,"y":p.y,"z":p.z})
@@ -74,12 +68,16 @@ func build(terrain: Terrain,geo: Node3D,data: Dictionary,cam: Camera3D) -> void:
         light.omni_shadow_mode=OmniLight3D.SHADOW_CUBE
         add_child(light)
         lamps.append(light)
-    if land.number in [2,3,4]:
+    if land.number==2:
         river = Reflection.new()
         add_child(river)
-        river.build(banks.ground_mesh,cam,land.number,buildings.coast)
+        river.build(banks.ground_mesh,cam,buildings.coast)
+        banks.ground_mesh.position=preload("res://world/layout.gd").CENTRE-preload("res://world/layout.gd").origin(2)+Vector3.DOWN*.48
     add_child(air)
     air.build(land.number,cam,lamps)
+    var offset:=preload("res://world/layout.gd").origin(land.number)
+    for material in buildings.palette:material.set_shader_parameter("district_origin",offset)
+    air.lens.set_shader_parameter("district_origin",offset)
     add_child(wave)
     wave.light_color = Color("8ffae0")
     wave.omni_range = 10.
@@ -129,24 +127,24 @@ func _palette(p: Vector3) -> void:
     actor_wash = Color.WHITE.lerp(reflected,.25 if dark else .16)
     env.background_color = Color(swatch[4])
     fog_amount = .78 if dark else (.57 if land.number==2 else .68)
-    sun.shadow_opacity = .82 if dark else .87
-    sun.rotation_degrees=Vector3(-23.,-61.,0.) if key=="sunset" else Vector3(-38.,-47.,0.)
-    sun.light_color = Color(swatch[0])
-    sun.light_energy = float(swatch[1]) * (1.0 if dark or key=="rain" else 1.62)
+    shadow_opacity = .82 if dark else .87
+    key_angle=Vector3(-23.,-61.,0.) if key=="sunset" else Vector3(-38.,-47.,0.)
+    key_color = Color(swatch[0])
+    key_energy = float(swatch[1]) * (1.0 if dark or key=="rain" else 1.62)
     env.ambient_light_color = Color(swatch[2])
-    env.ambient_light_energy = float(swatch[3]) if dark or key=="rain" else sun.light_energy*.485
+    env.ambient_light_energy = float(swatch[3]) if dark or key=="rain" else key_energy*.485
     env.fog_light_color = Color(swatch[4])
     for lamp in lamps: lamp.light_color = Color(swatch[5])
-    air.lens.set_shader_parameter("shafts",0. if dark else (.24 if key=="rain" else 1.))
-    air.lens.set_shader_parameter("tint",Color(swatch[0]))
-    air.lens.set_shader_parameter("daylight",key in ["dawn","garden","harbour"])
 
 func flash(at: Vector3) -> void:
     flash_left = .64
     wave.position = at+Vector3.UP*2.
 
-func tick(p: Vector3,wide: bool,t: float,dt: float,zoom: float,reduced: bool) -> void:
-    _palette(p)
+func tick(hero: Vector3,wide: bool,t: float,dt: float,zoom: float,reduced: bool,primary:bool,whole:bool) -> void:
+    var p:=hero-position
+    if primary:_palette(p)
+    air.visible=primary
+    air.layer.visible=primary and not whole
     env.fog_density=fog_amount*(.41 if wide else 1.)
     env.fog_depth_begin = zoom + (-18. if wide else 1.8)
     env.fog_depth_end = zoom+(104. if wide else (86. if land.number<=2 else (39. if land.number<5 else 22.)))
@@ -154,17 +152,11 @@ func tick(p: Vector3,wide: bool,t: float,dt: float,zoom: float,reduced: bool) ->
     if reduced: flash_left=0.
     if land.number<=4:
         foliage.material.set_shader_parameter("clock",t)
-    buildings.tick(p,wide,dark,mode=="雨",t)
-    if land.number==6:
-        banks.set_spirit(p.z<17.)
-        banks.bed.set_shader_parameter("atlas",wide)
-    if land.number==1: banks.bed.set_shader_parameter("night",dark)
+    buildings.tick(hero,wide,dark and not whole,mode=="雨",t)
     flash_left = maxf(0.,flash_left-dt)
-    air.tick(p,wide,dark,t,mode,flash_left)
+    if primary:air.tick(p,wide,dark,t,mode,flash_left)
     if reduced: air.dust.hide()
-    peaks.set_sky(wide,dark,mode=="暮")
     falls.tick(t,wide,dark)
-    if river: river.sync(camera,wide,dark)
     wave.visible = flash_left>0.
     wave.light_energy = 14.*sin(flash_left*PI/.64)
     for i in lamps.size():
@@ -172,7 +164,6 @@ func tick(p: Vector3,wide: bool,t: float,dt: float,zoom: float,reduced: bool) ->
         var distance:=p.distance_to(light.position)
         var fade:=smoothstep(12.5,19.5,distance) if land.number>=5 else smoothstep(25.,32.,distance)
         light.visible=not wide and fade<1.
-        if land.number==6 and (light.position.z<17.)!=(p.z<17.): light.visible=false
         if land.number==5 and preload("res://world/grounds.gd").upstairs_light(p,light.position):
             light.visible=false
         # Indoor walls always block local light. Outside, spend shadow faces

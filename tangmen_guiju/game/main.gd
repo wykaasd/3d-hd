@@ -174,7 +174,7 @@ func show_menu(which:String):
 		"title":
 			if slots.has("auto"):row("load:auto","再续前缘",slots.auto)
 			row("new","初入蜀中","从青石山道启程")
-			row("tour","游历宗门","六图自由往来，独立于剧情存档")
+			row("tour","游历宗门","一座山门，六处地界可徒步往来")
 			row("records","读取存档","自动记录与三个手动位置")
 			row("help","操作指引")
 			row("settings","声音与画面")
@@ -285,14 +285,16 @@ func start_screen(restore:bool=false):
 		field=load("res://world/field.gd").new()
 		add_child(field)
 	field.low_motion=low_motion
-	if restore or change:
+	var journey=change and field.map_number!=0 and not restore
+	if restore or field.map_number==0:
 		field.enter_map(page.map,page.get("spawn","A"))
 		if restore and run.last_position.size()==3:field.restore_position(run.last_position)
-		if not restore:audio.play("warp")
 	else:
 		field.overview(false)
 		field.cancel_walk()
+		if journey:field.select_region(page.map)
 	field.set_stage(page.at,page.get("cast",[]),str(page.get("fx","")),str(page.get("cue","")))
+	if journey and not page.remote:field.goto_point(page.get("spawn","A"))
 	audio.stage(page.map,str(page.get("fx","")))
 	music.cue("blood" if page.act=="第四幕" else ("kiln" if page.act in ["第二幕","第三幕"] or (page.act=="第一幕" and page.get("fx","")=="夜") else "jade"))
 	board_active=page.has("board")
@@ -373,7 +375,7 @@ func can_act(a:Dictionary)->bool:
 	return bool(run.v.remote) or field.near(str(a.get("at",run.v.at)))
 
 func current_target()->String:
-	if tour.active:return tour.leg if tour.leg!="" else tour.nearest_pin()
+	if tour.active:return tour.goal if tour.goal_map==field.map_number and field.terrain.anchors.has(tour.goal) else tour.nearest_pin()
 	if focus<items.size() and not items[focus].get("disabled",false):
 		return items[focus].get("at",run.v.at)
 	return run.v.at
@@ -621,7 +623,7 @@ func make_pages(which:String):
 	elif which=="help":
 		ledger_rows=[
 			["寻路","WASD 移动，Shift 跑步。点带箭头的选项，或按 G 前往选中行动的地点。B 打开卷轴，M 切换实景，可点选高亮地标。B 或 Esc 返回，抵达后再按 E 确认。"],
-			["游历","在题屏选择「游历宗门」可以独立走遍六图。主线允许走动时，按 N 选区域与地标，Enter 动身。门口按 F 通行，靠近门人按 C 交谈，G 循路返回主线。"],
+			["游历","六处地界可以直接走通。N 看全宗，H 收起标记，M 切换斜视。选中地标后按 Enter 沿路走，WASD 随时接管。F 循路，C 交谈，G 返回主线。"],
 			["选择","用鼠标或数字键点选。↑ ↓ 选项，Enter 确认。滚轮或 Q / R 换组选项。长页先翻完对白再作选择。"],
 			["棋盘","点亮格或选指令。方向键按机关走格，空格等待一拍。战斗先选落点再出招。手柄方向键、A 确认、B 返回、X 等待。"],
 			["药簿","Tab 看物证和战备，L 重读见闻，I 查看当前所有行动的说明。按住 V 查看怀疑读数。51 起留意，81 起重查，任意一笔满百都会提前夺舍。"],
@@ -695,6 +697,9 @@ func status_message(line:String,duration:=2.4):
 
 func toggle_view():
 	if not can_explore() or roads.chart:return
+	if not browse and (field.world.lane_name(field.point)!="" or field.world.district(field.point)!=field.map_number):
+		roads.toggle_chart()
+		return
 	browse=not browse
 	roads.visible=not browse
 	live_map=false
@@ -851,7 +856,6 @@ func _crossing(region:int,light:String) -> void:
 	ink.daylight=region in [1,2,4] and light!="夜"
 	ink.clear_hits()
 	audio.stage(region,light)
-	audio.play("warp")
 	music.cue("blood" if region==6 else ("kiln" if region in [3,5] else "jade"))
 	if mode=="play":_remember_position()
 

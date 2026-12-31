@@ -13,8 +13,6 @@ var info: Dictionary
 var number: int
 # 露台的尺寸与可通行的踏步共享定义，格网连通性仍取原始楼层。
 var terraces: Array = []
-var portal_a := -1
-var portal_b := -1
 
 static func outline(shape: Dictionary) -> PackedVector2Array:
     var polygon := PackedVector2Array()
@@ -61,9 +59,6 @@ func build(n: int, spec: Dictionary, world: Dictionary) -> void:
     for link in spec.stairs:
         var a := cell_id(link[0])
         var b := cell_id(link[1])
-        if n == 6 and absf(positions[a].z - positions[b].z)>8.0:
-            portal_a = a
-            portal_b = b
         graph.connect_points(a,b)
     terraces = preload("res://world/grounds.gd").TERRACES.get(number,[])
     for key in positions:
@@ -87,12 +82,6 @@ func cell_id(cell: Array) -> int:
 
 func target(letter: String) -> Vector3:
     return positions[anchors.get(letter,anchors.A)]
-
-func crossing(a: Vector3,b: Vector3) -> bool:
-    if portal_a < 0: return false
-    var p: Vector3 = positions[portal_a]
-    var q: Vector3 = positions[portal_b]
-    return (a.is_equal_approx(p) and b.is_equal_approx(q)) or (a.is_equal_approx(q) and b.is_equal_approx(p))
 
 func inside(f: Dictionary,x: float,z: float) -> bool:
     if x<f.x-.000001 or x>f.X+.000001 or z<f.z-.000001 or z>f.Z+.000001: return false

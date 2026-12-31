@@ -133,7 +133,6 @@ func _set_ambience(fx: String,night: bool,soul: bool) -> void:
     motes_count=[82,192,201,276,102,680,172,106][active]
     dust.multimesh.visible_instance_count=motes_count
     lens.set_shader_parameter("damp",active==5)
-    lens.set_shader_parameter("night",night)
     lens.set_shader_parameter("red",active==6)
     lens.set_shader_parameter("spirit",soul)
 

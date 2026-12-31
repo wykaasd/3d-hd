@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
 #include "res://world/texels.gdshaderinc"
+#include "res://world/cover.gdshaderinc"
 varying vec3 spot;
 varying float up;
 uniform bool gorge = false;
@@ -21,6 +22,7 @@ void vertex(){
     up=NORMAL.y;
 }
 void fragment(){
+    if(!IN_SHADOW_PASS && hidden_at(spot,VERTEX,actor_center(hero_at,VIEW_MATRIX),FRAGCOORD.xy,VIEW_MATRIX))discard;
     vec3 cell=texel_point(spot);
     vec2 p=floor((cell.xz+cell.y*vec2(.38,1.23))*TEXEL_PER_M);
     vec2 local=texel_flow(spot,UV);

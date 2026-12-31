@@ -66,7 +66,7 @@ void fragment(){
         if(gorge){
             float wisp=grain(local*vec2(6.,4.)+vec2(COLOR.b*12.-age,age*1.7));
             opacity*=1.5*(.48+wisp);
-            if(COLOR.r>.61) opacity*=smoothstep(.2,2.2,abs(world.x-30.5));
+            if(COLOR.r>.61) opacity*=smoothstep(.2,2.2,abs(world.x-66.5));
         }
     }else{
         opacity=(1.-smoothstep(.45,1.,age))*step(dot(UV,UV),1.);

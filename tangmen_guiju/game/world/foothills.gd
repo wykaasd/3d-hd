@@ -30,6 +30,7 @@ func _pass() -> void:
     notice.position=Vector3(4.78,1.04,59.37)
     bank._patch(notice.position).beam(Vector3(4.78,1.04,59.23),Vector3(.5,1.12,.035),Color("ede2ba"),13)
     bank.add_child(notice)
+    bank.buildings.inscriptions.append(notice)
     var opening:=Grounds.PASSAGE
     var patch=bank._patch(Grounds.GATE)
     patch.beam(Vector3(7.5,-.16,51.),Vector3(opening.X-opening.x,.32,opening.Z-opening.z),Color.WHITE,14)
@@ -62,8 +63,8 @@ func _valley() -> void:
     preload("res://world/moon_gate.gd").build(bank)
     for row in Grounds.HOMES: Court.house(bank,row[0],row[1],row[2],row[3],row[4])
     for row in [
-            [Vector3(77,4.8,1),17.9,6.,false,true],
-            [Vector3(93,4.8,9),9.5,6.4,true,false],
+            [Vector3(69,4.8,1),11.7,6.,false,true],
+            [Vector3(90.37,4.8,9),9.5,6.4,true,false],
             [Vector3(72,2.4,22.43),11.86,5.59,false,true],
             [Vector3(38.,2.4,4.8),6.48,5.59,false,false],
             [Vector3(11.8,0.,39.3),6.28,3.65,false,false],
@@ -119,6 +120,8 @@ func _stones(origin: Vector3) -> void:
 func _grove(plot: Array) -> void:
     for i in plot[5]:
         var root:=Vector3(rng.randf_range(plot[0],plot[1]),plot[4],rng.randf_range(plot[2],plot[3]))
+        var layout=preload("res://world/layout.gd")
+        if layout.corridor(root+layout.origin(bank.land.number),2.38):continue
         var patch=bank._patch(root)
         var height:=rng.randf_range(6.2,13.8)
         var sway:=Vector3(rng.randf_range(-1.5,1.5),height,rng.randf_range(-.81,.81))
@@ -149,6 +152,9 @@ func _spray(patch,p: Vector3,dir: Vector3,length: float,tint: Color) -> void:
         dir=Vector3(-maxf(.52,absf(dir.x)),0.,dir.z).normalized()
     elif absf(dir.x)<.37:
         dir=Vector3(.55 if dir.x>0. else -.55,0.,dir.z).normalized()
+    if bank.land.number==1 and p.x>86. and absf(p.z-21.)<4.:
+        # The approach to the eastern ridge is a two-way patrol path.
+        dir.z=absf(dir.z)*signf(p.z-21.)
     var side:=dir.cross(Vector3.UP)
     var end:=p+(dir+Vector3.UP*.46)*length
     var mid:=p.lerp(end,.54)+Vector3.UP*.19
@@ -208,3 +214,4 @@ func _banner(origin: Vector3) -> void:
     glyph.modulate=ebony
     glyph.position=crest+front*.011
     bank.add_child(glyph)
+    bank.buildings.inscriptions.append(glyph)

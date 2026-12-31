@@ -58,7 +58,7 @@ void fragment(){
     if(!atlas && !IN_SHADOW_PASS && VERTEX.z>anchor.z*.60 && ((kind>14.5 && kind<15.5) || (kind>6.5 && kind<7.5))){
         if(smoothstep(.43,.60,VERTEX.z/anchor.z)<stipple(FRAGCOORD.xy)){discard;}
     }
-    vec3 p=texel_point(world_pos);
+    vec3 p=texel_point(world_pos-district_origin);
     bool horizontal=axis.y>.68;
     // Wrap one texel of soil over the retaining wall, including the tiny
     // lip where the walkable shelf meets its sloping shoulder.
@@ -97,6 +97,7 @@ void fragment(){
             if(p.x>69.) ink*=vec3(.65,.67,.69);
             else if(p.y>4.65) ink*=vec3(.79,.81,.84);
         }
+        if(paving && map_id==0)ink*=vec3(.69,.71,.73);
         if(paving && map_id==4)ink*=vec3(.84,.85,.87);
         slope=gradient_at(4.,cell_px)*(paving?.18:.32);
         if(!paving && framed>.5){
@@ -137,7 +138,7 @@ void fragment(){
         // A hard one-pixel turf lip. Only its outer three cells receive
         // ordered coverage. No blended green haze across the worn road.
         vec3 tuft=texture(tile_turf,cell_px/48.).rgb;
-        float edge=soil?lawn(cell_px/(.5*TEXEL_PER_M))*(.5*TEXEL_PER_M):10.;
+        float edge=soil?(map_id==0?-10.:lawn(cell_px/(.5*TEXEL_PER_M))*(.5*TEXEL_PER_M)):10.;
         edge+=clamp((tuft.g-.58)*11.,-2.,2.)+3.*bayer4(cell_px)-1.5;
         if(edge>=0.){
             ink=tuft*vec3(.639,.707,.814)*(edge<1.?vec3(.33,.36,.21):vec3(1.));
@@ -289,7 +290,7 @@ void fragment(){
         glow=ink*(.14+.39*smoothstep(.59,.86,flow)+.11*bevel);
         rough=.33;
     }
-    if(horizontal && (kind<3.5 || soil)){
+    if(horizontal && map_id!=0 && (kind<3.5 || soil)){
         vec3 ao=texture(contacts,(p.xz+16.)/vec2(128.,96.)).rgb;
         float contact=p.y<1.2?ao.r:(p.y<3.6?ao.g:ao.b);
         ink*=1.-contact*vec3(1.,.96,.85);
@@ -299,13 +300,13 @@ void fragment(){
         float ao=length(vec2(post,max(abs(p.z-52.64)-.43,0.)));
         ink*=.6+.4*smoothstep(.4,1.47,ao);
     }
-    float focus_shadow=1.-smoothstep(.12,.73,length((p.xz-hero_at.xz)*vec2(.89,1.3)));
+    float focus_shadow=1.-smoothstep(.12,.73,length((p.xz+district_origin.xz-hero_at.xz)*vec2(.89,1.3)));
     if(abs(hero_at.y-p.y)<.33) ink*=1.-.52*focus_shadow;
     if(horizontal && !atlas){
         for(int i=0;i<speaker_count;i++){
             vec4 foot=speakers[i];
             if(abs(foot.y-p.y)>.31 || distance(foot.xyz,hero_at)>=21.)continue;
-            float shadow=1.-smoothstep(.12,.71,length((p.xz-foot.xz)*vec2(.92,1.42)));
+            float shadow=1.-smoothstep(.12,.71,length((p.xz+district_origin.xz-foot.xz)*vec2(.92,1.42)));
             ink*=1.-(.39-.5*foot.w)*shadow;
         }
     }

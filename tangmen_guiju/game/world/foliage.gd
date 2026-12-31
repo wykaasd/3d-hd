@@ -51,9 +51,6 @@ func plant(land: Terrain, pieces: Array, bamboo_tips: PackedVector3Array) -> voi
                 var centre:Vector3=at+edge*rng.randf_range(.12,.77)+Vector3.UP*rng.randf_range(.02,.32)
                 var color:=Color("3e6450").lerp(Color("b99a3b"),rng.randf()*.9)
                 _clump(centre,rng.randf_range(.52,1.19),.63,color)
-    if region==1:
-        # A grove hides the change in grade on the far bank.
-        _thicket([73.,85.,-17.,-12.,.9,8.2,14])
     for tip in bamboo_tips:
         var span:=rng.randf_range(2.23,3.08) if tip.y>1.25 else rng.randf_range(1.2,1.85)
         var pigment:=Color("33623f").lerp(Color("77a237"),rng.randf())
@@ -67,6 +64,8 @@ func plant(land: Terrain, pieces: Array, bamboo_tips: PackedVector3Array) -> voi
 func _thicket(row: Array) -> void:
     for i in row[6]:
         var p:=Vector3(rng.randf_range(row[0],row[1]),row[4],rng.randf_range(row[2],row[3]))
+        var layout=preload("res://world/layout.gd")
+        if layout.corridor(p+layout.origin(region),2.73):continue
         var h: float=row[5]-row[4]
         var size:=clampf(h*.34,.64,3.8)
         var green:=Color("385e3c").lerp(Color("729339"),rng.randf())
@@ -103,6 +102,8 @@ func _crown(tree: MeshInstance3D) -> void:
         _clump(pos,rng.randf_range(.62,1.55),.81,Color("48744f"))
 
 func _verge(p: Vector3,d: Vector3) -> void:
+    var layout=preload("res://world/layout.gd")
+    if layout.corridor(p+d*1.5+layout.origin(region),2.25):return
     var side := d.cross(Vector3.UP)
     var hue := Color("749432") if region!=3 else Color("479666")
     if region==4: hue = Color("b58b39")

@@ -5,11 +5,8 @@ extends Node3D
 const Terrain = preload("res://world/terrain.gd")
 const Architecture = preload("res://world/architecture.gd")
 const Outcrop = preload("res://world/outcrop.gd")
-const Basin = preload("res://world/basin.gdshader")
 var land: Terrain
 var rng := RandomNumberGenerator.new()
-var bed := ShaderMaterial.new()
-var foam := ShaderMaterial.new()
 var buildings: Architecture
 var floor_y := -2.
 var buckets := {}
@@ -75,22 +72,17 @@ func build(architecture: Architecture,data: Dictionary) -> void:
     contacts=buildings.contacts
     rng.seed = 7111+land.number*431
     floor_y = [-4.18,-.55,-1.52,-.61,-2.4,-1.16][land.number-1]
-    ground_mesh=MeshInstance3D.new()
-    var plane:=PlaneMesh.new()
-    plane.size=Vector2(290.,260.)
-    ground_mesh.mesh=plane
-    ground_mesh.position=Vector3(45.,floor_y,33.)
-    bed.shader=Basin
-    bed.set_shader_parameter("map_id",land.number)
-    ground_mesh.material_override=bed
-    ground_mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    add_child(ground_mesh)
+    if land.number==2:
+        ground_mesh=MeshInstance3D.new()
+        var plane:=PlaneMesh.new()
+        plane.size=Vector2(890.,735.)
+        ground_mesh.mesh=plane
+        ground_mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        add_child(ground_mesh)
     var stairs: Dictionary = {}
     for edge in land.info.stairs:
         var a := land.cell_id(edge[0])
         var b := land.cell_id(edge[1])
-        # Teleports have no treads. Both ends need the complete retaining wall.
-        if land.crossing(land.positions[a],land.positions[b]): continue
         var delta: Vector3 = land.positions[b]-land.positions[a]
         var dir := Vector2i(int(signf(delta.x)),int(signf(delta.z)))
         stairs[Vector3i(a,dir.x,dir.y)]=true
@@ -106,7 +98,9 @@ func build(architecture: Architecture,data: Dictionary) -> void:
         if land.number<=3 and rng.randf()<.22:
             var q:=at+Vector3(.93*rng.randf_range(.83,1.34),.055,.93*rng.randf_range(.73,1.25))
             _tufts(q,rng.randf_range(.15,.37),4)
-    for row in data.solids:
+    for i in data.solids.size():
+        var row:Dictionary=data.solids[i]
+        if preload("res://world/grounds.gd").retired(land.number,i,row):continue
         if land.number==6 and row.get("name","")=="岩褶": Outcrop.vault(self,row)
         if land.number<=4 and row.get("kind","")=="tree":
             var site:=Vector3((row.x+row.X)*.5,row.y,(row.z+row.Z)*.5)
@@ -131,7 +125,6 @@ func build(architecture: Architecture,data: Dictionary) -> void:
         chunk.mesh=buckets[key].mesh()
         chunk.material_override=buildings.base
         add_child(chunk)
-        if land.number==6: buildings.toggles.append([chunk,key.y<0])
     buckets.clear()
 
 func _rim(p: Vector3,d: Vector3) -> void:
@@ -139,6 +132,8 @@ func _rim(p: Vector3,d: Vector3) -> void:
     if land.number==1 and p.x<20. and p.z>=48.: return
     if land.number==2 and p.z>=33. and p.z<=51. and p.x>=30. and p.x<54.: return
     var q:=p+d*1.49
+    var layout=preload("res://world/layout.gd")
+    if layout.corridor(q+layout.origin(land.number),1.62):return
     var side:=d.cross(Vector3.UP)
     var top:=q-Vector3.UP*.12
     var h:=maxf(.25,p.y-floor_y+.14)
@@ -160,6 +155,7 @@ func _rim(p: Vector3,d: Vector3) -> void:
         if rng.randf() < (.38 if land.number==1 else .55):
             for i in rng.randi_range(1,4):
                 var sprout:=q+side*rng.randf_range(-1.4,1.4)-d*rng.randf_range(.01,.29)
+                if land.number==1 and p.z==51. and p.x>=30.:sprout+=d*.54
                 _tufts(sprout+Vector3.UP*.038,rng.randf_range(.25,.78),rng.randi_range(5,13))
     elif land.number==6:
         if rng.randf() < .7:
@@ -177,6 +173,8 @@ func _rim(p: Vector3,d: Vector3) -> void:
         _rock(q+d*1.6-Vector3.UP*2.3,1.73,1.13)
 
 func _rock(p: Vector3,rx: float,rz: float,patch: Patch=null) -> void:
+    var layout=preload("res://world/layout.gd")
+    if layout.corridor(p+layout.origin(land.number),1.91+maxf(rx,rz)*1.06):return
     if patch==null: patch=_patch(p)
     var stone:=Color(["465f5b","657265","434f53","66706a","3f514e","343443"][land.number-1])
     var rings: Array=[]
@@ -214,6 +212,8 @@ func _rock(p: Vector3,rx: float,rz: float,patch: Patch=null) -> void:
             patch.panel(rings[k][i],rings[k+1][i],rings[k+1][j],rings[k][j],tint.darkened(.13*k),4,out.normalized())
 
 func _tufts(p: Vector3,size: float,count: int) -> void:
+    var layout=preload("res://world/layout.gd")
+    if layout.corridor(p+layout.origin(land.number),1.19+size*1.47):return
     var patch:=_patch(p)
     var green:=Color("61834d") if land.number!=3 else Color("4b8062")
     for i in count:
@@ -228,10 +228,6 @@ func _tufts(p: Vector3,size: float,count: int) -> void:
         patch.triangle(b-tangent,c,b+tangent,tint,7,Vector3.UP)
         if i==0 and rng.randf()<.36:
             patch.triangle(c-tangent*.39,c+Vector3.UP*.114,c+tangent*.39,Color("e08055"),8,Vector3(0,.7,.7))
-
-func set_spirit(active: bool) -> void:
-    bed.set_shader_parameter("spirit",active)
-
 
 func _supports(dressing: Array) -> void:
     for obj in dressing:

@@ -22,7 +22,7 @@ func _run() -> void:
                 while not field.way.is_empty() and frame<500:
                     field.drive(Vector2.ZERO,.10,false)
                     frame+=1
-                if not field.near(target) or not field.point.is_equal_approx(surface.target(target)):
+                if not field.near(target) or not field.local_point().is_equal_approx(surface.target(target)):
                     if errors<20: print("FAIL ",n,source," → ",target," at ",field.point," frames ",frame)
                     errors+=1
                 count+=1

@@ -44,9 +44,10 @@ function Invoke-WorldCheck {
 try {
     [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
     Invoke-WorldCheck "actors" @("--headless","--script","res://art/test_actors.gd") "ACTORS faces=80 FAIL=0"
-    Invoke-WorldCheck "journeys" @("--headless","--script","res://world/test_journeys.gd") "JOURNEYS routes=30 thresholds=14 .* FAIL=0"
+    Invoke-WorldCheck "journeys" @("--headless","--script","res://world/test_journeys.gd") "JOURNEYS routes=30 thresholds=20 .* FAIL=0"
     Invoke-WorldCheck "navigation" @("--headless","--script","res://world/test.gd") "map 6 cumulative paths .* errors 0"
     Invoke-WorldCheck "physics" @("--headless","--script","res://world/test_physics.gd") "SUMMARY .* errors=0"
+    Invoke-WorldCheck "clearance" @("--headless","--script","res://world/test_clearance.gd") "CLEARANCE meshes=\d+ samples=\d+ FAIL=0"
     Invoke-WorldCheck "paint" @("--headless","--script","res://world/test_tiles.gd") "PAINT plates=5 sprays=3 FAIL=0"
     Invoke-WorldCheck "texels" @("--headless","--script","res://world/texel_audit.gd") "px/m FAIL=0"
     if ($Graphics) {
@@ -57,6 +58,7 @@ try {
         Invoke-WorldCheck "sprites" ($window + @("--script","res://world/test_actor_views.gd")) "VALLEY CAST .* FAIL=0"
         Invoke-WorldCheck "views" ($window + @("--script","res://world/test_views.gd")) "VIEWS 88 .* MARKERS 176 FAIL 0"
         Invoke-WorldCheck "roads-ui" ($window + @("--script","res://world/test_roads_ui.gd")) "ROADS UI checks=\d+ FAIL=0"
+        Invoke-WorldCheck "walk" ($window + @("--fixed-fps","30","--script","res://world/render_realm.gd","--","--walk","--inspect")) "WALK frames=266 .* FAIL=0"
         Invoke-WorldCheck "controls" ($window + @("--","--verify","--buttons")) 'INPUT \d+ errors \[\]'
     }
     Write-Output "World checks passed. Logs and captures in $folder"

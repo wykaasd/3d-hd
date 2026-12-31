@@ -110,7 +110,12 @@ func commit(id:String, pos:Array=[]) -> bool:
 		save("auto")
 		return true
 	update_view()
-	if oldmap!=v.map:last_position=[]
+	if oldmap!=v.map and last_position.size()==3:
+		# Existing slots use district-relative coordinates. Keep the same
+		# physical point on a new story page, including its autosave.
+		var layout=preload("res://world/layout.gd")
+		var shift:Vector3=layout.origin(oldmap)-layout.origin(v.map)
+		last_position=[last_position[0]+shift.x,last_position[1],last_position[2]+shift.z]
 	checkpoint(oldact!=v.act)
 	return true
 

@@ -92,6 +92,7 @@ static func build(bank) -> void:
     nameplate.outline_size=1
     nameplate.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     bank.add_child(nameplate)
+    bank.buildings.inscriptions.append(nameplate)
     for i in 6:
         var a:=ORIGIN+Vector3(.12 if i%2 else -.12,-.052,-1.9+i*.89)
         patch.beam(a,Vector3(1.93,.14,.83),Color("958777"),STONE)

@@ -1,5 +1,6 @@
 extends Node3D
 
+const Realm=preload("res://world/realm.gd")
 const Terrain = preload("res://world/terrain.gd")
 var land: Terrain
 var frames: Script
@@ -46,7 +47,7 @@ class ActorSprite extends Sprite3D:
             alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
             modulate=Color.WHITE
 
-func build(surface: Terrain) -> void:
+func build(surface: Realm) -> void:
     land = surface
     if ResourceLoader.exists("res://art/actors.gd"):
         frames = load("res://art/actors.gd")
@@ -59,7 +60,10 @@ func build(surface: Terrain) -> void:
             image.set_pixel(x,y,Color(.025,.045,.055,(1.-smoothstep(.05,1.,d))*.78))
     shade = ImageTexture.create_from_image(image)
     hero = _make("三师弟")
-    _populate()
+    for area in surface.areas:
+        _populate(area,preload("res://world/layout.gd").origin(area.number))
+    for duty:Duty in Duty.couriers(surface)+Duty.courts(surface):
+        _register(duty)
     cue.billboard = BaseMaterial3D.BILLBOARD_ENABLED
     cue.no_depth_test = true
     cue.render_priority = 9
@@ -213,13 +217,18 @@ func tick(p: Vector3,dir: Vector2,moving: bool,meters: float,wide: bool,dt: floa
 
 # Ambient extras have no inventory or plot state. Named story roles are
 # supplied by the active scene and never duplicated by this population pass.
-func _populate() -> void:
-    for duty:Duty in Duty.roster(land):
-        if not duty.pos.is_finite(): continue
-        duty.actor=_make(duty.who)
-        duty.actor.position=duty.pos
-        duty.actor.hide()
-        extras.append(duty)
+func _populate(area:Terrain,origin:Vector3) -> void:
+    for duty:Duty in Duty.roster(area):
+        if not duty.pos.is_finite():continue
+        duty.pos+=origin
+        for i in duty.way.size():duty.way[i]+=origin
+        _register(duty)
+
+func _register(duty:Duty) -> void:
+    duty.actor=_make(duty.who)
+    duty.actor.position=duty.pos
+    duty.actor.hide()
+    extras.append(duty)
 
 func nearest() -> Duty:
     var closest:Duty

@@ -21,7 +21,7 @@ func _initialize() -> void:
     call_deferred("_open")
 
 func _open() -> void:
-    root.title="唐门诡局 · 六图取景"
+    root.title="唐门诡局 · 全宗取景"
     root.add_child(world)
     var overlay:=CanvasLayer.new()
     root.add_child(overlay)
@@ -61,7 +61,7 @@ func _visit(index: int) -> void:
 func _light() -> void:
     var fx: String=HOURS[hour]
     if world.map_number==3 and hour==0:fx="毒"
-    if world.map_number>=5:fx="血" if world.map_number==6 and world.point.z>17. else "夜"
+    if world.map_number>=5:fx="血" if world.map_number==6 and world.local_point().z>17. else "夜"
     hud.tour.hour=HOURS[hour]
     # A free visit to the soul room keeps the hero under direct control.
     world.set_stage(world.focus,[],fx,"")
@@ -93,6 +93,7 @@ func _shortcut(key:int) -> void:
 func _process(dt: float) -> bool:
     if not world.is_inside_tree():return false
     hud.refresh(dt)
+    strip.visible=not hud.chart and not hud.clean
     if hud.chart or wide:return false
     var dx:=int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A))
     var dz:=int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))

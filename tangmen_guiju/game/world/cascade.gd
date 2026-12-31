@@ -6,6 +6,7 @@ var _rng := RandomNumberGenerator.new()
 var _stone := SurfaceTool.new()
 var _sheets := SurfaceTool.new()
 var _air := SurfaceTool.new()
+var stone_material:=ShaderMaterial.new()
 var _water := ShaderMaterial.new()
 var _foam := ShaderMaterial.new()
 var _river_y := -.48
@@ -19,9 +20,8 @@ func build(land, _data: Dictionary) -> void:
     if land.number==2:
         _north_wall()
     else:
-        _river_y = -1.35
         _wheel()
-    var rock := ShaderMaterial.new()
+    var rock:=stone_material
     rock.shader = preload("res://world/cascade_stone.gdshader")
     _water.shader = preload("res://world/cascade.gdshader")
     _foam.shader = preload("res://world/cascade_spray.gdshader")
@@ -60,7 +60,7 @@ func _north_wall() -> void:
         [16.1,18.3,2.2,3.3,4.8], [20.8,20.9,2.1,4.2,3.8],
         [25.6,23.8,2.3,2.8,4.5], [30.35,19.3,3.5,3.,3.6],
         [34.7,22.6,-1.0,3.1,2.4], [38.1,16.0,-2.9,3.8,3.4],
-        [42.7,13.2,-4.0,3.7,3.4], [46.9,9.1,-6.6,3.2,3.9],
+        [39.1,11.2,-4.0,2.3,3.4], [52.8,7.4,-7.6,2.4,3.9],
         [13.5,9.8,6.0,2.6,1.9], [18.6,12.4,5.6,2.4,2.5],
         [22.5,16.8,6.0,2.7,1.8], [25.9,14.1,6.8,1.6,1.4],
         [27.1,21.8,5.5,1.0,2.1], [33.52,21.1,3.7,.70,3.9],
@@ -104,8 +104,8 @@ func _shoulders() -> void:
         [24.7,20.3,5.4,2.21,2.63], [26.39,17.61,7.22,1.35,1.32],
         [27.26,11.1,7.52,1.03,1.45], [33.93,18.17,5.98,1.47,2.12],
         [33.69,15.7,6.9,.92,1.3], [35.69,16.9,-.9,2.97,3.04],
-        [38.65,12.87,-2.66,2.63,2.72], [41.57,13.07,-4.77,2.8,3.62],
-        [42.6,11.1,-4.15,2.4,2.81]]:
+        [38.65,12.87,-2.66,2.63,2.72], [38.57,13.07,-4.77,2.42,3.62],
+        [40.1,10.1,-4.15,1.54,2.81]]:
         var top:=Vector3(row[0],row[1],row[2])
         _crag(top,row[3],row[4])
         var size:float=row[3]*.71

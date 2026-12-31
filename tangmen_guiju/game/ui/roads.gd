@@ -1,12 +1,14 @@
 extends Control
 const Tour=preload("res://world/journey.gd")
 const Roads=preload("res://world/passages.gd")
-const PLATES: Array[Texture2D]=[
-    preload("res://ui/regions/1.png"),preload("res://ui/regions/2.png"),
-    preload("res://ui/regions/3.png"),preload("res://ui/regions/4.png"),
-    preload("res://ui/regions/5.png"),preload("res://ui/regions/6.png")]
-const CENTRES:=[Vector2(212,241),Vector2(568,481),Vector2(924,241),
-        Vector2(568,241),Vector2(568,716),Vector2(924,716)]
+const Layout=preload("res://world/layout.gd")
+const LABELS:=[Vector2(41,64),Vector2(61,-10),Vector2(108,-181),
+    Vector2(-45,-104),Vector2(209,-19),Vector2(214,-195)]
+var panorama:=false
+var tilt:=false
+var drawn_goal:=""
+var line_of_travel:=PackedVector2Array()
+var metres:=0.
 const GOLD:=Color("e3bb71")
 const IVORY:=Color("fff1ce")
 const MINT:=Color("95edcb")
@@ -49,8 +51,8 @@ func _input(event:InputEvent) -> void:
     if not preview or not visible:return
     if mouse(event):return
     if event is InputEventKey and event.pressed and not event.echo:
-        if tour.field.wide and event.keycode==KEY_N:shortcut.emit(KEY_B)
-        if tour.field.wide or not key(event.keycode):shortcut.emit(event.keycode)
+        if tour.field.wide and not chart and event.keycode==KEY_N:shortcut.emit(KEY_B)
+        if (tour.field.wide and not chart) or not key(event.keycode):shortcut.emit(event.keycode)
 
 func clear() -> void:
     chart=false
@@ -75,7 +77,13 @@ func _select(n:int) -> void:
 func toggle_chart() -> void:
     chart=not chart
     tour.end_talk()
-    if chart:_select(tour.field.map_number)
+    panorama=false
+    tilt=false
+    drawn_goal=""
+    if chart:
+        _select(tour.goal_map if tour.goal_map else tour.field.map_number)
+        tour.field.aerial(90.,true)
+    else:tour.field.overview(false)
     hits.clear()
     hover=""
     paper.emit()
@@ -88,6 +96,7 @@ func _choose(key:String) -> void:
         "go":
             if tour.go(selected,point):toggle_chart()
         "chart":toggle_chart()
+        "panorama":key(KEY_H)
         "home":
             if chart:toggle_chart()
             tour.home()
@@ -100,12 +109,23 @@ func _choose(key:String) -> void:
 
 func key(k:int) -> bool:
     if not visible or not is_instance_valid(tour.field):return false
-    if k==KEY_N:
+    if k==KEY_N or (k==KEY_B and chart):
         if clean and preview:shortcut.emit(KEY_H)
         toggle_chart()
         return true
     if chart:
-        var letters:Array=tour.field.index.maps[selected-1].points.keys()
+        if k==KEY_H or (panorama and k==KEY_ESCAPE):
+            panorama=not panorama
+            tilt=false
+            tour.field.aerial(90.,not panorama)
+            queue_redraw()
+            return true
+        if panorama:
+            if k==KEY_M:
+                tilt=not tilt
+                tour.field.aerial(55. if tilt else 90.)
+            return true
+        var letters:Array=tour.field.world.landmarks(selected).keys()
         match k:
             KEY_ESCAPE:toggle_chart()
             KEY_G:
@@ -171,7 +191,8 @@ func refresh(dt:float) -> void:
 func _draw() -> void:
     hits.clear()
     if not is_instance_valid(tour.field) or (clean and not chart):return
-    if chart:_atlas()
+    if chart:
+        if not panorama:_atlas()
     else:_hud()
 
 func _write(at:Vector2,word:String,size:int,colour:Color,span:float=-1.,serif:=false,centred:=false) -> void:
@@ -190,70 +211,76 @@ func _diamond(p:Vector2,s:float,colour:Color) -> void:
     draw_colored_polygon(PackedVector2Array([p+Vector2.LEFT*s,p+Vector2.UP*s,
         p+Vector2.RIGHT*s,p+Vector2.DOWN*s]),colour)
 
+func _project(p:Vector3) -> Vector2:
+    return Layout.PANEL.get_center()+(Vector2(p.x,p.z)-Layout.BOUNDS.get_center())*(Layout.PANEL.size.y/Layout.BOUNDS.size.y)
+
+func _route() -> void:
+    var key:=str(selected)+point
+    if key==drawn_goal:return
+    drawn_goal=key
+    var field:=tour.field
+    var previous:=field.point
+    metres=0.
+    line_of_travel=PackedVector2Array([_project(previous)])
+    for at in field.world.route_to(previous,selected,point):
+        metres+=at.distance_to(previous)
+        previous=at
+        line_of_travel.append(_project(at))
+
 func _atlas() -> void:
     var field:=tour.field
-    var points:Dictionary=field.index.maps[selected-1].points
-    draw_rect(Rect2(0,0,1600,900),Color("091a20e5"))
-    draw_rect(Rect2(30,25,1540,850),Color("17383ab5"))
-    draw_rect(Rect2(37,32,1526,836),Color("be9d5e"),false,1.)
-    draw_rect(Rect2(46,41,1508,818),Color("cda76048"),false,1.)
-    draw_rect(Rect2(77,64,42,55),VERMILION)
-    draw_rect(Rect2(81,68,34,47),PAPER,false,1.)
-    _write(Vector2(77,103),"唐",29,IVORY,42,true,true)
-    _write(Vector2(140,109),"宗门舆图",47,IVORY,-1,true)
-    _write(Vector2(373,104),"所在　"+Roads.NAMES[field.map_number-1],22,MINT)
-    _write(Vector2(719,102),"选择地界，再选一处落脚点",19,PALE)
-    draw_line(Vector2(76,139),Vector2(1067,139),Color("bc975570"),1.)
-    var route:=Roads.itinerary(field.map_number,selected)
-    var travel:=[]
-    for edge in route:travel.append(edge.name)
-    for edge in Roads.ROADS:
-        var a:Vector2=CENTRES[edge[0]-1]
-        var b:Vector2=CENTRES[edge[2]-1]
-        var d:=a.direction_to(b)
-        var mid:=(a+b)*.5
-        var hue:Color=GOLD if edge[4] in travel else Color("91b3a5")
-        draw_line(a,b,Color("081c24"),7.,true)
-        if edge[4] in travel:draw_line(a,b,hue,3.5,true)
-        else:draw_dashed_line(a,b,hue,2.,9.,true,true)
-        var width:=float(edge[4].length()*17+16)
-        draw_rect(Rect2(mid-Vector2(width*.5,15),Vector2(width,30)),Color("122a2e"))
-        _write(mid+Vector2(-width*.5,6),edge[4],17,hue,width,false,true)
-        for s in [-1.,1.]:
-            if absf(d.y)>.3:_diamond(mid+d*s*33.,4.5,hue)
+    var points:=field.world.landmarks(selected)
+    var bezel:=Color("0b2226")
+    var panel:=Layout.PANEL
+    for band in [Rect2(0,0,1600,panel.position.y),Rect2(0,panel.end.y,1600,900-panel.end.y),
+            Rect2(0,panel.position.y,panel.position.x,panel.size.y),Rect2(panel.end.x,panel.position.y,1600-panel.end.x,panel.size.y)]:
+        draw_rect(band,bezel)
+    draw_rect(panel,Color("071e242b"))
+    draw_rect(panel.grow(4.),GOLD,false,1.5)
+    draw_rect(Rect2(31,24,43,51),VERMILION)
+    draw_rect(Rect2(34,27,37,45),GOLD,false,1.)
+    _write(Vector2(31,60),"唐",28,IVORY,43,true,true)
+    _write(Vector2(92,68),"宗门全图",44,IVORY,-1,true)
+    var location:=field.world.lane_name(field.point)
+    if location.is_empty():location=Roads.NAMES[field.map_number-1]
+    _write(Vector2(310,60),"所在　"+location,21,MINT,271)
+    _route()
+    _write(Vector2(592,60),"路程　%d 米"%roundi(metres),20,IVORY,166)
+    _button(Rect2(799,30,287,45),"panorama","H　纯净俯视　·　M 切换斜视")
+    if line_of_travel.size()>1:
+        draw_polyline(line_of_travel,Color("102221ed"),8.,true)
+        draw_polyline(line_of_travel,Color("ffda75"),3.9,true)
     for i in 6:
         var key:="map:"+str(i+1)
-        var centre:Vector2=CENTRES[i]
-        var area:=Rect2(centre-Vector2(118.,73.),Vector2(236,146))
+        var centre:=_project(Vector3(LABELS[i].x,0,LABELS[i].y))
         var lit:=i+1==selected
-        var here:=i+1==field.map_number
-        var outline:Color=GOLD if lit else (MINT if here or hover==key else Color("718a78"))
-        if lit:draw_rect(area.grow(7.),Color("e3bb7157"))
-        draw_rect(area.grow(3.),outline)
-        draw_rect(area,Color("352d25") if lit else Color("0b2529"))
-        draw_texture_rect(PLATES[i],Rect2(area.position+Vector2(4,4),Vector2(228,92)),false)
-        draw_rect(Rect2(area.position+Vector2(9,9),Vector2(31,31)),VERMILION if lit else SHADOW)
-        _write(area.position+Vector2(9,32),str(i+1),19,IVORY,31,false,true)
-        if here:
-            draw_rect(Rect2(area.position+Vector2(154,9),Vector2(73,31)),JADE)
-            _write(area.position+Vector2(154,31),"所在",16,IVORY,73,false,true)
-        _write(area.position+Vector2(0,130),Roads.NAMES[i],26,GOLD if lit else IVORY,236,true,true)
-        hits[area]=key
-    _write(Vector2(86,569),"此行",24,GOLD,-1,true)
-    draw_line(Vector2(150,561),Vector2(375,561),Color("b59358a4"),1.)
-    _write(Vector2(86,617),Roads.NAMES[selected-1],31,IVORY,-1,true)
-    _write(Vector2(86,653),point+"　"+str(points[point].label),21,MINT,312)
-    var instructions:="沿本图步行" if route.is_empty() else "先到"+str(field.terrain.info.points[route[0].gate].label)
-    _write(Vector2(86,693),instructions,19,IVORY,328)
-    _write(Vector2(86,725)," → ".join(travel),18,PALE,342)
-    if not tour.standalone:_button(Rect2(86,755,246,45),"home","G　循路回到主线")
+        var width:=60.+float(Roads.NAMES[i].length())*21.
+        var rect:=Rect2(centre-Vector2(width*.5,19),Vector2(width,38))
+        draw_rect(rect,VERMILION if lit else SHADOW)
+        draw_rect(rect.grow(-1.5),IVORY if hover==key or lit else GOLD,false,1.)
+        _write(rect.position+Vector2(10,26),str(i+1),18,GOLD,23,true,true)
+        _write(rect.position+Vector2(32,26),Roads.NAMES[i],20,IVORY,width-36.,true,true)
+        hits[rect]=key
+    var dest:=_project(field.address(point,selected))
+    var here:=_project(field.point)
+    _diamond(dest,15.,Color("241c18"))
+    _diamond(dest,12.,Color("ffdf7e"))
+    _diamond(dest,7.,VERMILION)
+    draw_circle(here,9.5,Color("0c2d29"),true,-1,true)
+    draw_circle(here,6.2,Color("80ffdc"),true,-1,true)
+    draw_circle(here,14.,Color("9affdc"),false,1.6,true)
+    var north:=Vector2(74.,155.)
+    draw_circle(north,28.,SHADOW,true,-1,true)
+    draw_circle(north,26.,GOLD,false,1.3,true)
+    draw_colored_polygon(PackedVector2Array([north+Vector2(0,-22),north+Vector2(8,-4),north+Vector2(0,-8),north+Vector2(-8,-4)]),IVORY)
+    _write(north+Vector2(-20,17),"北",16,IVORY,40,true,true)
+    if not tour.standalone:_button(Rect2(51,765,211,45),"home","G　循路回到主线")
     draw_rect(Rect2(1100,58,438,780),PAPER)
     draw_rect(Rect2(1106,64,426,768),Color("bc995f"),false,1.)
     _write(Vector2(1135,111),Roads.NAMES[selected-1],33,INK,-1,true)
     _button(Rect2(1407,77,104,41),"chart","返回 N")
     draw_line(Vector2(1130,136),Vector2(1506,136),Color("bba577"),1.)
-    var exits:={}
-    for route_out in Roads.exits(selected):exits[route_out.gate]=Roads.label(route_out)
+    var exits:=Roads.signposts(selected)
     var index:=0
     var height:=minf(38.,576./points.size())
     for k in points:
@@ -269,12 +296,13 @@ func _atlas() -> void:
         hits[item]=id
         index+=1
     _button(Rect2(1126,754,387,58),"go","循路前往　 Enter",true)
-    _write(Vector2(79,841),"1–6 选地界　　 ↑ ↓ 选地标　　 Enter 出发　　 WASD 接管移动　　 Esc 收起",18,PALE)
+    _write(Vector2(39,873),"1–6 选地界　　 ↑ ↓ 选地标　　 Enter 出发　　 WASD 接管移动　　 H 收放标记　　 N 返回",18,PALE)
 
 func _hud() -> void:
     var field:=tour.field
     if tour.active and not field.wide:
-        var place:String=Roads.NAMES[field.map_number-1]
+        var place:String=field.world.lane_name(field.point)
+        if place.is_empty():place=Roads.NAMES[field.map_number-1]
         draw_rect(Rect2(28,26,286,64),SHADOW)
         draw_rect(Rect2(30,28,282,60),Color("bc985f99"),false,1.)
         draw_rect(Rect2(40,37,50,42),VERMILION)
@@ -286,16 +314,19 @@ func _hud() -> void:
             _button(Rect2(1323,26,108,52),"local","B　俯看")
             _button(Rect2(1441,26,124,52),"pause","Esc　题屏" if tour.standalone else "Esc　暂停")
         if tour.leg!="":
-            var next:String=field.terrain.info.points[tour.leg].label
-            var line:="前往　"+tour.goal_label()
-            if not tour.roads.is_empty():line+="　·　经 "+next
+            var length:=0.
+            var previous:=field.point
+            for waypoint in field.way:
+                length+=waypoint.distance_to(previous)
+                previous=waypoint
+            var line:="前往　"+tour.goal_label()+"　·　余 %d 米"%ceili(length)
             draw_rect(Rect2(28,101,478,45),SHADOW)
             _diamond(Vector2(51,123),6.,GOLD)
             _write(Vector2(70,130),line,19,IVORY,435)
             _button(Rect2(28,152,161,41),"stop","Esc　停步")
         if not preview:
             draw_rect(Rect2(0,852,1600,48),SHADOW)
-            var keys:="WASD 走动　　 Shift 疾行　　 C 交谈　　 F 过门或乘船　　 N 跨图寻路　　 B 本地图"
+            var keys:="WASD 走动　　 Shift 疾行　　 C 交谈　　 F 沿路前往　　 N 宗门全图　　 B 本地俯瞰"
             _write(Vector2(0,883),keys,19,IVORY,1600,false,true)
     if field.wide:return
     if tour.active and not tour.talking and tour.leg.is_empty() and passage.is_empty():
@@ -329,7 +360,7 @@ func _signpost() -> void:
     var door:={}
     var pos:=Vector3.ZERO
     for exit in Roads.exits(field.map_number):
-        var at:=field.terrain.target(exit.gate)
+        var at:=field.address(exit.gate)
         var d:=field.point.distance_to(at)
         if d>=distance or camera.is_position_behind(at):continue
         distance=d

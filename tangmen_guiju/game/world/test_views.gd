@@ -53,7 +53,7 @@ func _pin_coords(mode: String) -> void:
     var size:=root.get_visible_rect().size
     for k in world.terrain.anchors:
         var p:=world.terrain.target(k)
-        var position:=ink.map_position(p) if mode in ["real","scroll"] else world.stage.cam.unproject_position(p)
+        var position:=ink.map_position(p) if mode in ["real","scroll"] else world.stage.cam.unproject_position(p+world.offset())
         map_info[-1].points[k][mode]=[position.x/size.x,position.y/size.y]
 
 # 仅供核对平面布局的垂直底图。游戏的两种地图模式保持原样。
@@ -69,7 +69,7 @@ func _plan(n: int,subjects: PackedVector3Array) -> void:
     var prior:=cam.transform
     var fov:=cam.fov
     cam.set_orthogonal(maxf(span.y+12.,(span.x+12.)*9./16.),cam.near,cam.far)
-    cam.transform=Transform3D(Basis(Vector3.RIGHT,-PI*.5),Vector3(center.x,106.,center.y))
+    cam.transform=Transform3D(Basis(Vector3.RIGHT,-PI*.5),Vector3(center.x,106.,center.y)+world.offset())
     _pin_coords("plan")
     await _capture("plan"+str(n))
     cam.set_perspective(fov,cam.near,cam.far)
@@ -140,7 +140,7 @@ func _run() -> void:
         var screen:Vector2=world.stage.cam.get_viewport().get_visible_rect().size
         var subjects:=world.stage.Framing.landmarks(world.terrain,world.stage.look.buildings.installed)
         for v in subjects:
-            var pin:=world.stage.cam.unproject_position(v)
+            var pin:=world.stage.cam.unproject_position(v+world.offset())
             _check(Rect2(.04,.05,.92,.90).has_point(pin/screen),"全景越界 "+str(n)+str(v))
         _pin_coords("panorama")
         await _plan(n,subjects)

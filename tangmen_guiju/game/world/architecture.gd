@@ -22,9 +22,7 @@ var blockers := 0
 var static_batches := 0
 var installed: Array[MeshInstance3D] = []
 var bamboo_tips := PackedVector3Array()
-var toggles: Array = []
 var inscriptions: Array[Label3D] = []
-var previous_plane := -1
 
 class Batch:
     var points := PackedVector3Array()
@@ -129,8 +127,7 @@ func _install(archive: String,parts: Array) -> void:
         add_child(piece)
         installed.append(piece)
         if row[7]=="": contacts.prop(piece,key)
-        _inscription(piece,key,str(row[6]))
-        if land.number==6: toggles.append([piece,at.z<17.])
+        inscribe(piece,key,str(row[6]))
         if row[7]!="": live.append([piece,row[7],piece.transform])
         installs+=1
 
@@ -176,6 +173,9 @@ func _terrain(white: Node3D,data: Dictionary,skip: Dictionary,imported: bool) ->
             part.visible = false
             continue
         var finish := _finish(tag,spec,pigment,idx)
+        if land.number==1 and floor_piece and spec.get("name")=="运石旧路":
+            # The low causeway is slate with two darker wheel ruts.
+            pigment=Color("676351") if spec.Z-spec.z>.2 else Color("504634")
         if tag=="Treads": pigment=pigment.lightened(.12)
         if floor_piece and finish==0. and pigment.r>.73:
             pigment=pigment.lerp(Color("798880") if land.number!=4 else Color("9c9282"),.45)
@@ -212,7 +212,6 @@ func _terrain(white: Node3D,data: Dictionary,skip: Dictionary,imported: bool) ->
         mesh.mesh = buckets[cell].bake()
         mesh.material_override = base
         add_child(mesh)
-        if land.number==6: toggles.append([mesh,cell.y<0])
     static_batches = buckets.size()
 
 func _finish(tag: String,spec: Dictionary,c: Color,idx: int) -> float:
@@ -283,10 +282,6 @@ func tick(p: Vector3,wide: bool,night: bool,wet: bool,t: float) -> void:
         if land.number==5: mat.set_shader_parameter("cellar",p.y<1.18)
         mat.set_shader_parameter("dark",night)
         mat.set_shader_parameter("rain",1. if wet else 0.)
-    var plane:=2 if wide else (1 if p.z<17. else 0)
-    if land.number==6 and previous_plane!=plane:
-        for toggle in toggles: toggle[0].visible = wide or toggle[1]==(plane==1)
-        previous_plane=plane
     for sign_tag in inscriptions:
         sign_tag.visible = not wide and (sign_tag.global_position.z<=p.z+1. and sign_tag.global_position.distance_to(p)<24.)
     for anim in live:
@@ -301,17 +296,17 @@ func tick(p: Vector3,wide: bool,night: bool,wet: bool,t: float) -> void:
         piece.transform=xf
 
 
-func _inscription(part: MeshInstance3D,key: String,description: String) -> void:
+func inscribe(part: MeshInstance3D,key: String,description: String,title:="") -> void:
     var places := {
         "MountainGate": ["唐  门" if "正门" in description or "山门" in description else ("百 机 坪" if land.number==1 else "归  途"),Vector3(0,4.36,2.21),.014],
         "WestForge": ["百 毒 窑",Vector3(0,4.10,3.20),.0105],
         "RegisterBoard": ["应 试 簿",Vector3(0,.321,.20),.0038],
-        "AncestralHall": ["武  堂",Vector3(0,3.67,2.19),.0112],
+        "AncestralHall": ["武  堂",Vector3(0,3.67,2.27),.0112],
     }
     if not places.has(key): return
     var choice: Array=places[key]
     var tag:=Label3D.new()
-    tag.text=choice[0]
+    tag.text=title if not title.is_empty() else choice[0]
     tag.position=choice[1]
     tag.font_size=58
     tag.pixel_size=choice[2]

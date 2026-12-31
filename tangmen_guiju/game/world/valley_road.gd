@@ -1,6 +1,5 @@
 extends RefCounted
-## Two ends of the same cliff road. The screen changes at the first pair
-## of lanterns. Beyond it, the bridge disappears into the next valley.
+## Gate and abutments. The sloping span is part of the shared road mesh.
 const STONE:=Color("908974")
 const POST:=Color("863723")
 const GOLD:=Color("c39443")
@@ -16,41 +15,9 @@ static func floor_at(region:int) -> Dictionary:
 static func build(bank) -> void:
     var upper:bool=bank.land.number==1
     var base:Vector3=HIGH if upper else LOW
-    var dir:=Vector3.FORWARD if upper else Vector3.BACK
     var beams=bank._patch(base)
-    var count:=4 if upper else 9
-    for i in count:
-        var p:=base+dir*i*3.
-        var drop:=(.32 if upper else -.025)*i
-        var patch=bank._patch(p)
-        patch.beam(p-Vector3.UP*(.23+drop),Vector3(3.,.46,3.),Color("795033"),1)
-        for hand in [-1.,1.]:
-            if upper and i==3 and hand<0:continue
-            var post:Vector3=p+Vector3.RIGHT*1.56*hand
-            patch.beam(post-Vector3.UP*3.34,Vector3(.28,9.-2.*drop,.28),POST)
-            patch.beam(post+Vector3.UP*(1.06-drop),Vector3(.35,.14,.35),GOLD,6)
-            for h in [.34,.87]:
-                patch.beam(post+Vector3(0,h-drop,-.07),Vector3(.13,.1,3.23),TIMBER)
-            if i%3==0:
-                var glow:Vector3=post+Vector3.UP*(1.49-drop)
-                patch.beam(glow,Vector3(.44,.58,.41),Color("f0a44e"),10)
-                patch.beam(glow+Vector3.UP*.34,Vector3(.67,.12,.66),TILE,17)
-                patch.beam(glow+Vector3.UP*.45,Vector3(.34,.17,.33),TILE,17)
-                bank.lantern_lights.append(glow)
+    beams.beam(base-Vector3.UP*.23,Vector3(3.,.46,3.),Color("795033"),1)
     if not upper:return
-    # A dogleg runs behind the bluff beyond the crossing. Leave the inner
-    # rail open where the second span meets the first.
-    for i in 4:
-        var p:=base+Vector3(-i*3.,-.96,-9.)
-        var patch=bank._patch(p)
-        if i>0:patch.beam(p-Vector3.UP*.23,Vector3(3.,.46,3.),Color("704630"),1)
-        for hand in [-1.,1.]:
-            if i==0 and hand>0:continue
-            var post:Vector3=p+Vector3.BACK*hand*1.54
-            patch.beam(post-Vector3.UP*2.87,Vector3(.28,7.84,.28),POST)
-            patch.beam(post+Vector3.UP*1.06,Vector3(.35,.14,.35),GOLD,6)
-            for h in [.34,.87]:
-                patch.beam(post+Vector3.UP*h,Vector3(3.16,.10,.13),TIMBER)
     for side in [-1.,1.]:
         var foot:Vector3=base+Vector3.RIGHT*side*2.51
         beams.beam(foot+Vector3.UP*.34,Vector3(.87,.68,.9),STONE,17)
@@ -84,3 +51,4 @@ static func build(bank) -> void:
     mark.modulate=Color("ffe59b")
     mark.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     bank.add_child(mark)
+    bank.buildings.inscriptions.append(mark)

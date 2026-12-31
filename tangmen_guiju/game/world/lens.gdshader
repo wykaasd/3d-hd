@@ -5,8 +5,9 @@ uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest
 #include "res://world/cloud_sea.gdshaderinc"
 #include "res://world/texels.gdshaderinc"
 uniform int map_id=1;
+uniform vec3 district_origin;
 uniform bool damp=false;
-uniform bool night=false;
+uniform float night=0.;
 uniform bool red=false;
 uniform bool spirit=false;
 uniform bool overview=false;
@@ -14,7 +15,7 @@ uniform bool sidebar=false;
 uniform float bloom=0.;
 uniform float focus_depth=38.;
 uniform float shafts=0.;
-uniform bool daylight=false;
+uniform float daylight=1.;
 uniform vec3 tint : source_color;
 void vertex() {
     POSITION = vec4(VERTEX.xy,1.,1.);
@@ -26,23 +27,7 @@ void fragment(){
     vec4 eye=INV_PROJECTION_MATRIX*vec4(vec3(uv,z)*2.-1.,1.);
     if(overview){
         vec3 world=(INV_VIEW_MATRIX*vec4(eye.xyz/eye.w,1.)).xyz;
-        if(map_id==1 && !night && world.y<.25) {
-            vec3 ray=world-CAMERA_POSITION_WORLD;
-            float k=(-4.18-CAMERA_POSITION_WORLD.y)/min(-.1,ray.y);
-            vec2 under=texel_uv(CAMERA_POSITION_WORLD.xz+k*ray.xz);
-            float height=world.y-.8*cloud(under*.41);
-            float low=1.-smoothstep(-3.46,.13,height);
-            tex=mix(tex,cloud_sea(under,TIME*.098),low);
-        }
-        if(map_id>=2 && map_id<=4) {
-            // 远处水面沿山脚积雾，遮住岸外侧和岛岸交界处的硬折线。
-            vec2 basin=abs(world.xz-vec2(45.,31.));
-            float edge=max(basin.x/51.,basin.y/37.);
-            float swathe=smoothstep(.87,1.31,edge+cloud(world.xz*.23)*.12);
-            vec3 haze=night?vec3(.12,.241,.29):vec3(.795,.863,.833);
-            float valley=1.-smoothstep(.0,9.,world.y);
-            tex=mix(tex,haze,.87*swathe*valley);
-        }
+        world-=district_origin;
         if(map_id==6) {
             // 血室与识海隔着同一道门槛，两边都要能看清。
             float beyond=1.-smoothstep(15.94,18.24,world.z);
@@ -56,7 +41,7 @@ void fragment(){
         // No blur on landmarks. Mist only veils the unplayable outer band.
         vec2 box=sidebar?abs((uv-vec2(.402,.514))/vec2(.40,.438)):abs((uv-.5)/.511);
         float rim=smoothstep(.81,1.16,max(box.x,box.y));
-        vec3 mist=night?vec3(.17,.26,.36):vec3(.86,.89,.81);
+        vec3 mist=mix(vec3(.86,.89,.81),vec3(.17,.26,.36),night);
         ALBEDO=mix(tex,mist,.55*rim)*(1.-.31*rim);
     }else{
         // Compatibility uses GL clip space. Axial distances are in metres.
@@ -83,7 +68,7 @@ void fragment(){
         soft/=17.;
         halo*=.125;
         vec3 col=mix(tex,soft,defocus);
-        vec3 shine=(max(soft-.50,vec3(0.))*.26+halo*.43)*(night?.93:.64)*stage;
+        vec3 shine=(max(soft-.50,vec3(0.))*.26+halo*.43)*mix(.64,.93,night)*stage;
         float u=uv.x+uv.y*.32+CAMERA_POSITION_WORLD.x*.037;
         float beam=pow(.5+.5*sin(u*19.3+.8*sin(u*37.)),5.)*.58
                   +pow(.5+.5*sin(u*45.1),9.)*.2+.18;
@@ -93,14 +78,14 @@ void fragment(){
         float far_air=smoothstep(4.,31.,delta);
         col+=tint*beam*shafts*fog*.056*far_air;
         float luma=dot(col,vec3(.213,.715,.072));
-        col=mix(vec3(luma),col,daylight?1.08:1.055);
+        col=mix(vec3(luma),col,mix(1.055,1.08,daylight));
         float lit=smoothstep(.38,.84,luma);
-        vec3 shadow=night?vec3(.009,.014,.037):vec3(.018,.009,.013);
+        vec3 shadow=mix(vec3(.018,.009,.013),vec3(.009,.014,.037),night);
         float near_ink=1.-smoothstep(.0,.40,luma);
-        col=mix(col,shadow,near_ink*(night?.27:.56)*(1.-.76*far_air));
-        col+=(night?.8:.48)*shine;
-        if(daylight) col+=vec3(.041,.023,.0)*lit;
-        col*=1.-(night?.22:.19)*border;
+        col=mix(col,shadow,near_ink*mix(.56,.27,night)*(1.-.76*far_air));
+        col+=mix(.48,.8,night)*shine;
+        col+=vec3(.041,.023,.0)*lit*daylight;
+        col*=1.-mix(.19,.22,night)*border;
         if(damp) col=mix(col,vec3(.09,.15,.24),.024);
         col+=.39*vec3(.52,1.,.91)*bloom;
         ALBEDO=max(col,vec3(0.));

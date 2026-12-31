@@ -1,6 +1,7 @@
 // The world uses cutouts in Compatibility. Preserve shadows and leave
 // geometry behind an actor intact, including the set behind a speaker.
 uniform vec3 hero_at;
+uniform vec3 district_origin;
 uniform int speaker_count=0;
 uniform vec4 speakers[3];
 uniform bool atlas = false;
@@ -31,8 +32,13 @@ float reveal_actor(vec3 pos,vec3 center,bool lead) {
 }
 bool hidden_at(vec3 w,vec3 view_pos,vec3 player_view,vec2 px,mat4 view) {
     if(atlas) return false;
+    // At a low pitch the boom can pass through a roof or a cliff in an
+    // adjacent district. Cull only the foreground in front of the stage.
+    float lead=view_pos.z-player_view.z;
+    if(lead>12. && w.y>hero_at.y+.82 && smoothstep(12.,17.,lead)>stipple(px))return true;
     // 地下经架在秤房北侧的下一层。下完暗梯时整层退场，保留玩家脚下的石室。
-    if(cellar && w.z>19.78 && w.x<34.58 && (w.y>2.10 || w.z>22.57)) return true;
+    vec3 local_at=w-district_origin;
+    if(cellar && local_at.z>19.78 && local_at.x<34.58 && (w.y>2.10 || local_at.z>22.57)) return true;
     float veil=w.y>hero_at.y+.025?reveal_actor(view_pos,player_view,true):0.;
     for(int i=0;i<speaker_count;i++){
         vec4 cast_spot=speakers[i];
